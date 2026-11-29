@@ -12,6 +12,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
 from edgemint.security.problems import request_trace_id
+from edgemint.workers.app_events import (
+    WorkerAppEventBatch,
+    ingest_worker_app_events,
+    purge_expired_worker_app_events,
+)
 from edgemint.workers.app_release import (
     WorkerAppReleaseError,
     resolve_worker_app_release,
@@ -35,12 +40,27 @@ from edgemint.workers.sessions import resolve_worker_session
 _log = logging.getLogger(__name__)
 
 
+_APP_EVENT_PURGE_EVERY_SWEEPS = 120  # 120 x 30 s = hourly
+
+
+async def _purge_worker_app_events() -> None:
+    async with transaction(isolation="READ COMMITTED") as connection:
+        await purge_expired_worker_app_events(connection)
+
+
 async def _expire_leases_forever() -> None:
+    sweeps = 0
     while True:
         try:
             await expire_elapsed_assignment_leases()
         except Exception:
             _log.exception("assignment lease expiry sweep failed")
+        if sweeps % _APP_EVENT_PURGE_EVERY_SWEEPS == 0:
+            try:
+                await _purge_worker_app_events()
+            except Exception:
+                _log.exception("worker app event retention purge failed")
+        sweeps += 1
         await asyncio.sleep(30)
 
 
@@ -178,6 +198,27 @@ async def send_heartbeat(
             request_id=request_trace_id(request),
         )
     response = JSONResponse(body.model_dump(mode="json"), status_code=200)
+    response.headers["X-Request-Id"] = request_trace_id(request)
+    return response
+
+
+@app.post("/workers/{worker_id}/logs:batch", tags=["health"], status_code=202)
+async def upload_worker_app_events(
+    request: Request,
+    worker_id: str,
+    payload: WorkerAppEventBatch,
+    token: WorkerBearerToken,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+) -> JSONResponse:
+    del idempotency_key  # each event carries clientEventId; replays are deduplicated per event
+    async with transaction(isolation="READ COMMITTED") as connection:
+        session = await resolve_worker_session(
+            connection,
+            access_token=token,
+            expected_worker_public_id=worker_id,
+        )
+        body = await ingest_worker_app_events(connection, device_id=session.device_id, batch=payload)
+    response = JSONResponse(body, status_code=202)
     response.headers["X-Request-Id"] = request_trace_id(request)
     return response
 

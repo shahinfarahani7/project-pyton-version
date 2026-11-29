@@ -8,6 +8,7 @@ abstract final class WorkerRoutes {
   static const String workerAppReleaseApk = '/worker-app/release/apk';
   static String workerBenchmark(String workerId) => '/workers/$workerId/benchmark';
   static String workerHeartbeat(String workerId) => '/workers/$workerId/heartbeat';
+  static String workerAppEvents(String workerId) => '/workers/$workerId/logs:batch';
   static String modelManifest(String modelVersionId) => '/models/$modelVersionId/manifest';
   static String modelArtifactDelivery(String modelVersionId) =>
       '/models/$modelVersionId/artifact-delivery';

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'runtime_exceptions.dart';
+import 'worker_model_events.dart';
+import 'worker_pipeline_log.dart';
 
 /// App-owned transfer state, independent of URL, signed redirects and plugin
 /// task lifetimes. Only a fully hashed artifact is handed to the installer.
@@ -54,6 +56,14 @@ class ResumableModelDownload {
     if (!_active.add(key)) {
       throw StateError('Model transfer is already in progress');
     }
+    final started = Stopwatch()..start();
+    final milestones = ModelDownloadProgressMilestones(bytesTotal: expectedBytes);
+    void reportProgress(int percent) {
+      milestones.observe(percent);
+      onProgress(percent);
+    }
+
+    var bytesDone = 0;
     try {
       await artifactDir.create(recursive: true);
       final ready = completedFile ?? File('${artifactDir.path}/$fileName');
@@ -65,10 +75,16 @@ class ResumableModelDownload {
         return ready;
       }
       var failures = 0;
+      var announced = false;
       while (true) {
         checkAbort();
         final offset = await partial.exists() ? await partial.length() : 0;
-        onProgress(_percent(offset));
+        bytesDone = offset;
+        if (!announced) {
+          announced = true;
+          _recordStart(offset);
+        }
+        reportProgress(_percent(offset));
         if (offset > expectedBytes) {
           throw StateError('Partial model is larger than the pinned artifact');
         }
@@ -79,7 +95,7 @@ class ResumableModelDownload {
             url,
             partial,
             offset,
-            onProgress,
+            reportProgress,
             shouldAbort: shouldAbort,
           );
         } on Object catch (error) {
@@ -97,6 +113,17 @@ class ResumableModelDownload {
             'Model connection interrupted; saved bytes retained. '
             'Retry $failures/${maxAttempts - 1}',
           );
+          WorkerPipelineLog.warn(
+            WorkerPipelineLog.model,
+            ModelEventCodes.downloadRetry,
+            'Model connection interrupted; retrying with saved bytes',
+            error: error,
+            attributes: {
+              'attempt': failures,
+              'bytesDone': await partial.exists() ? await partial.length() : 0,
+              'bytesTotal': expectedBytes,
+            },
+          );
           await _sleepUnlessAborted(retryDelay * failures, shouldAbort);
         }
       }
@@ -109,10 +136,51 @@ class ResumableModelDownload {
       await ready.parent.create(recursive: true);
       final result = await partial.rename(ready.path);
       onProgress(100);
+      WorkerPipelineLog.success(
+        WorkerPipelineLog.model,
+        ModelEventCodes.downloadCompleted,
+        'Model download completed',
+        duration: started.elapsed,
+        attributes: {'artifactName': fileName, 'bytesTotal': expectedBytes},
+      );
       return result;
+    } on Object catch (error, stackTrace) {
+      if (error is! _VerifyFailure) {
+        WorkerModelEvents.recordFailure(
+          'Model download failed',
+          error,
+          stackTrace: stackTrace,
+          duration: started.elapsed,
+          attributes: {
+            'artifactName': fileName,
+            'bytesDone': bytesDone,
+            'bytesTotal': expectedBytes,
+          },
+        );
+      }
+      if (error is _VerifyFailure) {
+        WorkerModelEvents.markRecorded(error.cause);
+        Error.throwWithStackTrace(error.cause, stackTrace);
+      }
+      rethrow;
     } finally {
       _active.remove(key);
     }
+  }
+
+  void _recordStart(int offset) {
+    final resumed = offset > 0;
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.model,
+      resumed ? ModelEventCodes.downloadResumed : ModelEventCodes.downloadStarted,
+      resumed ? 'Model download resumed from saved bytes' : 'Model download started',
+      attributes: {
+        'artifactName': fileName,
+        'bytesTotal': expectedBytes,
+        if (resumed) 'resumeOffset': offset,
+        if (resumed) 'percent': _percent(offset),
+      },
+    );
   }
 
   int _percent(int bytes) => ((bytes * 100) ~/ expectedBytes).clamp(0, 99);
@@ -284,6 +352,7 @@ class ResumableModelDownload {
   }
 
   Future<void> _verify(File file) async {
+    final started = Stopwatch()..start();
     final length = await file.length();
     final digest = length == expectedBytes
         ? (await sha256.bind(file.openRead()).first).toString()
@@ -293,10 +362,41 @@ class ResumableModelDownload {
       await file.rename(
         '${file.path}.invalid-${DateTime.now().microsecondsSinceEpoch}',
       );
-      throw StateError(
+      final cause = StateError(
         'Model integrity check failed. Invalid file quarantined; '
         'a fresh download is required.',
       );
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.verifyFailed,
+        'Model artifact failed verification and was quarantined',
+        errorCode: digest == null
+            ? 'MODEL_INTEGRITY_SIZE_MISMATCH'
+            : 'MODEL_INTEGRITY_SHA_MISMATCH',
+        duration: started.elapsed,
+        attributes: {
+          'artifactName': fileName,
+          'expectedBytes': expectedBytes,
+          'actualBytes': length,
+          if (digest != null) 'hashPrefix': digest.substring(0, 8),
+        },
+      );
+      throw _VerifyFailure(cause);
     }
+    WorkerPipelineLog.success(
+      WorkerPipelineLog.model,
+      ModelEventCodes.verifyPassed,
+      'Model artifact verified',
+      duration: started.elapsed,
+      attributes: {'artifactName': fileName, 'bytesTotal': length},
+    );
   }
+}
+
+/// Wraps a verification failure that was already recorded, so the outer
+/// handler does not record it a second time as a download failure.
+class _VerifyFailure implements Exception {
+  const _VerifyFailure(this.cause);
+
+  final StateError cause;
 }

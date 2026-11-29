@@ -81,6 +81,7 @@ class WorkerSessionLifecycle {
           WorkerPipelineLog.enroll,
           '[AUTH] credentialRejectedByServer',
         );
+        _recordCredentialRejected();
         await _store.clearSession();
         return _reEnrollAndRetryBootstrap(snapshot);
       }
@@ -109,6 +110,7 @@ class WorkerSessionLifecycle {
           WorkerPipelineLog.enroll,
           '[AUTH] credentialRejectedByServer',
         );
+        _recordCredentialRejected();
         await _store.clearSession();
         return _reEnrollAndRetryBootstrap(snapshot);
       }
@@ -116,10 +118,24 @@ class WorkerSessionLifecycle {
 
     session = await _registerNewDevice(snapshot);
     await _store.writeSession(session);
+    WorkerPipelineLog.success(
+      WorkerPipelineLog.enroll,
+      'enroll.registered',
+      'Worker device registered',
+    );
     return _completeAuthenticatedBootstrap(
       session,
       snapshot,
       allowCredentialRecovery: true,
+    );
+  }
+
+  void _recordCredentialRejected() {
+    WorkerPipelineLog.warn(
+      WorkerPipelineLog.enroll,
+      'enroll.credential.rejected',
+      'Stored worker credential was rejected by the server; re-enrolling',
+      errorCode: 'AUTH_INVALID_CREDENTIAL',
     );
   }
 
@@ -139,6 +155,7 @@ class WorkerSessionLifecycle {
         WorkerPipelineLog.enroll,
         '[AUTH] credentialRejectedByServer',
       );
+      _recordCredentialRejected();
       await _store.clearSession();
       if (!allowCredentialRecovery) {
         throw WorkerAuthRecoveryFailed(
@@ -155,6 +172,14 @@ class WorkerSessionLifecycle {
     try {
       enrolled = await _registerNewDevice(snapshot, reenrollment: true);
     } on WorkerApiException catch (error) {
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.enroll,
+        'enroll.reenrollment.failed',
+        'Worker re-enrollment failed',
+        error: error,
+        errorCode: error.code,
+        attributes: {'httpStatus': error.statusCode},
+      );
       if (error.code == 'AUTH_INVALID_CREDENTIAL') {
         throw WorkerAuthRecoveryFailed(
           'Worker re-enrollment was rejected (${error.code})',
@@ -164,6 +189,11 @@ class WorkerSessionLifecycle {
     }
     await _store.writeSession(enrolled);
     WorkerPipelineLog.info(WorkerPipelineLog.enroll, '[AUTH] reEnrollmentSucceeded');
+    WorkerPipelineLog.success(
+      WorkerPipelineLog.enroll,
+      'enroll.reenrollment.succeeded',
+      'Worker re-enrolled after the stored credential was rejected',
+    );
     final recovered = await _completeAuthenticatedBootstrap(
       enrolled,
       snapshot,
@@ -234,6 +264,11 @@ class WorkerSessionLifecycle {
       refreshToken: session.accessToken,
       idempotencyKey: key,
       requestId: key,
+    );
+    WorkerPipelineLog.success(
+      WorkerPipelineLog.enroll,
+      'enroll.session.refreshed',
+      'Worker session refreshed',
     );
     return session.copyWith(
       accessToken: refreshed.accessToken,

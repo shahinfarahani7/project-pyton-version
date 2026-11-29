@@ -24,6 +24,7 @@ class OperatorSession:
     mfa_verified: bool
     csrf_token: str
     expires_at: datetime
+    admin_bound: bool = False
 
     @property
     def permissions(self) -> frozenset[str]:
@@ -59,6 +60,7 @@ def issue_operator_session(
     mfa_verified: bool,
     settings: Settings | None = None,
     now: datetime | None = None,
+    admin_bound: bool = False,
 ) -> tuple[str, OperatorSession]:
     cfg = settings or get_settings()
     if role not in ROLE_PERMISSIONS:
@@ -70,6 +72,7 @@ def issue_operator_session(
         mfa_verified=mfa_verified,
         csrf_token=secrets.token_urlsafe(32),
         expires_at=issued_at + OPERATOR_SESSION_TTL,
+        admin_bound=admin_bound,
     )
     token = jwt.encode(
         {
@@ -79,6 +82,7 @@ def issue_operator_session(
             "role": role,
             "mfa": mfa_verified,
             "csrf": session.csrf_token,
+            "adm": admin_bound,
             "jti": secrets.token_urlsafe(16),
             "iat": int(issued_at.timestamp()),
             "exp": int(session.expires_at.timestamp()),
@@ -110,7 +114,16 @@ def verify_operator_session(token: str, *, settings: Settings | None = None) -> 
         mfa_verified=bool(payload["mfa"]),
         csrf_token=str(payload["csrf"]),
         expires_at=datetime.fromtimestamp(int(payload["exp"]), UTC),
+        admin_bound=bool(payload.get("adm", False)),
     )
+
+
+async def current_admin_role(email: str) -> str | None:
+    from edgemint.building_blocks.database import transaction
+    from edgemint.operations.portal_admin import resolve_admin_role
+
+    async with transaction(isolation="READ COMMITTED") as connection:
+        return await resolve_admin_role(connection, get_settings(), email)
 
 
 async def require_operator(request: Request) -> OperatorSession:
@@ -125,4 +138,7 @@ async def require_operator(request: Request) -> OperatorSession:
         provided = request.headers.get(CSRF_HEADER, "")
         if not secrets.compare_digest(provided, session.csrf_token):
             raise operations_error("CSRF_INVALID")
+    # Sessions minted for an admin email stop working once that email is removed or re-roled.
+    if session.admin_bound and await current_admin_role(session.operator_id) != session.role:
+        raise operations_error("ADMIN_ACCESS_REVOKED")
     return session

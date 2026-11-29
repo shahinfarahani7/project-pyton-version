@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from edgemint.building_blocks.settings import Settings, get_settings
 from edgemint.operations.policy import ROLE_PERMISSIONS
@@ -25,6 +27,7 @@ class AdminHandoff:
     email: str
     role: str
     expires_at: datetime
+    jti: str
 
 
 def reset_admin_handoffs() -> None:
@@ -82,15 +85,35 @@ def redeem_admin_handoff(
             algorithms=["HS256"],
             audience=HANDOFF_AUDIENCE,
             issuer=cfg.jwt_issuer or "edgemint-local",
-            options={"require": ["exp", "sub", "role"]},
+            options={"require": ["exp", "sub", "role", "jti"]},
         )
     except jwt.PyJWTError as exc:
         raise ValueError("HANDOFF_INVALID") from exc
     email = str(payload.get("sub") or "").strip().lower()
     role = str(payload.get("role") or "").strip()
-    if not email or role not in ROLE_PERMISSIONS:
+    jti = str(payload.get("jti") or "").strip()
+    if not email or role not in ROLE_PERMISSIONS or not jti:
         raise ValueError("HANDOFF_INVALID")
     expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=UTC)
     if now is not None and now > expires_at:
         raise ValueError("HANDOFF_INVALID")
-    return AdminHandoff(email=email, role=role, expires_at=expires_at)
+    return AdminHandoff(email=email, role=role, expires_at=expires_at, jti=jti)
+
+
+async def consume_admin_handoff(connection: AsyncConnection, handoff: AdminHandoff) -> bool:
+    """Record the handoff as used. Returns False when the same code was already redeemed."""
+    await connection.execute(
+        text("DELETE FROM public.operations_admin_handoff_redemptions WHERE expires_at_utc < :now"),
+        {"now": datetime.now(UTC)},
+    )
+    result = await connection.execute(
+        text(
+            """
+            INSERT INTO public.operations_admin_handoff_redemptions (jti, email, expires_at_utc)
+            VALUES (:jti, :email, :expires_at)
+            ON CONFLICT (jti) DO NOTHING
+            """
+        ),
+        {"jti": handoff.jti, "email": handoff.email, "expires_at": handoff.expires_at},
+    )
+    return bool(result.rowcount)

@@ -260,6 +260,21 @@ class WorkerApiClient {
     return CommandReceipt.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
+  /// Uploads metadata-only app events; the server deduplicates by `clientEventId`.
+  Future<void> uploadAppEvents({
+    required String workerId,
+    required String accessToken,
+    required Map<String, dynamic> body,
+    required String idempotencyKey,
+  }) async {
+    await _post(
+      WorkerRoutes.workerAppEvents(workerId),
+      body: body,
+      accessToken: accessToken,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
   Future<ModelManifestView> getModelManifest({
     required String modelVersionId,
     required String accessToken,

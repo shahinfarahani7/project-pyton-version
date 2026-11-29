@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../runtime/device_snapshot.dart';
 import '../runtime/worker_app_update.dart';
+import '../runtime/worker_pipeline_log.dart';
 
 /// Platform bridge for foreground service, device probes, and signing material.
 class WorkerRuntimeChannel {
@@ -12,10 +13,24 @@ class WorkerRuntimeChannel {
   final MethodChannel _channel;
 
   Future<void> startForegroundService({required String assignmentId, required String taskType}) async {
-    await _channel.invokeMethod<void>('startForegroundService', {
-      'assignmentId': assignmentId,
-      'taskType': taskType,
-    });
+    try {
+      await _channel.invokeMethod<void>('startForegroundService', {
+        'assignmentId': assignmentId,
+        'taskType': taskType,
+      });
+    } on PlatformException catch (error, stackTrace) {
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.device,
+        'service.foreground.start_failed',
+        'Android rejected the execution foreground service',
+        error: error,
+        stackTrace: stackTrace,
+        errorCode: error.code,
+        assignmentId: assignmentId,
+        taskType: taskType,
+      );
+      rethrow;
+    }
   }
 
   Future<void> allowExecutionWhileLocked() async {
@@ -33,7 +48,14 @@ class WorkerRuntimeChannel {
       await _channel.invokeMethod<void>('startAssignmentWatch');
     } on MissingPluginException {
       return;
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      WorkerPipelineLog.warn(
+        WorkerPipelineLog.device,
+        'service.watch.start_failed',
+        'Android rejected the assignment watch service; retried on resume',
+        error: error,
+        errorCode: error.code,
+      );
       return;
     }
   }

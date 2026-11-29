@@ -7381,6 +7381,61 @@
       ]
     },
     {
+      "id": "OP-142",
+      "operationId": "uploadWorkerAppEvents",
+      "api": "edgemint-worker-api",
+      "method": "POST",
+      "path": "/workers/{workerId}/logs:batch",
+      "owner": "resource",
+      "service": "worker-registry",
+      "workPackage": "WP-100",
+      "contract": "dsl/operation-contracts/uploadWorkerAppEvents.yaml",
+      "openApi": "contracts/openapi/edgemint-worker-api.yaml::POST /workers/{workerId}/logs:batch",
+      "sample": "samples/by-operation/uploadWorkerAppEvents.json",
+      "implementationTarget": "src/backend/edgemint/workers/app_events.py",
+      "testTarget": "src/backend/tests/workers/test_worker_app_events.py",
+      "permissions": [
+        "worker.health:write"
+      ],
+      "transaction": {
+        "mode": "command",
+        "isolation": "read_committed_with_targeted_row_locks",
+        "writes": [
+          "worker_app_events"
+        ],
+        "domainEvents": [],
+        "auditRequired": false
+      },
+      "responseStatuses": [
+        "202",
+        "401",
+        "403",
+        "404",
+        "422",
+        "429",
+        "500",
+        "503"
+      ],
+      "errorCodes": [
+        "AUTH_INVALID_CREDENTIAL",
+        "AUTH_SCOPE_REQUIRED",
+        "INPUT_SCHEMA_INVALID",
+        "TENANT_RESOURCE_NOT_FOUND"
+      ],
+      "acceptanceCriteria": [
+        "Request, response, headers, authorization, idempotency, and Problem details match the OpenAPI operation and sample.",
+        "Worker scope is enforced before any event is stored; a token for another worker is rejected.",
+        "Resent batches are deduplicated per device by clientEventId.",
+        "Attributes outside the allowlist are dropped and secrets or emails are redacted before storage.",
+        "Events older than 30 days are purged by the worker-registry retention job."
+      ],
+      "verificationCommands": [
+        "python tools/validate_single_operation.py uploadWorkerAppEvents",
+        "PYTHONPATH=src/backend python -m pytest -q src/backend/tests/workers/test_worker_app_events.py",
+        "python tools/validate_contract_examples.py"
+      ]
+    },
+    {
       "id": "OP-125",
       "operationId": "getNextAssignment",
       "api": "edgemint-worker-api",

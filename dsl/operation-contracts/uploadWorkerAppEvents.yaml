@@ -1,0 +1,50 @@
+apiVersion: edgemint.io/v1
+kind: OperationContract
+metadata:
+  name: operation-uploadworkerappevents
+  version: 1.0.0
+  status: active
+  owners:
+  - platform
+  description: Normative implementation contract for uploadWorkerAppEvents.
+spec:
+  operationId: uploadWorkerAppEvents
+  api: worker
+  method: POST
+  path: /workers/{workerId}/logs:batch
+  summary: Upload a batch of worker app diagnostic events
+  classification: supporting_command
+  permissions:
+  - worker.health:write
+  idempotency:
+    required: true
+    scope: operationId + principalId + tenantOrWorkerScope + Idempotency-Key + canonicalRequestSha256
+  tenantBoundary: organization/workspace for customer API; attested worker/device for worker API; MFA operator or mTLS service
+    identity for operations API
+  transaction:
+    mode: command
+    isolation: read_committed_with_targeted_row_locks
+    writes:
+    - worker_app_events
+    domainEvents: []
+    auditRequired: false
+  responseStatuses:
+  - '202'
+  - '401'
+  - '403'
+  - '404'
+  - '422'
+  - '429'
+  - '500'
+  - '503'
+  useCaseRefs: []
+  errorCodes:
+  - AUTH_INVALID_CREDENTIAL
+  - AUTH_SCOPE_REQUIRED
+  - INPUT_SCHEMA_INVALID
+  - TENANT_RESOURCE_NOT_FOUND
+  contractSources:
+    openapi: contracts/openapi/edgemint-worker-api.yaml::POST /workers/{workerId}/logs:batch
+    request: OpenAPI requestBody/parameters for uploadWorkerAppEvents
+    response: OpenAPI responses for uploadWorkerAppEvents
+    errors: dsl/catalog/errors/error-catalog-v2.yaml

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'runtime/gemma_bootstrap.dart';
 import 'runtime/worker_app_update.dart';
+import 'runtime/worker_crash_reporter.dart';
 import 'ui/app_update_dialog.dart';
 import 'ui/fibonai_splash.dart';
 import 'ui/worker_login_screen.dart';
@@ -17,10 +18,13 @@ import 'ui/worker_shell.dart';
 import 'ui/worker_theme.dart';
 import 'worker_app_controller.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await GemmaBootstrap.ensureInitialized();
-  runApp(const EdgeMintWorkerApp());
+void main() {
+  WorkerCrashReporter.runGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    WorkerCrashReporter.install();
+    await GemmaBootstrap.ensureInitialized();
+    runApp(const EdgeMintWorkerApp());
+  });
 }
 
 class EdgeMintWorkerApp extends StatelessWidget {

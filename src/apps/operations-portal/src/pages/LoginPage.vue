@@ -34,16 +34,29 @@ function goToCustomerLogin() {
   window.location.assign(customerPortalUrl);
 }
 
+const HANDOFF_MESSAGES = {
+  DEV_LOGIN_DISABLED:
+    'Admin sign-in through the portal is not enabled in this environment. Single sign-on must be configured.',
+  HANDOFF_INVALID: 'Admin handoff code is invalid or expired. Sign in on the portal again.',
+};
+
 async function redeemHandoff(code) {
   await session.loginHandoff(code);
   if (!session.authenticated) {
-    throw new Error(session.error ?? 'Admin handoff failed');
+    throw new Error(HANDOFF_MESSAGES[session.errorCode] ?? session.error ?? 'Admin handoff failed');
   }
   await router.replace('/');
 }
 
 function handoffCode() {
   return typeof route.query.handoff === 'string' ? route.query.handoff.trim() : '';
+}
+
+function stripHandoffFromAddressBar() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('handoff')) return;
+  url.searchParams.delete('handoff');
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 async function bootstrap() {
@@ -53,6 +66,7 @@ async function bootstrap() {
   }
   const code = handoffCode();
   if (code) {
+    stripHandoffFromAddressBar();
     status.value = 'Opening admin console…';
     try {
       await redeemHandoff(code);

@@ -26,6 +26,7 @@ function resetSession() {
     permissions: [],
     role: 'customer',
     operationsAdmin: false,
+    operationsConsoleError: null,
   });
 }
 
@@ -216,6 +217,48 @@ describe('customer-portal shell', () => {
     });
     await vi.waitFor(() => {
       expect(document.body.textContent).toMatch(/overview/i);
+    });
+  });
+
+  it('keeps the customer session when the admin console handoff fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input) => {
+        const url = String(input);
+        if (url.endsWith('/auth/email-password')) {
+          return new Response(
+            JSON.stringify({
+              sessionPublicId: 'ses_admin',
+              workspaceId: '00000000-0000-0000-0000-00000000000b',
+              authorizationGeneration: 1,
+              expiresAt: '2026-12-31T00:00:00Z',
+              operationsAdmin: true,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'csrf-test' } },
+          );
+        }
+        if (url.endsWith('/auth/operations-handoff')) {
+          return new Response(
+            JSON.stringify({ detail: { code: 'OIDC_BFF_NOT_CONFIGURED', title: 'Unavailable', detail: 'Handoff unavailable.' } }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ items: [], page: { hasMore: false, nextCursor: '' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+    const { wrapper } = await renderApp('/login');
+    await wrapper.get('[data-testid="login-password"]').setValue('edgemint-dev');
+    await wrapper.get('[data-testid="login-password-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(session.authenticated).toBe(true);
+    });
+    expect(session.operationsAdmin).toBe(true);
+    expect(session.operationsConsoleError).toBeTruthy();
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toMatch(/admin console could not be opened/i);
     });
   });
 

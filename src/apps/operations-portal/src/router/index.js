@@ -13,6 +13,7 @@ import LoginPage from '../pages/LoginPage.vue';
 import ModelsPage from '../pages/ModelsPage.vue';
 import ReconciliationPage from '../pages/ReconciliationPage.vue';
 import TasksPage from '../pages/TasksPage.vue';
+import WorkerLogsPage from '../pages/WorkerLogsPage.vue';
 import WorkersPage from '../pages/WorkersPage.vue';
 
 const router = createRouter({
@@ -26,6 +27,7 @@ const router = createRouter({
         { path: '', name: 'dashboard', component: DashboardPage, meta: { requiresAuth: true } },
         { path: 'tasks', name: 'tasks', component: TasksPage, meta: { requiresAuth: true } },
         { path: 'workers', name: 'workers', component: WorkersPage, meta: { requiresAuth: true } },
+        { path: 'worker-logs', name: 'worker-logs', component: WorkerLogsPage, meta: { requiresAuth: true } },
         { path: 'models', name: 'models', component: ModelsPage, meta: { requiresAuth: true } },
         { path: 'fraud', name: 'fraud', component: FraudPage, meta: { requiresAuth: true } },
         { path: 'disputes', name: 'disputes', component: DisputesPage, meta: { requiresAuth: true } },

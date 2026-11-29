@@ -12,6 +12,8 @@ import 'identity_lifecycle_tracer.dart';
 import 'model_download_verify_hook.dart';
 import 'resumable_model_download.dart';
 import 'worker_model_format_gate.dart';
+import 'worker_model_events.dart';
+import 'worker_pipeline_log.dart';
 import 'runtime_exceptions.dart';
 
 /// Installs, restores, and registers the EdgeMint on-device model.
@@ -453,7 +455,13 @@ abstract final class WorkerModelInstaller {
     );
     if (!format.accepted) {
       log?.call('${format.reasonCode}: ${format.detail}');
-      throw ModelFormatUnsupportedException(format.reasonCode, format.detail);
+      final error = ModelFormatUnsupportedException(format.reasonCode, format.detail);
+      WorkerModelEvents.recordFailure(
+        'Model file format is not supported by the runtime',
+        error,
+        attributes: {'artifactName': WorkerModelCatalog.fileName, 'bytesTotal': size},
+      );
+      throw error;
     }
 
     log?.call(
@@ -462,6 +470,17 @@ abstract final class WorkerModelInstaller {
       '(${(size / 1024 / 1024).toStringAsFixed(1)} MB)',
     );
 
+    final activation = Stopwatch()..start();
+    final activationAttributes = <String, Object?>{
+      'artifactName': WorkerModelCatalog.fileName,
+      'bytesTotal': size,
+    };
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.model,
+      ModelEventCodes.activateStarted,
+      'Model activation started',
+      attributes: activationAttributes,
+    );
     try {
       await WorkerModelCatalog.installBuilder().fromFile(path).install();
 
@@ -469,6 +488,14 @@ abstract final class WorkerModelInstaller {
         log?.call(
           '${WorkerModelCatalog.displayName} was registered '
           'but active identity was not created',
+        );
+        WorkerPipelineLog.failure(
+          WorkerPipelineLog.model,
+          ModelEventCodes.activateFailed,
+          'Model registered but no active inference identity was created',
+          errorCode: 'MODEL_ACTIVATION_NO_IDENTITY',
+          duration: activation.elapsed,
+          attributes: activationAttributes,
         );
 
         return false;
@@ -478,12 +505,29 @@ abstract final class WorkerModelInstaller {
         '${WorkerModelCatalog.displayName} '
         'registration activation successful',
       );
+      WorkerPipelineLog.success(
+        WorkerPipelineLog.model,
+        ModelEventCodes.activateSucceeded,
+        'Model activated',
+        duration: activation.elapsed,
+        attributes: activationAttributes,
+      );
 
       return true;
-    } catch (error) {
+    } catch (error, stackTrace) {
       log?.call(
         '${WorkerModelCatalog.displayName} '
         'registration activation failed: $error',
+      );
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.activateFailed,
+        'Model activation failed in the native runtime',
+        error: error,
+        stackTrace: stackTrace,
+        errorCode: 'MODEL_ACTIVATION_NATIVE_ERROR',
+        duration: activation.elapsed,
+        attributes: activationAttributes,
       );
 
       // IMPORTANT:
@@ -772,9 +816,38 @@ abstract final class WorkerModelInstaller {
                 log: log,
                 shouldAbort: shouldAbortDownload,
               );
-          await WorkerModelCatalog.installBuilder()
-              .fromFile(file.path)
-              .install();
+          final activation = Stopwatch()..start();
+          WorkerPipelineLog.event(
+            WorkerPipelineLog.model,
+            ModelEventCodes.activateStarted,
+            'Model activation started after download',
+            attributes: {'artifactName': WorkerModelCatalog.fileName},
+          );
+          try {
+            await WorkerModelCatalog.installBuilder()
+                .fromFile(file.path)
+                .install();
+          } catch (error, stackTrace) {
+            WorkerPipelineLog.failure(
+              WorkerPipelineLog.model,
+              ModelEventCodes.activateFailed,
+              'Model activation failed in the native runtime',
+              error: error,
+              stackTrace: stackTrace,
+              errorCode: 'MODEL_ACTIVATION_NATIVE_ERROR',
+              duration: activation.elapsed,
+              attributes: {'artifactName': WorkerModelCatalog.fileName},
+            );
+            WorkerModelEvents.markRecorded(error);
+            rethrow;
+          }
+          WorkerPipelineLog.success(
+            WorkerPipelineLog.model,
+            ModelEventCodes.activateSucceeded,
+            'Model activated after download',
+            duration: activation.elapsed,
+            attributes: {'artifactName': WorkerModelCatalog.fileName},
+          );
         } catch (error, stackTrace) {
           failure = error;
           failureStack = stackTrace;

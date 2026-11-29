@@ -16,6 +16,7 @@ import LoginPage from './pages/LoginPage.vue';
 import ModelsPage from './pages/ModelsPage.vue';
 import ReconciliationPage from './pages/ReconciliationPage.vue';
 import TasksPage from './pages/TasksPage.vue';
+import WorkerLogsPage from './pages/WorkerLogsPage.vue';
 import WorkersPage from './pages/WorkersPage.vue';
 
 import { opsApi } from './api/client';
@@ -59,6 +60,7 @@ function createTestRouter() {
           { path: 'incidents', component: IncidentsPage, meta: { requiresAuth: true } },
           { path: 'approvals', component: ApprovalsPage, meta: { requiresAuth: true } },
           { path: 'admins', component: AdminsPage, meta: { requiresAuth: true } },
+          { path: 'worker-logs', component: WorkerLogsPage, meta: { requiresAuth: true } },
           { path: 'emergency', component: EmergencyPage, meta: { requiresAuth: true } },
         ],
       },
@@ -152,6 +154,21 @@ describe('operations-portal', () => {
       expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/invalid or expired/i);
     });
     expect(session.authenticated).toBe(false);
+  });
+
+  it('removes the handoff code from the address bar and explains a disabled handoff', async () => {
+    window.history.replaceState(null, '', '/login?handoff=secret-code');
+    const disabled = Object.assign(new Error('Development login disabled'), {
+      problem: { code: 'DEV_LOGIN_DISABLED' },
+    });
+    vi.spyOn(opsApi, 'handoffLogin').mockRejectedValue(disabled);
+    await renderApp('/login?handoff=secret-code');
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/single sign-on must be configured/i);
+    });
+    expect(window.location.search).not.toContain('handoff');
+    expect(session.authenticated).toBe(false);
+    window.history.replaceState(null, '', '/');
   });
 
   it('sign out returns to the login page', async () => {

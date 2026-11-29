@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 from edgemint.building_blocks.settings import Settings, get_settings
+from edgemint.operations import auth as auth_module
 from edgemint.operations.portal_admin import admin_roles
 from edgemint.security.tokens import BrowserSessionRecord, BrowserSessionStore
 from edgemint.services import operations as operations_module
@@ -62,6 +63,11 @@ def portal(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     monkeypatch.setattr(BrowserSessionStore, "load_by_token", fake_load)
     monkeypatch.setattr(operations_module, "portal_email_for_principal", fake_email)
     monkeypatch.setattr(operations_module, "resolve_admin_role", fake_resolve)
+
+    async def fake_current_role(email: str) -> str | None:
+        return await fake_resolve(object(), get_settings(), email)
+
+    monkeypatch.setattr(auth_module, "current_admin_role", fake_current_role)
     yield state
     get_settings.cache_clear()
 

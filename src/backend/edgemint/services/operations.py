@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -11,7 +12,7 @@ from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
 from edgemint.building_blocks.settings import get_settings
 from edgemint.dev.fibonai_credits import credits_by_task, sum_credited_points
-from edgemint.operations.admin_handoff import redeem_admin_handoff
+from edgemint.operations.admin_handoff import consume_admin_handoff, redeem_admin_handoff
 from edgemint.operations.auth import (
     CSRF_HEADER,
     OPERATOR_SESSION_TTL,
@@ -26,6 +27,7 @@ from edgemint.operations.policy import ROLE_PERMISSIONS
 from edgemint.operations.portal_admin import (
     delete_admin_email,
     list_admin_entries,
+    normalize_admin_email,
     portal_email_for_principal,
     resolve_admin_role,
     upsert_admin_email,
@@ -46,6 +48,11 @@ from edgemint.operations.worker_device_overview import (
     worker_has_current_app,
 )
 from edgemint.security.tokens import BrowserSessionStore
+from edgemint.workers.app_events import (
+    WorkerAppEventQuery,
+    list_worker_app_events,
+    summarize_worker_app_events,
+)
 from edgemint.workers.app_release import WorkerAppReleaseError, resolve_worker_app_release
 
 app = create_service_app("operations")
@@ -152,6 +159,7 @@ async def portal_login(request: Request) -> JSONResponse:
         role=role,
         mfa_verified=True,
         settings=settings,
+        admin_bound=True,
     )
     return _signed_in_response(token, session)
 
@@ -165,11 +173,15 @@ async def handoff_login(payload: HandoffLoginRequest) -> JSONResponse:
         handoff = redeem_admin_handoff(payload.handoffCode.strip(), settings=settings)
     except ValueError:
         raise operations_error("HANDOFF_INVALID") from None
+    async with transaction(isolation="READ COMMITTED") as connection:
+        if not await consume_admin_handoff(connection, handoff):
+            raise operations_error("HANDOFF_INVALID")
     token, session = issue_operator_session(
         operator_id=handoff.email,
         role=handoff.role,
         mfa_verified=True,
         settings=settings,
+        admin_bound=True,
     )
     return _signed_in_response(token, session)
 
@@ -225,14 +237,35 @@ async def list_admins(operator: Operator) -> JSONResponse:
     )
 
 
+def _require_role_within(operator: OperatorSession, role: str | None) -> None:
+    if role is None:
+        return
+    granted = ROLE_PERMISSIONS.get(role)
+    if granted is None:
+        raise operations_error("INPUT_SCHEMA_INVALID", detail="UNKNOWN_ROLE")
+    if not granted <= operator.permissions:
+        raise operations_error("AUTH_SCOPE_REQUIRED", detail=f"cannot manage role {role} above your own")
+
+
+def _admin_email_or_invalid(email: str) -> str:
+    try:
+        return normalize_admin_email(email)
+    except ValueError as exc:
+        raise operations_error("INPUT_SCHEMA_INVALID", detail="INVALID_EMAIL") from exc
+
+
 @app.post("/internal/operations/admins", tags=["operations"])
 async def add_admin(payload: AdminEmailRequest, operator: Operator) -> JSONResponse:
     operator.require("operations.approve")
+    _require_role_within(operator, payload.role)
+    email = _admin_email_or_invalid(payload.email)
+    settings = get_settings()
     try:
         async with transaction(isolation="READ COMMITTED") as connection:
+            _require_role_within(operator, await resolve_admin_role(connection, settings, email))
             item = await upsert_admin_email(
                 connection,
-                email=payload.email,
+                email=email,
                 role=payload.role,
                 created_by=operator.operator_id,
             )
@@ -241,17 +274,23 @@ async def add_admin(payload: AdminEmailRequest, operator: Operator) -> JSONRespo
         if detail == "INVALID_EMAIL" or detail == "UNKNOWN_ROLE":
             raise operations_error("INPUT_SCHEMA_INVALID", detail=detail) from exc
         raise
+    operations_service.record_admin_change(
+        operator_id=operator.operator_id, action=f"admin.grant:{payload.role}", email=email
+    )
     return JSONResponse(item, status_code=201)
 
 
 @app.delete("/internal/operations/admins/{email}", tags=["operations"])
 async def remove_admin(email: str, operator: Operator) -> JSONResponse:
     operator.require("operations.approve")
+    normalized = _admin_email_or_invalid(email)
+    settings = get_settings()
     try:
         async with transaction(isolation="READ COMMITTED") as connection:
+            _require_role_within(operator, await resolve_admin_role(connection, settings, normalized))
             removed = await delete_admin_email(
                 connection,
-                email=email,
+                email=normalized,
                 actor_id=operator.operator_id,
             )
     except ValueError as exc:
@@ -263,7 +302,10 @@ async def remove_admin(email: str, operator: Operator) -> JSONResponse:
         raise
     if not removed:
         raise operations_error("TENANT_RESOURCE_NOT_FOUND", detail="admin email not found")
-    return JSONResponse({"status": "removed", "email": email.strip().lower()}, status_code=200)
+    operations_service.record_admin_change(
+        operator_id=operator.operator_id, action="admin.revoke", email=normalized
+    )
+    return JSONResponse({"status": "removed", "email": normalized}, status_code=200)
 
 
 def _published_worker_app() -> dict[str, object] | None:
@@ -299,6 +341,42 @@ async def worker_devices(operator: Operator) -> JSONResponse:
     release = _published_worker_app()
     _mark_updated_workers(items, release)
     return JSONResponse({"items": items, "release": release}, status_code=200)
+
+
+_LOG_SUMMARY_WINDOWS = {
+    "1h": timedelta(hours=1),
+    "24h": timedelta(hours=24),
+    "7d": timedelta(days=7),
+    "30d": timedelta(days=30),
+}
+
+
+@app.get("/internal/operations/worker-logs", tags=["operations"])
+async def worker_logs(
+    operator: Operator,
+    query: Annotated[WorkerAppEventQuery, Query()],
+) -> JSONResponse:
+    operator.require("operations.read")
+    async with transaction(isolation="READ COMMITTED") as connection:
+        body = await list_worker_app_events(connection, query)
+    return JSONResponse(body, status_code=200)
+
+
+@app.get("/internal/operations/worker-logs/summary", tags=["operations"])
+async def worker_logs_summary(
+    operator: Operator,
+    window: str = "24h",
+    phase: str | None = None,
+) -> JSONResponse:
+    operator.require("operations.read")
+    span = _LOG_SUMMARY_WINDOWS.get(window)
+    if span is None:
+        raise operations_error(
+            "INPUT_SCHEMA_INVALID", detail=f"window must be one of {sorted(_LOG_SUMMARY_WINDOWS)}"
+        )
+    async with transaction(isolation="READ COMMITTED") as connection:
+        body = await summarize_worker_app_events(connection, window=span, phase=phase)
+    return JSONResponse({"window": window, **body}, status_code=200)
 
 
 async def _task_monitor() -> dict[str, object]:

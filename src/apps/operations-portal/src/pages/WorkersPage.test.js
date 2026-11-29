@@ -1,8 +1,12 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { RouterLinkStub, flushPromises, mount as baseMount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { opsApi } from '../api/client';
 import WorkersPage from './WorkersPage.vue';
+
+function mount(component) {
+  return baseMount(component, { global: { stubs: { RouterLink: RouterLinkStub } } });
+}
 
 afterEach(() => {
   vi.restoreAllMocks();

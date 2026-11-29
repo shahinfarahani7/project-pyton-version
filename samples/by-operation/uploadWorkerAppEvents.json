@@ -1,0 +1,56 @@
+{
+  "api": "edgemint-worker-api",
+  "operationId": "uploadWorkerAppEvents",
+  "request": {
+    "method": "POST",
+    "path": "/workers/{workerId}/logs:batch",
+    "pathParameters": {
+      "workerId": "wrk_01J00000000000000000000000"
+    },
+    "query": {},
+    "headers": {
+      "X-Request-Id": "req_uploadWorkerAppEvents_0001",
+      "Idempotency-Key": "idem_uploadWorkerAppEvents_0001",
+      "Authorization": "Bearer worker_access_token_redacted",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "appVersion": "5.0.11",
+      "events": [
+        {
+          "clientEventId": "evt_01J00000000000000000000001",
+          "sequence": 41,
+          "occurredAt": "2026-07-21T10:00:00Z",
+          "level": "error",
+          "phase": "MODEL",
+          "eventCode": "model.verify.failed",
+          "outcome": "failure",
+          "message": "Model artifact failed verification",
+          "errorType": "ModelIntegrityException",
+          "errorCode": "MODEL_INTEGRITY_SHA_MISMATCH",
+          "durationMs": 1830,
+          "attributes": {
+            "modelId": "gemma-4-e2b",
+            "expectedBytes": 3200000000,
+            "actualBytes": 3199999000,
+            "hashPrefix": "1eb7b4f7"
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "successStatus": "202",
+    "successBody": {
+      "received": 1,
+      "accepted": 1,
+      "duplicates": 0
+    },
+    "mutationIsIdempotent": true,
+    "operationMustBeAuthorized": true,
+    "requiredPermissions": [
+      "worker.health:write"
+    ],
+    "problemMediaType": "application/problem+json"
+  }
+}

@@ -15,24 +15,6 @@ from edgemint.operations.policy import ROLE_PERMISSIONS
 DEFAULT_ADMIN_ROLE = "operator.approver"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-_ENSURE_TABLE_SQL = """
-CREATE TABLE IF NOT EXISTS public.operations_admin_emails (
-  email varchar(254) PRIMARY KEY,
-  role varchar(64) NOT NULL,
-  created_by varchar(254) NOT NULL,
-  created_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT CK_operations_admin_emails_role CHECK (
-    role IN (
-      'operator.readonly',
-      'operator.standard',
-      'operator.approver',
-      'operator.break_glass'
-    )
-  )
-)
-"""
-
 
 def normalize_admin_email(value: str) -> str:
     email = value.strip().lower()
@@ -58,12 +40,7 @@ def admin_roles(settings: Settings) -> dict[str, str]:
     return roles
 
 
-async def ensure_admin_emails_table(connection: AsyncConnection) -> None:
-    await connection.execute(text(_ENSURE_TABLE_SQL))
-
-
 async def load_managed_admin_roles(connection: AsyncConnection) -> dict[str, str]:
-    await ensure_admin_emails_table(connection)
     rows = await connection.execute(
         text("SELECT email, role FROM public.operations_admin_emails ORDER BY email")
     )
@@ -150,7 +127,6 @@ async def upsert_admin_email(
         raise ValueError("UNKNOWN_ROLE")
     normalized = normalize_admin_email(email)
     actor = normalize_admin_email(created_by) if "@" in created_by else created_by
-    await ensure_admin_emails_table(connection)
     await connection.execute(
         text(
             """
@@ -195,7 +171,6 @@ async def delete_admin_email(
     normalized = normalize_admin_email(email)
     if normalized == actor_id.strip().lower():
         raise ValueError("CANNOT_REMOVE_SELF")
-    await ensure_admin_emails_table(connection)
     result = await connection.execute(
         text("DELETE FROM public.operations_admin_emails WHERE email = :email"),
         {"email": normalized},
@@ -204,7 +179,6 @@ async def delete_admin_email(
 
 
 async def _load_managed_rows(connection: AsyncConnection) -> list[dict[str, Any]]:
-    await ensure_admin_emails_table(connection)
     rows = await connection.execute(
         text(
             """

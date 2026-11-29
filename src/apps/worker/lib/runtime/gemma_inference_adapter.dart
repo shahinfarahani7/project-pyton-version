@@ -15,6 +15,8 @@ import 'gemma_multimodal_vision_runtime.dart';
 import 'gemma_model_runtime_manager.dart';
 import 'inference_adapter.dart';
 import 'model_runtime_manager.dart';
+import 'worker_event_recorder.dart';
+import 'worker_model_events.dart';
 import 'worker_pipeline_log.dart';
 
 /// Runs task prompts through the active on-device Gemma model.
@@ -306,6 +308,22 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
         _log(
           '[LLM OUTPUT] chars=${text.length} elapsedMs=${stopwatch.elapsedMilliseconds}',
         );
+        WorkerPipelineLog.event(
+          WorkerPipelineLog.model,
+          'model.inference.completed',
+          'Inference completed',
+          level: WorkerEventLevel.debug,
+          outcome: WorkerEventOutcome.success,
+          duration: stopwatch.elapsed,
+          attributes: {
+            'backend': backend.name,
+            'stage': multimodal ? 'multimodal' : 'inference',
+            'inputChars': prompt.length,
+            'outputChars': text.length,
+            'tokensOut': generation.generatedTokens,
+            'reason': generation.stopReason,
+          },
+        );
         _log('[LLM RESPONSE] response="${_preview(text)}"');
 
         return InferenceOutput(
@@ -361,14 +379,25 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
       if (stopwatch.isRunning) {
         stopwatch.stop();
       }
-      WorkerPipelineLog.error(
-        WorkerPipelineLog.exec,
-        '[LLM ERROR] elapsedMs=${stopwatch.elapsedMilliseconds}',
-        error,
-        stackTrace,
-      );
       final classified =
           GemmaLitertMultimodalVisionPolicy.classifyInferenceFailure(error);
+      final reported = classified ?? error;
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.inferenceFailed,
+        'Inference failed',
+        error: reported,
+        stackTrace: stackTrace,
+        errorCode: reported is WorkerError
+            ? reported.code.name
+            : 'INFERENCE_${reported.runtimeType}'.toUpperCase(),
+        duration: stopwatch.elapsed,
+        attributes: {
+          'stage': multimodal ? 'multimodal' : 'inference',
+          'inputChars': prompt.length,
+          'retryable': reported is WorkerError ? reported.retryable : null,
+        },
+      );
       if (classified != null) {
         throw classified;
       }

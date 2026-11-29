@@ -38,6 +38,8 @@ import '../tasks/task_type_mapper.dart';
 import 'runtime_exceptions.dart';
 import 'sandbox_limits.dart';
 import 'worker_access_token_provider.dart';
+import 'worker_event_recorder.dart';
+import 'worker_pipeline_log.dart';
 
 typedef StatusListener = void Function(ExecutionStatus status);
 typedef RuntimeLog = void Function(String message);
@@ -144,6 +146,7 @@ class AssignmentCoordinator {
 
   ExecutionStatus _status = const ExecutionStatus(phase: ExecutionPhase.idle);
   bool _cancelRequested = false;
+  StackTrace? _lastExecutionStack;
 
   ExecutionStatus get status => _status;
 
@@ -270,6 +273,17 @@ class AssignmentCoordinator {
     _assignmentStarted = false;
     final startedAt = DateTime.now();
     _executionDeadline = assignment.deadlineFromStart(startedAt);
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.assign,
+      'assignment.started',
+      'Assignment execution started',
+      assignmentId: assignment.assignmentId,
+      taskType: assignment.taskType,
+      attributes: {
+        'modelVersion': assignment.modelVersionId,
+        'resumeOffset': resume?.checkpoint?.progressMilli,
+      },
+    );
     try {
       await _executeAssignmentBody(
         assignment,
@@ -279,11 +293,33 @@ class AssignmentCoordinator {
         taskResourceRequest: taskResourceRequest,
         resume: resume,
       );
-    } catch (error) {
+      if (_status.phase == ExecutionPhase.completed &&
+          _status.assignmentId == assignment.assignmentId) {
+        WorkerPipelineLog.success(
+          WorkerPipelineLog.assign,
+          'assignment.completed',
+          _status.serverSync == ServerSyncState.idle
+              ? 'Assignment completed and reported'
+              : 'Assignment completed; server report pending',
+          assignmentId: assignment.assignmentId,
+          taskType: assignment.taskType,
+          duration: DateTime.now().difference(startedAt),
+          attributes: {'stage': _status.serverSync.name},
+        );
+      }
+    } catch (error, stackTrace) {
       if (NetworkFailure.isTransport(error)) {
         _emit(_status.copyWith(serverSync: ServerSyncState.pending));
+        WorkerPipelineLog.warn(
+          WorkerPipelineLog.assign,
+          'assignment.sync.deferred',
+          'Network lost during assignment; server sync deferred',
+          error: error,
+          attributes: {'stage': _status.phase.name},
+        );
         return;
       }
+      _lastExecutionStack = stackTrace;
       final failureReportDeferred = await _submitFailureEvidence(
         assignment: assignment,
         error: error,
@@ -752,6 +788,28 @@ class AssignmentCoordinator {
       executionTime: DateTime.now().difference(startedAt),
       checkpointId: checkpoint?.encryptedBlobRef,
     );
+    if (!NetworkFailure.isTransport(error)) {
+      final cancelled = _isPortalCancellation(error);
+      WorkerPipelineLog.event(
+        WorkerPipelineLog.assign,
+        cancelled ? 'assignment.cancelled' : 'assignment.failed',
+        cancelled ? 'Assignment cancelled' : 'Assignment failed',
+        level: cancelled ? WorkerEventLevel.warn : WorkerEventLevel.error,
+        outcome: WorkerEventOutcome.failure,
+        error: error,
+        stackTrace: _lastExecutionStack,
+        errorCode: evidence?.failureCode ?? 'UNMAPPED_FAILURE',
+        assignmentId: assignment.assignmentId,
+        taskType: assignment.taskType,
+        duration: DateTime.now().difference(startedAt),
+        attributes: {
+          'retryable': evidence?.retryable,
+          'stage': _status.phase.name,
+          if (error is ConstraintBlockedException) 'reason': error.violation.name,
+        },
+      );
+    }
+    _lastExecutionStack = null;
     if (evidence == null || NetworkFailure.isTransport(error)) {
       if (NetworkFailure.isTransport(error)) {
         _emit(_status.copyWith(serverSync: ServerSyncState.pending));

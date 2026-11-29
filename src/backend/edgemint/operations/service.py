@@ -251,6 +251,18 @@ class OperationsService:
         )
         return {"exportId": export_id, "view": view, "itemCount": len(items), "items": items}
 
+    def record_admin_change(self, *, operator_id: str, action: str, email: str) -> None:
+        self._append_audit(
+            operator_id=operator_id,
+            action=action,
+            resource_id=email,
+            reason_code="security_review",
+            ticket_id=f"admin:{email}",
+            expected_version=None,
+            break_glass=self.break_glass_active(operator_id=operator_id) is not None,
+        )
+        self._record_session_hook(action, operator_id, email)
+
     def _execute(
         self,
         *,

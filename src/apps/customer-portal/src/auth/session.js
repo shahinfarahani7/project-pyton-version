@@ -11,6 +11,7 @@ const initialState = {
   permissions: [],
   role: 'customer',
   operationsAdmin: false,
+  operationsConsoleError: null,
 };
 
 const portalPermissions = [
@@ -52,19 +53,26 @@ async function openOperationsConsole() {
   window.location.assign(target);
 }
 
+// A failed admin handoff must not undo the customer sign-in that already succeeded.
+async function openOperationsConsoleIfAdmin() {
+  session.operationsConsoleError = null;
+  if (!session.operationsAdmin) return;
+  try {
+    await openOperationsConsole();
+  } catch (err) {
+    session.operationsConsoleError = err instanceof Error ? err.message : String(err);
+  }
+}
+
 export const session = reactive({
   ...initialState,
   async loginWithEmailOtp({ email, challengeId, code }) {
     await adoptSession(await authApi.verifyEmailOtp({ email, challengeId, code }));
-    if (session.operationsAdmin) {
-      await openOperationsConsole();
-    }
+    await openOperationsConsoleIfAdmin();
   },
   async loginWithPassword({ email, password }) {
     await adoptSession(await authApi.loginWithPassword({ email, password }));
-    if (session.operationsAdmin) {
-      await openOperationsConsole();
-    }
+    await openOperationsConsoleIfAdmin();
   },
   async signUpWithPassword({ email, password }) {
     await adoptSession(await authApi.signUp({ email, password }));

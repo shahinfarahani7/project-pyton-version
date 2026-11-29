@@ -67,4 +67,16 @@ export const opsApi = {
   addAdmin: (body) => fetchJson('/internal/operations/admins', { method: 'POST', body }),
   removeAdmin: (email) =>
     fetchJson(`/internal/operations/admins/${encodeURIComponent(email)}`, { method: 'DELETE' }),
+  workerLogs: (filters = {}) => fetchJson(`/internal/operations/worker-logs${queryString(filters)}`),
+  workerLogsSummary: (filters = {}) =>
+    fetchJson(`/internal/operations/worker-logs/summary${queryString(filters)}`),
 };
+
+function queryString(filters) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}

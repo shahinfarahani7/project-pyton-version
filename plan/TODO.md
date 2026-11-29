@@ -1,7 +1,7 @@
 # EdgeMint Architecture Implementation TODO
 
 > **Authority:** [docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md) (supersedes v1)
-> **Last updated:** 2026-09-13
+> **Last updated:** 2026-11-29
 > **Rule:** After completing any task, update this file and the matching phase file in the same session (see .cursor/rules/architecture-plan-todo.mdc).
 
 ## Summary
@@ -17,9 +17,9 @@
 | 6 — Adaptive Execution | 14 | 14 | 0 | 0 |
 | 7 — Production Proof | 28 | 28 | 0 | 0 |
 | 8 — v2 Audit Integration | 31 | 31 | 0 | 0 |
-| 9 — Audit Remediation | 7 | 7 | 0 | 0 |
+| 9 — Audit Remediation | 9 | 9 | 0 | 0 |
 | **Total (Phase 0–7)** | **187** | **187** | **0** | **0** |
-| **Total (incl. Phase 8–9)** | **225** | **225** | **0** | **0** |
+| **Total (incl. Phase 8–9)** | **227** | **227** | **0** | **0** |
 
 ## Dependency notes
 
@@ -276,3 +276,5 @@
 - [x] **P9-AUDIT-05** — Scheduler consumer and bootstrap plan/allocation — evidence: `src/backend/edgemint/routing/scheduler_consumer.py`
 - [x] **P9-AUDIT-06** — Test/catalog/verifier hygiene — evidence: backend test updates, `tools/verify_production_auto_assignment_source.py`
 - [x] **P9-AUDIT-07** — Final runtime gates (Flutter E2E, physical, load) — evidence: `plan/evidence/audit-remediation-p9-phase7.json` (source complete; runtime NOT_RUN)
+- [x] **P9-AUDIT-08** — Operations admin access review fixes (role escalation, audit, revocation, single-use handoff, no runtime DDL) — evidence: `database/sql/047_operations_admin_handoff_redemptions.sql`, `src/backend/tests/operations/test_portal_admin_emails.py`, `src/backend/tests/operations/test_admin_handoff.py` (IMPLEMENTED_DEV_ONLY; SQL not executed against PostgreSQL)
+- [x] **P9-AUDIT-09** — Worker app diagnostic events and operations Logs page (incl. model lifecycle) — evidence: `database/sql/048_worker_app_events.sql`, `dsl/operation-contracts/uploadWorkerAppEvents.yaml`, `src/backend/tests/workers/test_worker_app_events.py`, `src/apps/worker/test/runtime/worker_event_recorder_test.dart`, `src/apps/worker/test/runtime/worker_model_lifecycle_events_test.dart`, `src/apps/operations-portal/src/pages/WorkerLogsPage.test.js` (IMPLEMENTED_DEV_ONLY; device upload and PostgreSQL queries NOT_RUN)

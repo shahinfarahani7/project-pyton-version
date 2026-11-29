@@ -5,6 +5,8 @@ import '../models/worker_model_catalog.dart';
 import 'device_capability_profile.dart';
 import 'device_inference_policy_config.dart';
 import 'device_snapshot.dart';
+import 'worker_event_recorder.dart';
+import 'worker_model_events.dart';
 import 'worker_pipeline_log.dart';
 
 enum AdmissionRisk { low, medium, high }
@@ -784,6 +786,22 @@ class ModelAdmissionPolicy {
       );
     }
     WorkerPipelineLog.info(WorkerPipelineLog.model, result.logLine());
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.model,
+      admitted ? ModelEventCodes.admissionAccepted : ModelEventCodes.admissionRejected,
+      admitted ? 'Model admitted on this device' : 'Model rejected on this device',
+      level: admitted ? WorkerEventLevel.info : WorkerEventLevel.warn,
+      outcome: admitted ? WorkerEventOutcome.success : WorkerEventOutcome.failure,
+      errorCode: admitted ? null : 'MODEL_ADMISSION_REJECTED',
+      attributes: {
+        'modelId': model.modelId,
+        'backend': result.selectedBackend,
+        'stage': admissionPhase,
+        'reason': reasons.join('; '),
+        'ramMb': device.availableRamMb,
+        'tokensIn': contextTokens,
+      },
+    );
     return result;
   }
 }

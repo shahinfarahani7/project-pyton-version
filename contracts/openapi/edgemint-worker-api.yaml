@@ -627,6 +627,87 @@ paths:
       x-edgemint-contract-version: 5.0.0
       description: Send sequenced health snapshot This operation enforces tenant scope, authorization, idempotency where applicable,
         structured Problem responses, audit requirements, and optimistic concurrency defined by the canonical OperationContract.
+  /workers/{workerId}/logs:batch:
+    post:
+      operationId: uploadWorkerAppEvents
+      summary: Upload a batch of worker app diagnostic events
+      tags:
+      - health
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerAppEventBatchReceipt'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+        '401':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: workerId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PublicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkerAppEventBatch'
+      x-required-permissions:
+      - worker.health:write
+      x-edgemint-owner: resource
+      x-edgemint-contract-version: 5.0.0
+      description: Upload metadata-only worker app events (lifecycle, success and failure outcomes, model install and
+        inference errors, crashes). Events are deduplicated per device by clientEventId, so a resent batch is safe. Task
+        content, prompts, model output, credentials and emails must never be sent; the server drops attributes outside
+        its allowlist and redacts secrets. Events are retained for 30 days.
   /assignments:next:
     get:
       operationId: getNextAssignment
@@ -3440,6 +3521,109 @@ components:
       $ref: '#/components/schemas/CommandReceipt'
     SendHeartbeatResponse:
       $ref: '#/components/schemas/CommandReceipt'
+    WorkerAppEvent:
+      type: object
+      required:
+      - clientEventId
+      - sequence
+      - occurredAt
+      - level
+      - phase
+      - message
+      properties:
+        clientEventId:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_.:-]+$
+        sequence:
+          type: integer
+          minimum: 0
+        occurredAt:
+          type: string
+          format: date-time
+        level:
+          type: string
+          enum:
+          - debug
+          - info
+          - warn
+          - error
+          - fatal
+        phase:
+          type: string
+          minLength: 1
+          maxLength: 32
+        message:
+          type: string
+          maxLength: 8000
+        eventCode:
+          type: string
+          maxLength: 96
+        outcome:
+          type: string
+          enum:
+          - success
+          - failure
+          - none
+        errorType:
+          type: string
+          maxLength: 128
+        errorCode:
+          type: string
+          maxLength: 96
+        stackTrace:
+          type: string
+          maxLength: 64000
+        assignmentId:
+          type: string
+          maxLength: 64
+        taskType:
+          type: string
+          maxLength: 64
+        durationMs:
+          type: integer
+          minimum: 0
+        attributes:
+          type: object
+          description: Allowlisted scalar metadata only; unknown keys are dropped by the server.
+          additionalProperties:
+            type:
+            - string
+            - number
+            - boolean
+            - 'null'
+    WorkerAppEventBatch:
+      type: object
+      required:
+      - events
+      properties:
+        appVersion:
+          type: string
+          maxLength: 32
+        events:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/WorkerAppEvent'
+    WorkerAppEventBatchReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - received
+      - accepted
+      - duplicates
+      properties:
+        received:
+          type: integer
+          minimum: 0
+        accepted:
+          type: integer
+          minimum: 0
+        duplicates:
+          type: integer
+          minimum: 0
     GetNextAssignmentResponse:
       type: object
       additionalProperties: false

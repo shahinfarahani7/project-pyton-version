@@ -135,7 +135,16 @@ def admin_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
             raise ValueError("CANNOT_REMOVE_SELF")
         return state["rows"].pop(normalized, None) is not None
 
+    async def fake_resolve(_conn: object, settings: Settings, email: str | None) -> str | None:
+        if not email:
+            return None
+        row = state["rows"].get(email)
+        if row is not None:
+            return str(row["role"])
+        return admin_roles(settings).get(email)
+
     monkeypatch.setattr(operations_module, "transaction", fake_transaction)
+    monkeypatch.setattr(operations_module, "resolve_admin_role", fake_resolve)
     monkeypatch.setattr(operations_module, "list_admin_entries", fake_list)
     monkeypatch.setattr(operations_module, "upsert_admin_email", fake_upsert)
     monkeypatch.setattr(operations_module, "delete_admin_email", fake_delete)
@@ -210,3 +219,99 @@ def test_readonly_cannot_add_admin(admin_api: dict[str, Any]) -> None:
         json={"email": "x@example.com", "role": "operator.approver"},
     )
     assert response.status_code == 403
+
+
+def _managed_row(email: str, role: str) -> dict[str, Any]:
+    return {
+        "email": email,
+        "role": role,
+        "source": "managed",
+        "editable": True,
+        "createdBy": "root@example.com",
+        "updatedAt": "2026-11-28T00:00:00+00:00",
+    }
+
+
+def test_approver_cannot_grant_role_above_own(admin_api: dict[str, Any]) -> None:
+    client = TestClient(app)
+    csrf = _login(client)
+    response = client.post(
+        "/internal/operations/admins",
+        headers={"X-CSRF-Token": csrf},
+        json={"email": "escalate@example.com", "role": "operator.break_glass"},
+    )
+    assert response.status_code == 403
+    assert response.json()["code"] == "AUTH_SCOPE_REQUIRED"
+    assert "escalate@example.com" not in admin_api["rows"]
+
+
+def test_approver_cannot_downgrade_or_remove_higher_admin(admin_api: dict[str, Any]) -> None:
+    client = TestClient(app)
+    csrf = _login(client)
+    admin_api["rows"]["root@example.com"] = _managed_row("root@example.com", "operator.break_glass")
+
+    downgraded = client.post(
+        "/internal/operations/admins",
+        headers={"X-CSRF-Token": csrf},
+        json={"email": "root@example.com", "role": "operator.readonly"},
+    )
+    assert downgraded.status_code == 403
+    removed = client.delete(
+        "/internal/operations/admins/root@example.com",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert removed.status_code == 403
+    assert admin_api["rows"]["root@example.com"]["role"] == "operator.break_glass"
+
+
+def test_admin_changes_are_audited(admin_api: dict[str, Any]) -> None:
+    client = TestClient(app)
+    csrf = _login(client)
+    before = len(operations_module.operations_service.audit_log)
+    client.post(
+        "/internal/operations/admins",
+        headers={"X-CSRF-Token": csrf},
+        json={"email": "audited@example.com", "role": "operator.readonly"},
+    )
+    client.delete(
+        "/internal/operations/admins/audited@example.com",
+        headers={"X-CSRF-Token": csrf},
+    )
+    records = operations_module.operations_service.audit_log[before:]
+    assert [(r.action, r.resource_id, r.operator_id) for r in records] == [
+        ("admin.grant:operator.readonly", "audited@example.com", "boss@example.com"),
+        ("admin.revoke", "audited@example.com", "boss@example.com"),
+    ]
+    log = client.get("/internal/operations/audit-log").json()["items"]
+    assert any(item["action"] == "admin.revoke" for item in log)
+
+
+def test_removed_admin_session_is_revoked(
+    admin_api: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from edgemint.operations import auth as auth_module
+    from edgemint.operations.auth import cookie_name, issue_operator_session
+
+    current: dict[str, str | None] = {"role": "operator.approver"}
+
+    async def fake_current_role(_email: str) -> str | None:
+        return current["role"]
+
+    monkeypatch.setattr(auth_module, "current_admin_role", fake_current_role)
+    token, _ = issue_operator_session(
+        operator_id="bound@example.com",
+        role="operator.approver",
+        mfa_verified=True,
+        admin_bound=True,
+    )
+    client = TestClient(app)
+    client.cookies.set(cookie_name(get_settings()), token)
+    assert client.get("/internal/operations/session").status_code == 200
+
+    current["role"] = None
+    revoked = client.get("/internal/operations/session")
+    assert revoked.status_code == 401
+    assert revoked.json()["code"] == "ADMIN_ACCESS_REVOKED"
+
+    current["role"] = "operator.readonly"
+    assert client.get("/internal/operations/session").status_code == 401

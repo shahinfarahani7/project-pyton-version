@@ -42,6 +42,7 @@ import 'runtime/device_cpu_usage.dart';
 import 'runtime/device_snapshot.dart';
 import 'runtime/encrypted_store.dart';
 import 'runtime/model_admission_policy.dart';
+import 'runtime/execution_policy.dart';
 import 'runtime/execution_status.dart';
 import 'runtime/network_transport.dart';
 import 'runtime/gemma_bootstrap.dart';
@@ -57,6 +58,8 @@ import 'runtime/worker_access_token_provider.dart';
 import 'runtime/worker_app_update.dart';
 import 'runtime/worker_process_memory_telemetry.dart';
 import 'runtime/worker_heartbeat_service.dart';
+import 'runtime/worker_event_recorder.dart';
+import 'runtime/worker_model_events.dart';
 import 'runtime/worker_pipeline_log.dart';
 import 'runtime/worker_content_diagnostics.dart';
 import 'runtime/worker_fibonai_credit_store.dart';
@@ -154,6 +157,7 @@ class WorkerAppController extends ChangeNotifier {
           WorkerPipelineLog.api,
           '$method $path -> $status',
         );
+        _recordApiOutcome(method, path, status);
       },
     );
 
@@ -193,6 +197,81 @@ class WorkerAppController extends ChangeNotifier {
     );
     _storagePressure.seedDefaultCatalog();
     _refreshHeartbeat();
+    _attachEventUploader();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Diagnostic events (operations Logs page)
+  // ---------------------------------------------------------------------------
+
+  void _attachEventUploader() {
+    WorkerEventRecorder.instance?.attachUploader(
+      canUpload: () => canUploadDiagnosticEvents,
+      uploader: (events, idempotencyKey) => _api.uploadAppEvents(
+        workerId: _runtimeWorkerId,
+        accessToken: _accessTokenProvider.current,
+        idempotencyKey: idempotencyKey,
+        body: {
+          if (installedAppVersionName != null)
+            'appVersion': installedAppVersionName,
+          'events': [for (final event in events) event.toJson()],
+        },
+      ),
+    );
+  }
+
+  /// Uploads start only once the radio is known to be online and a worker
+  /// session exists, so an offline phone makes no diagnostic HTTP calls.
+  @visibleForTesting
+  bool get canUploadDiagnosticEvents =>
+      !_disposed &&
+      deviceNetwork != NetworkKind.unknown &&
+      !isDeviceOffline &&
+      _runtimeWorkerId.isNotEmpty &&
+      _accessTokenProvider.current.isNotEmpty;
+
+  int get _batteryPercentForEvents => batteryPercent;
+
+  void _recordBatteryThreshold({
+    required int previous,
+    required int next,
+    required bool charging,
+  }) {
+    const floor = ExecutionPolicy.minimumBatteryPercent;
+    if (previous >= floor && next < floor && !charging) {
+      WorkerPipelineLog.warn(
+        WorkerPipelineLog.device,
+        'device.battery.low',
+        'Battery below $floor%; worker stops taking work until it recovers',
+        attributes: {'batteryPercent': next, 'charging': charging},
+      );
+    } else if (previous < floor && (next >= floor || charging)) {
+      WorkerPipelineLog.success(
+        WorkerPipelineLog.device,
+        'device.battery.recovered',
+        'Battery recovered; worker can take work again',
+        attributes: {'batteryPercent': next, 'charging': charging},
+      );
+    }
+  }
+
+  void _recordApiOutcome(String method, String path, int status) {
+    if (status < 400 || path.contains('/logs:batch')) {
+      return;
+    }
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.api,
+      'api.request.failed',
+      '$method request failed with HTTP $status',
+      level: status >= 500 ? WorkerEventLevel.error : WorkerEventLevel.warn,
+      outcome: WorkerEventOutcome.failure,
+      errorCode: 'HTTP_$status',
+      attributes: {
+        'httpMethod': method,
+        'httpPath': path,
+        'httpStatus': status,
+      },
+    );
   }
 
   static Future<WorkerAppController> create() async {
@@ -204,6 +283,9 @@ class WorkerAppController extends ChangeNotifier {
         store = await PersistentEncryptedStore.open(path);
         DeviceInferencePlan.instance.useStore(
           FileAdmissionCacheStore(File('$path/model_admission_cache.json')),
+        );
+        await WorkerEventRecorder.instance?.useStore(
+          FileWorkerEventQueueStore(path),
         );
       }
     } catch (error, stackTrace) {
@@ -943,14 +1025,28 @@ class WorkerAppController extends ChangeNotifier {
       return;
     }
     final wasOffline = isDeviceOffline;
+    final previous = deviceNetwork;
     deviceNetwork = next;
     if (next == NetworkKind.offline) {
       _logTask(
         'Device network offline — worker actions paused',
         phase: WorkerPipelineLog.boot,
       );
+      WorkerPipelineLog.warn(
+        WorkerPipelineLog.network,
+        'network.offline',
+        'Device network offline; worker actions paused',
+        attributes: {'fromState': previous.name, 'toState': next.name},
+      );
     } else if (wasOffline) {
       _logTask('Device network restored', phase: WorkerPipelineLog.boot);
+      WorkerPipelineLog.success(
+        WorkerPipelineLog.network,
+        'network.restored',
+        'Device network restored',
+        attributes: {'fromState': previous.name, 'toState': next.name},
+      );
+      unawaited(WorkerEventRecorder.instance?.flush());
     }
     if (!_disposed) {
       notifyListeners();
@@ -1922,6 +2018,11 @@ class WorkerAppController extends ChangeNotifier {
       final snapshot = await _platform.readDeviceSnapshot();
       _applyDeviceNetwork(snapshot.network);
 
+      _recordBatteryThreshold(
+        previous: batteryPercent,
+        next: snapshot.batteryPercent,
+        charging: snapshot.isCharging,
+      );
       batteryPercent = snapshot.batteryPercent;
 
       isCharging = snapshot.isCharging;
@@ -2312,17 +2413,40 @@ class WorkerAppController extends ChangeNotifier {
         ),
       );
       await _persistHeartbeatSequence(sequence);
+      if (_consecutiveHeartbeatFailures > 0) {
+        WorkerPipelineLog.success(
+          WorkerPipelineLog.heartbeat,
+          'heartbeat.recovered',
+          'Heartbeat recovered',
+          attributes: {'attempt': _consecutiveHeartbeatFailures},
+        );
+        _consecutiveHeartbeatFailures = 0;
+      }
     } catch (error, stackTrace) {
-      _logError(
-        'Heartbeat failed',
-        error,
-        stackTrace,
-        WorkerPipelineLog.heartbeat,
-      );
+      _consecutiveHeartbeatFailures++;
+      _logTask('Heartbeat failed: $error', phase: WorkerPipelineLog.heartbeat);
+      // A 5 s heartbeat would flood the queue; record the first failure and
+      // then every 12th consecutive one (about once a minute).
+      if (_consecutiveHeartbeatFailures % 12 == 1) {
+        WorkerPipelineLog.failure(
+          WorkerPipelineLog.heartbeat,
+          'heartbeat.failed',
+          'Heartbeat failed',
+          error: error,
+          stackTrace: stackTrace,
+          errorCode: error is WorkerApiException ? error.code : null,
+          attributes: {
+            'attempt': _consecutiveHeartbeatFailures,
+            'httpStatus': error is WorkerApiException ? error.statusCode : null,
+          },
+        );
+      }
     } finally {
       _heartbeatSendInFlight = false;
     }
   }
+
+  int _consecutiveHeartbeatFailures = 0;
 
   // ---------------------------------------------------------------------------
   // Model readiness
@@ -2378,7 +2502,12 @@ class WorkerAppController extends ChangeNotifier {
         return true;
       }
     } catch (error, stackTrace) {
-      _logError('Bundled model install failed', error, stackTrace);
+      _logTask('Bundled model install failed: $error', phase: WorkerPipelineLog.model);
+      WorkerModelEvents.recordFailureOnce(
+        'Bundled model install failed',
+        error,
+        stackTrace: stackTrace,
+      );
       modelPhase = ModelInstallPhase.failed;
       modelError = '$error';
     }
@@ -2413,7 +2542,12 @@ class WorkerAppController extends ChangeNotifier {
             return true;
           }
         } catch (error, stackTrace) {
-          _logError('Model check failed', error, stackTrace);
+          _logTask('Model check failed: $error', phase: WorkerPipelineLog.model);
+          WorkerModelEvents.recordFailureOnce(
+            'Model readiness check failed',
+            error,
+            stackTrace: stackTrace,
+          );
         } finally {
           _modelReadyFuture = null;
         }
@@ -2470,6 +2604,20 @@ class WorkerAppController extends ChangeNotifier {
       caller: 'WorkerAppController._setModelReady',
       afterState: {'modelPhase': ModelInstallPhase.ready.name},
     );
+    if (modelPhase != ModelInstallPhase.ready) {
+      WorkerPipelineLog.success(
+        WorkerPipelineLog.model,
+        ModelEventCodes.ready,
+        usesDevMockInference
+            ? 'Dev mock inference ready'
+            : '${WorkerModelCatalog.displayName} ready for inference',
+        attributes: {
+          'modelId': WorkerModelCatalog.fileName,
+          'fromState': modelPhase.name,
+          'runtime': usesDevMockInference ? 'dev_mock' : 'litert',
+        },
+      );
+    }
     modelPhase = ModelInstallPhase.ready;
 
     modelProgress = 1;
@@ -2514,7 +2662,15 @@ class WorkerAppController extends ChangeNotifier {
         return true;
       }
     } catch (error, stackTrace) {
-      _logError('Model activation verification failed', error, stackTrace);
+      _logTask(
+        'Model activation verification failed: $error',
+        phase: WorkerPipelineLog.model,
+      );
+      WorkerModelEvents.recordFailureOnce(
+        'Model activation verification failed',
+        error,
+        stackTrace: stackTrace,
+      );
     }
 
     return false;
@@ -2627,7 +2783,15 @@ class WorkerAppController extends ChangeNotifier {
           '${(modelProgress * 100).toStringAsFixed(0)}%',
         );
       } else {
-        _logError('Model setup failed', error, stackTrace);
+        WorkerModelEvents.recordFailureOnce(
+          'Model setup failed',
+          error,
+          stackTrace: stackTrace,
+          attributes: {
+            'percent': (modelProgress * 100).round(),
+            'modelId': WorkerModelCatalog.fileName,
+          },
+        );
 
         modelPhase = ModelInstallPhase.failed;
 
@@ -2850,11 +3014,25 @@ class WorkerAppController extends ChangeNotifier {
         epoch: epoch,
       );
     } catch (error, stackTrace) {
-      _logError(
-        'Assignment poll failed; loop continues',
-        error,
-        stackTrace,
+      _logTask(
+        'Assignment poll failed; loop continues: $error',
+        phase: WorkerPipelineLog.assign,
+      );
+      final blocked = error is ConstraintBlockedException;
+      WorkerPipelineLog.event(
         WorkerPipelineLog.assign,
+        blocked ? 'assignment.poll.blocked' : 'assignment.poll.failed',
+        blocked
+            ? 'Assignment poll skipped by a device constraint; loop continues'
+            : 'Assignment poll failed; loop continues',
+        level: blocked ? WorkerEventLevel.warn : WorkerEventLevel.error,
+        outcome: WorkerEventOutcome.failure,
+        error: error,
+        stackTrace: blocked ? null : stackTrace,
+        errorCode: blocked
+            ? 'CONSTRAINT_${error.violation.name.toUpperCase()}'
+            : null,
+        attributes: {'batteryPercent': _batteryPercentForEvents},
       );
     } finally {
       if (epoch == _pollEpoch) {
@@ -3031,6 +3209,14 @@ class WorkerAppController extends ChangeNotifier {
         'taskId=${assignment.taskId ?? "-"} '
         'taskType=${assignment.taskType}',
       );
+      WorkerPipelineLog.event(
+        WorkerPipelineLog.assign,
+        'assignment.received',
+        'Assignment received from worker-gateway',
+        assignmentId: assignment.assignmentId,
+        taskType: assignment.taskType,
+        attributes: {'modelVersion': assignment.modelVersionId},
+      );
 
       lastPortalTaskId = assignment.taskId ?? assignment.assignmentId;
       lastAssignmentId = assignment.assignmentId;
@@ -3083,6 +3269,13 @@ class WorkerAppController extends ChangeNotifier {
             'LLM model not ready - '
             'open Profile to finish '
             '${WorkerModelCatalog.displayName} setup',
+          );
+          WorkerPipelineLog.warn(
+            WorkerPipelineLog.assign,
+            'assignment.blocked.model_not_ready',
+            'Assignment received but the model is not ready',
+            errorCode: 'MODEL_NOT_READY',
+            attributes: {'fromState': modelPhase.name, 'stage': assignment.taskType},
           );
 
           lastSync = _formatNow();
@@ -3145,16 +3338,28 @@ class WorkerAppController extends ChangeNotifier {
           serverSync: ServerSyncState.pending,
         );
         _connectivity.lost();
-        _logError(
+        _logTask('Assignment sync deferred; execution state kept: $error');
+        WorkerPipelineLog.warn(
+          WorkerPipelineLog.assign,
+          'assignment.sync.deferred',
           'Assignment sync deferred; execution state kept',
-          error,
-          stackTrace,
+          error: error,
         );
         lastSync = _formatNow();
         notifyListeners();
         return;
       }
-      _logError('Assignment run failed', error, stackTrace);
+      _logTask('Assignment run failed: $error', phase: WorkerPipelineLog.assign);
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.assign,
+        'assignment.run.failed',
+        'Assignment run failed',
+        error: error,
+        stackTrace: stackTrace,
+        errorCode: error is WorkerError ? error.code.name : null,
+        assignmentId: executionStatus.assignmentId,
+        taskType: executionStatus.taskType,
+      );
 
       modelError = '$error';
 
@@ -3754,6 +3959,10 @@ class WorkerAppController extends ChangeNotifier {
 
   void handleAppLifecycleState(AppLifecycleState state) {
     _processLifecycle.handleAppLifecycleState(state);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(WorkerEventRecorder.instance?.persistNow());
+    }
     if (state == AppLifecycleState.resumed && !_disposed) {
       unawaited(refreshDeviceNetwork());
       if (isDeviceOffline) {
@@ -3981,6 +4190,12 @@ class WorkerAppController extends ChangeNotifier {
     unawaited(
       _processLifecycle.markProcessTerminated(reason: 'controller_disposed'),
     );
+
+    final recorder = WorkerEventRecorder.instance;
+    if (recorder != null) {
+      recorder.dispose();
+      unawaited(recorder.persistNow());
+    }
 
     _api.close();
 

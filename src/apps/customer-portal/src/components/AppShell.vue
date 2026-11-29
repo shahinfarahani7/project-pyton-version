@@ -219,6 +219,9 @@ onMounted(() => {
             {{ t('dashboard.createTask') }}
           </RouterLink>
         </header>
+        <p v-if="session.operationsConsoleError" class="fn-sub" role="alert">
+          Admin console could not be opened: {{ session.operationsConsoleError }}
+        </p>
         <RouterView @open-menu="openDrawer" />
       </main>
 

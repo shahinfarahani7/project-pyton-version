@@ -18,7 +18,9 @@ import 'model_runtime_manager.dart';
 import 'runtime_exceptions.dart';
 import 'runtime_exclusive_group_enforcer.dart';
 import 'worker_inference_gate.dart';
+import 'worker_model_events.dart';
 import 'worker_model_installer.dart';
+import 'worker_pipeline_log.dart';
 
 typedef GemmaActiveModelLoader = Future<InferenceModel> Function({
   required int maxTokens,
@@ -366,6 +368,13 @@ class GemmaModelRuntimeManager implements ModelRuntimeManager {
 
     await WorkerModelInstaller.prepareForNativeInference(log: _log);
 
+    final loadTimer = Stopwatch()..start();
+    final loadAttributes = <String, Object?>{
+      'modelId': WorkerModelCatalog.fileName,
+      'backend': _preferredBackend.name,
+      'tokensIn': _residentMaxTokens,
+      'stage': enableVision ? 'multimodal' : 'text',
+    };
     try {
       _model = await _activeModelLoader(
         maxTokens: _residentMaxTokens,
@@ -381,6 +390,13 @@ class GemmaModelRuntimeManager implements ModelRuntimeManager {
       _loadedContextTokens = _residentMaxTokens;
       _visionExecutorLoaded = enableVision;
       _log('[MODEL LOAD] successful maxTokens=$_residentMaxTokens');
+      WorkerPipelineLog.success(
+        WorkerPipelineLog.model,
+        ModelEventCodes.loadSucceeded,
+        'Model loaded into the inference runtime',
+        duration: loadTimer.elapsed,
+        attributes: loadAttributes,
+      );
       if (!enableVision) {
         _log(
           GemmaLitertMultimodalVisionPolicy.visionRuntimeLogLine(
@@ -403,6 +419,16 @@ class GemmaModelRuntimeManager implements ModelRuntimeManager {
       );
       final classified = GemmaLitertMultimodalVisionPolicy.classifyInferenceFailure(
         error,
+      );
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.loadFailed,
+        'Model failed to load into the inference runtime',
+        error: classified ?? error,
+        stackTrace: stackTrace,
+        errorCode: 'MODEL_LOAD_${(classified ?? error).runtimeType}'.toUpperCase(),
+        duration: loadTimer.elapsed,
+        attributes: loadAttributes,
       );
       if (classified != null) {
         throw classified;
@@ -442,12 +468,27 @@ class GemmaModelRuntimeManager implements ModelRuntimeManager {
         reason: reason.name,
       );
       _log('[MODEL UNLOAD] reason=${reason.name}');
+      WorkerPipelineLog.event(
+        WorkerPipelineLog.model,
+        ModelEventCodes.unload,
+        'Model unloaded from memory',
+        attributes: {'reason': reason.name, 'modelId': WorkerModelCatalog.fileName},
+      );
     } catch (error, stackTrace) {
       developer.log(
         '[MODEL UNLOAD] failed: $error',
         name: 'EdgeMintModelRuntime',
         error: error,
         stackTrace: stackTrace,
+      );
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.unload,
+        'Model unload failed in the native runtime',
+        error: error,
+        stackTrace: stackTrace,
+        errorCode: 'MODEL_UNLOAD_FAILED',
+        attributes: {'reason': reason.name},
       );
     } finally {
       _openSessions = 0;

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 
 import { opsApi } from '../api/client';
 import { usePolling } from '../composables/polling';
@@ -106,6 +107,7 @@ function batteryLabel(battery) {
           <th scope="col">RAM (free / total)</th>
           <th scope="col">Battery</th>
           <th scope="col">Last heartbeat</th>
+          <th scope="col">Logs</th>
         </tr>
       </thead>
       <tbody>
@@ -124,6 +126,11 @@ function batteryLabel(battery) {
           <td>{{ gib(item.ram.freeBytes) }} / {{ gib(item.ram.totalBytes) }}</td>
           <td>{{ batteryLabel(item.battery) }}</td>
           <td>{{ seenAgo(item.lastHeartbeatAt) }}</td>
+          <td>
+            <RouterLink :to="{ path: '/worker-logs', query: { deviceId: item.id } }" data-link="device-logs">
+              Logs
+            </RouterLink>
+          </td>
         </tr>
         <tr v-if="!visibleItems.length && !error">
           <td colspan="11">{{ appFilter === 'latest' ? 'No devices on the latest update.' : 'No workers registered.' }}</td>

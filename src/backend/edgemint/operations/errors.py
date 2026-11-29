@@ -31,6 +31,7 @@ def operations_error(code: str, *, detail: str | None = None) -> OperationsServi
         "TENANT_RESOURCE_NOT_FOUND": (404, "Resource not found"),
         "ADMIN_SELF_REMOVE_DENIED": (409, "Cannot remove your own admin access"),
         "HANDOFF_INVALID": (401, "Admin handoff code is invalid or expired"),
+        "ADMIN_ACCESS_REVOKED": (401, "Admin access was removed or changed; sign in again"),
     }
     status, title = catalog.get(code, (500, "Operations action failed"))
     return OperationsServiceError(code=code, status=status, title=title, detail=detail)
