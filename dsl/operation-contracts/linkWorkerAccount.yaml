@@ -1,0 +1,47 @@
+apiVersion: edgemint.io/v1
+kind: OperationContract
+metadata:
+  name: operation-linkworkeraccount
+  version: 1.0.0
+  status: active
+  owners:
+  - platform
+  description: Normative implementation contract for linkWorkerAccount.
+spec:
+  operationId: linkWorkerAccount
+  api: worker
+  method: POST
+  path: /worker/account-link
+  summary: Link this phone to the app account signed in on it
+  classification: supporting_command
+  permissions:
+  - worker.registration:write
+  idempotency:
+    required: true
+    scope: operationId + principalId + tenantOrWorkerScope + Idempotency-Key + canonicalRequestSha256
+  tenantBoundary: organization/workspace for customer API; attested worker/device for worker API; MFA operator or mTLS service
+    identity for operations API
+  transaction:
+    mode: command
+    isolation: read_committed_with_targeted_row_locks
+    writes:
+    - worker_devices
+    domainEvents: []
+    auditRequired: false
+  responseStatuses:
+  - '200'
+  - '401'
+  - '403'
+  - '429'
+  - '500'
+  - '503'
+  useCaseRefs: []
+  errorCodes:
+  - ACCOUNT_AUDIENCE_MISMATCH
+  - APP_SESSION_REQUIRED
+  - AUTH_INVALID_CREDENTIAL
+  contractSources:
+    openapi: contracts/openapi/edgemint-worker-api.yaml::POST /worker/account-link
+    request: OpenAPI requestBody/parameters for linkWorkerAccount
+    response: OpenAPI responses for linkWorkerAccount
+    errors: dsl/catalog/errors/error-catalog-v2.yaml

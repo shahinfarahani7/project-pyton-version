@@ -192,16 +192,17 @@ async def _load_managed_rows(connection: AsyncConnection) -> list[dict[str, Any]
 
 
 async def portal_email_for_principal(connection: AsyncConnection, principal_id: UUID) -> str | None:
+    """Email of a portal account. App (worker) accounts never resolve, so they cannot be admins."""
     if principal_id == DEV_PRINCIPAL_ID:
         return DEV_LOGIN_EMAIL
-    table = (
-        await connection.execute(text("SELECT to_regclass('public.dev_local_accounts')"))
-    ).scalar_one()
-    if table is None:
-        return None
     email = (
         await connection.execute(
-            text("SELECT email FROM public.dev_local_accounts WHERE principal_id = :principal_id"),
+            text(
+                """
+                SELECT email FROM public.dev_local_accounts
+                WHERE principal_id = :principal_id AND audience = 'portal'
+                """
+            ),
             {"principal_id": principal_id},
         )
     ).scalar_one_or_none()

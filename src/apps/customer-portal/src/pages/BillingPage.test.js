@@ -11,12 +11,14 @@ describe('billing page', () => {
     session.workspaceId = null;
     session.permissions = [];
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('shows credit cards and invoice rows from API money', async () => {
     session.workspaceId = 'ws-billing';
     session.permissions = ['customer.billing:read'];
     vi.spyOn(portalApi, 'wallets').mockRejectedValue(new Error('missing'));
+    vi.spyOn(portalApi, 'fibonPurchaseConfig').mockResolvedValue({ enabled: false });
     vi.spyOn(portalApi, 'balance').mockResolvedValue({
       availableFibonAtomic: 1_284_000,
       reservedFibonAtomic: 48_000,
@@ -56,60 +58,77 @@ describe('billing page', () => {
     expect(wrapper.text()).not.toContain('Enterprise');
     expect(wrapper.text()).not.toContain('October 2026');
     expect(wrapper.get('table').text()).toContain('—');
-    expect(wrapper.text()).toContain('Primary');
+    expect(wrapper.text()).toContain('Purchased');
+    expect(wrapper.text()).not.toContain('Add wallet');
+    expect(wrapper.text()).not.toContain('Buy FIBON');
   });
 
-  it('adds a named wallet with a whole FIBON amount', async () => {
+  it('buys FIBON in whole cents at the admin price and opens Stripe checkout', async () => {
     session.workspaceId = 'ws-billing';
     session.permissions = ['customer.billing:read'];
-    const items = [
-      {
-        id: 'wal_primary',
-        name: 'Primary',
-        availableFibonAtomic: 8_000_000,
-        reservedFibonAtomic: 0,
-        builtin: true,
-      },
-    ];
-    vi.spyOn(portalApi, 'wallets').mockImplementation(async () => ({ items }));
-    vi.spyOn(portalApi, 'usage').mockResolvedValue({
-      period: '2026-07',
-      taskCount: 1,
-      computeFibonAtomic: 0,
+    vi.spyOn(portalApi, 'wallets').mockResolvedValue({
+      items: [
+        {
+          id: 'wal_free_monthly',
+          kind: 'free_monthly',
+          availableFibonAtomic: 15_000_000,
+          reservedFibonAtomic: 0,
+          periodMonth: '2026-11',
+          expires: true,
+          builtin: true,
+        },
+        {
+          id: 'wal_paid',
+          kind: 'paid',
+          availableFibonAtomic: 0,
+          reservedFibonAtomic: 0,
+          expires: false,
+          builtin: true,
+        },
+      ],
     });
+    vi.spyOn(portalApi, 'usage').mockResolvedValue({ period: '2026-11', computeFibonAtomic: 0 });
     vi.spyOn(portalApi, 'invoices').mockResolvedValue({ items: [] });
-    vi.spyOn(portalApi, 'addWallet').mockImplementation(async (_workspaceId, body) => {
-      const created = {
-        id: 'wal_new',
-        name: body.name,
-        availableFibonAtomic: body.amountFibonAtomic,
-        reservedFibonAtomic: 0,
-        builtin: false,
-      };
-      items.push(created);
-      return created;
+    vi.spyOn(portalApi, 'fibonPurchaseConfig').mockResolvedValue({
+      enabled: true,
+      priceMicroUsdPerFibon: 30_000,
+      minMicroUsd: 5_000_000,
+      maxMicroUsd: 500_000_000,
+      currency: 'usd',
     });
+    vi.spyOn(portalApi, 'buyFibon').mockResolvedValue({
+      id: 'pur_1',
+      status: 'pending',
+      checkoutUrl: 'https://checkout.stripe.test/cs_1',
+    });
+    const assign = vi.fn();
+    vi.stubGlobal('location', { search: '', assign });
 
     const wrapper = mount(BillingPage);
     await flushPromises();
-    await wrapper.get('button').trigger('click');
-    await wrapper.get('input[type="text"]').setValue('Travel');
-    await wrapper.get('input[type="number"]').setValue(5);
+
+    expect(wrapper.text()).toContain('Monthly free');
+    expect(wrapper.text()).toContain('1500 FIBON');
+    expect(wrapper.text()).toContain('Resets monthly');
+    expect(wrapper.text()).toContain('Never expires');
+    expect(wrapper.text()).toContain('$0.03 per FIBON');
+    expect(wrapper.text()).not.toContain('Add wallet');
+
+    await wrapper.get('form input').setValue('4.99');
+    expect(wrapper.get('form button[type="submit"]').attributes('disabled')).toBeDefined();
+    await wrapper.get('form input').setValue('10');
+    expect(wrapper.text()).toContain('You get 333.3333 FIBON');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 
-    expect(portalApi.addWallet).toHaveBeenCalledWith('ws-billing', {
-      name: 'Travel',
-      amountFibonAtomic: 50_000,
-    });
-    expect(wrapper.text()).toContain('Travel');
-    expect(wrapper.text()).toContain('5 FIBON');
-    expect(wrapper.text()).toContain('805 FIBON');
+    expect(portalApi.buyFibon).toHaveBeenCalledWith('ws-billing', 10_000_000, expect.any(String));
+    expect(assign).toHaveBeenCalledWith('https://checkout.stripe.test/cs_1');
   });
 
   it('shows reserved fibon and the open invoice from settlement', async () => {
     session.workspaceId = 'ws-billing';
     session.permissions = ['customer.billing:read'];
+    vi.spyOn(portalApi, 'fibonPurchaseConfig').mockResolvedValue({ enabled: false });
     vi.spyOn(portalApi, 'wallets').mockResolvedValue({
       items: [
         {

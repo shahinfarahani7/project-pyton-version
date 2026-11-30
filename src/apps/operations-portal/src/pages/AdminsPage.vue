@@ -76,10 +76,10 @@ onMounted(load);
 
     <form
       v-if="session.hasPermission('operations.approve')"
-      class="admin-form"
+      class="filters admin-form"
       @submit.prevent="addAdmin"
     >
-      <label>
+      <label class="admin-email">
         Email
         <input v-model="email" type="email" autocomplete="off" required placeholder="name@company.com" />
       </label>
@@ -89,7 +89,7 @@ onMounted(load);
           <option v-for="option in roles" :key="option" :value="option">{{ option }}</option>
         </select>
       </label>
-      <button type="submit">Add admin</button>
+      <button type="submit" class="primary">Add admin</button>
     </form>
     <p v-else class="muted">Approver permission is required to add or remove admins.</p>
 
@@ -135,22 +135,26 @@ onMounted(load);
 </template>
 
 <style scoped>
-.admin-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  margin: 1rem 0 1.5rem;
-}
-
 .admin-form label {
   display: grid;
-  gap: 0.35rem;
-  min-width: 14rem;
+}
+
+.admin-email {
+  flex: 1 1 16rem;
+  max-width: 26rem;
 }
 
 .admin-form input,
 .admin-form select {
-  min-height: 2.4rem;
+  box-sizing: border-box;
+  height: 2.4rem;
+}
+
+.admin-form input {
+  max-width: none;
+}
+
+.table-wrap table[data-table='admins'] {
+  min-width: 560px;
 }
 </style>

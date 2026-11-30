@@ -3,10 +3,11 @@ from __future__ import annotations
 from collections import Counter
 from datetime import timedelta
 from typing import Annotated, Any
+from uuid import UUID
 
-from fastapi import Depends, Query, Request
+from fastapi import Body, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StrictInt
 
 from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
@@ -47,6 +48,7 @@ from edgemint.operations.worker_device_overview import (
     list_worker_device_overview,
     worker_has_current_app,
 )
+from edgemint.security.account_audience import APP_AUDIENCE
 from edgemint.security.tokens import BrowserSessionStore
 from edgemint.workers.app_events import (
     WorkerAppEventQuery,
@@ -150,6 +152,8 @@ async def portal_login(request: Request) -> JSONResponse:
         record = await BrowserSessionStore().load_by_token(connection, session_token=portal_token)
         if record is None or not record.is_active():
             raise operations_error("PORTAL_SESSION_REQUIRED")
+        if record.audience == APP_AUDIENCE:
+            raise operations_error("AUTH_SCOPE_REQUIRED", detail="app accounts cannot open the admin panel")
         email = await portal_email_for_principal(connection, record.principal_id)
         role = await resolve_admin_role(connection, settings, email)
     if email is None or role is None:
@@ -306,6 +310,184 @@ async def remove_admin(email: str, operator: Operator) -> JSONResponse:
         operator_id=operator.operator_id, action="admin.revoke", email=normalized
     )
     return JSONResponse({"status": "removed", "email": normalized}, status_code=200)
+
+
+class FibonGrantRequest(BaseModel):
+    amountFibon: StrictInt = Field(gt=0)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+def _grant_idempotency_key(request: Request) -> str:
+    raw = (request.headers.get("Idempotency-Key") or "").strip()
+    if not 16 <= len(raw) <= 128:
+        raise operations_error("IDEMPOTENCY_KEY_REQUIRED")
+    return raw
+
+
+def _grant_amount_atomic(amount_fibon: int) -> int:
+    from edgemint.billing.platform_settings import current_settings, fibon_atomic_per_token
+
+    amount_atomic = amount_fibon * fibon_atomic_per_token()
+    limit = current_settings().max_grant_atomic
+    if amount_atomic > limit:
+        raise operations_error(
+            "GRANT_LIMIT_EXCEEDED", detail=f"maximum grant is {limit // fibon_atomic_per_token()} FIBON"
+        )
+    return amount_atomic
+
+
+def _grant_value_error(exc: ValueError) -> OperationsServiceError:
+    if str(exc) == "IDEMPOTENCY_KEY_REUSED":
+        return operations_error("IDEMPOTENCY_CONFLICT", detail="Idempotency-Key was used for another grant")
+    return operations_error("INPUT_SCHEMA_INVALID", detail=str(exc))
+
+
+@app.get("/internal/operations/portal-users", tags=["operations"])
+async def portal_users(operator: Operator) -> JSONResponse:
+    operator.require("operations.read")
+    from edgemint.operations.fibon_admin import list_portal_users
+
+    async with transaction(isolation="READ COMMITTED") as connection:
+        items = await list_portal_users(connection)
+    return JSONResponse({"items": items}, status_code=200)
+
+
+@app.post("/internal/operations/portal-users/{workspace_id}/fibon-grants", tags=["operations"])
+async def grant_portal_fibon(
+    workspace_id: UUID, payload: FibonGrantRequest, request: Request, operator: Operator
+) -> JSONResponse:
+    operator.require("operations.approve")
+    import asyncio
+    from datetime import UTC, datetime
+
+    from edgemint.billing.customer_fibon_store import fibon_store
+    from edgemint.billing.platform_settings import current_settings
+    from edgemint.operations.fibon_admin import portal_workspace_exists
+
+    key = _grant_idempotency_key(request)
+    amount_atomic = _grant_amount_atomic(payload.amountFibon)
+    async with transaction(isolation="READ COMMITTED") as connection:
+        if not await portal_workspace_exists(connection, workspace_id):
+            raise operations_error("TENANT_RESOURCE_NOT_FOUND", detail="portal workspace not found")
+    try:
+        grant = await asyncio.to_thread(
+            fibon_store().grant,
+            workspace_id,
+            amount_atomic=amount_atomic,
+            reason=payload.reason,
+            granted_by=operator.operator_id,
+            idempotency_key=key,
+            monthly_allowance=current_settings().monthly_free_fibon_atomic,
+            now=datetime.now(tz=UTC),
+        )
+    except ValueError as exc:
+        raise _grant_value_error(exc) from exc
+    if grant.created:
+        operations_service.record_admin_change(
+            operator_id=operator.operator_id,
+            action=f"fibon.grant.portal:{amount_atomic}",
+            email=str(workspace_id),
+        )
+    return JSONResponse(
+        {
+            "id": grant.id,
+            "workspaceId": str(workspace_id),
+            "amountAtomic": amount_atomic,
+            "created": grant.created,
+        },
+        status_code=201 if grant.created else 200,
+    )
+
+
+@app.get("/internal/operations/app-accounts", tags=["operations"])
+async def app_accounts(operator: Operator) -> JSONResponse:
+    operator.require("operations.read")
+    from edgemint.billing.app_fibon import list_app_accounts
+
+    async with transaction(isolation="READ COMMITTED") as connection:
+        items = await list_app_accounts(connection)
+    return JSONResponse({"items": items}, status_code=200)
+
+
+@app.post("/internal/operations/app-accounts/{principal_id}/fibon-grants", tags=["operations"])
+async def grant_app_account_fibon(
+    principal_id: UUID, payload: FibonGrantRequest, request: Request, operator: Operator
+) -> JSONResponse:
+    operator.require("operations.approve")
+    from edgemint.billing.app_fibon import grant_app_fibon, is_app_account
+
+    key = _grant_idempotency_key(request)
+    amount_atomic = _grant_amount_atomic(payload.amountFibon)
+    try:
+        async with transaction(isolation="READ COMMITTED") as connection:
+            if not await is_app_account(connection, principal_id):
+                raise operations_error("TENANT_RESOURCE_NOT_FOUND", detail="app account not found")
+            grant, created = await grant_app_fibon(
+                connection,
+                principal_id=principal_id,
+                amount_atomic=amount_atomic,
+                reason=payload.reason,
+                granted_by=operator.operator_id,
+                idempotency_key=key,
+            )
+    except ValueError as exc:
+        raise _grant_value_error(exc) from exc
+    if created:
+        operations_service.record_admin_change(
+            operator_id=operator.operator_id,
+            action=f"fibon.grant.app:{amount_atomic}",
+            email=str(principal_id),
+        )
+    return JSONResponse(
+        {**grant, "principalId": str(principal_id), "created": created},
+        status_code=201 if created else 200,
+    )
+
+
+def _settings_body() -> dict[str, Any]:
+    from edgemint.billing.platform_settings import current_settings, public_view, settings_history
+
+    return {"settings": public_view(current_settings()), "history": settings_history(20)}
+
+
+@app.get("/internal/operations/settings", tags=["operations"])
+async def get_platform_settings(operator: Operator) -> JSONResponse:
+    operator.require("operations.read")
+    import asyncio
+
+    return JSONResponse(await asyncio.to_thread(_settings_body), status_code=200)
+
+
+@app.put("/internal/operations/settings", tags=["operations"])
+async def put_platform_settings(
+    operator: Operator, payload: dict[str, Any] = Body(...)  # noqa: B008
+) -> JSONResponse:
+    operator.require("operations.approve")
+    import asyncio
+
+    from edgemint.billing.platform_settings import API_NAMES, PlatformSettingsError, apply_update
+
+    by_api_name = {api: key for key, api in API_NAMES.items()}
+    unknown = sorted(name for name in payload if name not in by_api_name)
+    if unknown:
+        raise operations_error("SETTING_INVALID", detail=f"unknown settings: {', '.join(unknown)}")
+    patch = {by_api_name[name]: value for name, value in payload.items()}
+    try:
+        await asyncio.to_thread(
+            apply_update, patch, actor=operator.operator_id, mfa_verified=operator.mfa_verified
+        )
+    except PlatformSettingsError as exc:
+        if exc.code == "MFA_REQUIRED":
+            raise operations_error("MFA_REQUIRED", detail=exc.detail) from exc
+        if exc.code == "SETTINGS_ENCRYPTION_UNAVAILABLE":
+            raise operations_error("SETTINGS_ENCRYPTION_UNAVAILABLE", detail=exc.detail) from exc
+        raise operations_error("SETTING_INVALID", detail=exc.detail) from exc
+    operations_service.record_admin_change(
+        operator_id=operator.operator_id,
+        action="settings.update:" + ",".join(sorted(patch)),
+        email=operator.operator_id,
+    )
+    return JSONResponse(await asyncio.to_thread(_settings_body), status_code=200)
 
 
 def _published_worker_app() -> dict[str, object] | None:

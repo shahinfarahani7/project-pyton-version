@@ -20,6 +20,13 @@ from uuid import UUID, uuid4
 from edgemint.building_blocks.ids import public_id
 from edgemint.dev import fixtures
 from edgemint.dev.fixtures import DEV_PRINCIPAL_ID, DEV_WORKSPACE_PRIMARY
+from edgemint.security.account_audience import (
+    ACCOUNT_AUDIENCE_MISMATCH,
+    APP_AUDIENCE,
+    AUDIENCES,
+    EMAIL_REGISTERED_FOR_OTHER_APP,
+    PORTAL_AUDIENCE,
+)
 
 DEV_LOGIN_EMAIL = "dev-user@edgemint.local"
 DEV_LOGIN_PASSWORD = "edgemint-dev"  # noqa: S105  local fixture only; production uses OIDC
@@ -43,6 +50,7 @@ class LocalAccount:
     workspace_id: UUID
     role: str
     password_hash: bytes
+    audience: str = PORTAL_AUDIENCE
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +58,7 @@ class LoginIdentity:
     principal_id: UUID
     workspace_id: UUID
     role: str
+    audience: str = PORTAL_AUDIENCE
 
 
 _ACCOUNTS: dict[str, LocalAccount] = {
@@ -58,8 +67,31 @@ _ACCOUNTS: dict[str, LocalAccount] = {
         DEV_WORKSPACE_PRIMARY,
         "customer",
         _password_hash(DEV_LOGIN_PASSWORD),
+        PORTAL_AUDIENCE,
     ),
 }
+
+
+def _other_app_error() -> EmailOtpError:
+    return EmailOtpError(
+        "This email is registered for the other FibonAi app.",
+        status=409,
+        code=EMAIL_REGISTERED_FOR_OTHER_APP,
+    )
+
+
+def _audience_mismatch_error(account_audience: str) -> EmailOtpError:
+    where = "the FibonAi phone app" if account_audience == APP_AUDIENCE else "the FibonAi portal"
+    return EmailOtpError(
+        f"This account belongs to {where}. Sign in there instead.",
+        status=403,
+        code=ACCOUNT_AUDIENCE_MISMATCH,
+    )
+
+
+def _require_audience(account: LocalAccount, audience: str | None) -> None:
+    if audience is not None and account.audience != audience:
+        raise _audience_mismatch_error(account.audience)
 
 
 class EmailOtpError(Exception):
@@ -135,10 +167,12 @@ def request_email_otp(
     *,
     now: datetime | None = None,
     send: Callable[[str, str], bool] | None = None,
+    audience: str | None = None,
 ) -> IssuedChallenge:
     normalized = normalize_email(email)
     if normalized not in _ACCOUNTS:
         raise EmailOtpError("This email is not registered.")
+    _require_audience(_ACCOUNTS[normalized], audience)
     current = now or datetime.now(tz=UTC)
     stale = [challenge_id for challenge_id, row in _challenges.items() if row.email == normalized]
     for challenge_id in stale:
@@ -161,7 +195,7 @@ def request_email_otp(
 
 def _identity_for(email: str) -> LoginIdentity:
     account = _ACCOUNTS[email]
-    return LoginIdentity(account.principal_id, account.workspace_id, account.role)
+    return LoginIdentity(account.principal_id, account.workspace_id, account.role, account.audience)
 
 
 def verify_email_otp(
@@ -170,6 +204,7 @@ def verify_email_otp(
     code: str,
     *,
     now: datetime | None = None,
+    audience: str | None = None,
 ) -> LoginIdentity:
     normalized = normalize_email(email)
     submitted = code.strip()
@@ -191,11 +226,22 @@ def verify_email_otp(
             row.consumed = True
         raise invalid
     row.consumed = True
+    _require_audience(_ACCOUNTS[normalized], audience)
     return _identity_for(normalized)
 
 
 def is_registered_principal(principal_id: UUID) -> bool:
+    """True for portal accounts created by sign-up. App accounts are never portal principals."""
     return principal_id in _registered_principals
+
+
+def audience_for_principal(principal_id: UUID) -> str | None:
+    if fixtures.is_dev_principal(principal_id):
+        return PORTAL_AUDIENCE
+    for account in _ACCOUNTS.values():
+        if account.principal_id == principal_id:
+            return account.audience
+    return None
 
 
 def principal_can_access_workspace(principal_id: UUID, workspace_id: UUID) -> bool:
@@ -250,9 +296,19 @@ def _bind_private_workspace(principal_id: UUID, workspace_id: UUID) -> None:
     fixtures.register_private_workspace(workspace_id)
 
 
-def register_local_account(email: str, password: str) -> LoginIdentity:
+def register_local_account(email: str, password: str, *, audience: str = PORTAL_AUDIENCE) -> LoginIdentity:
+    """Create a portal account (own workspace, admin membership) or an app account.
+
+    An app account gets a session-only workspace row (``browser_sessions.workspace_id`` is a
+    required foreign key) but no membership, no wallet and no FIBON.
+    """
+    if audience not in AUDIENCES:
+        raise ValueError("UNKNOWN_AUDIENCE")
     normalized = normalize_email(email)
-    if normalized in _ACCOUNTS:
+    existing = _ACCOUNTS.get(normalized)
+    if existing is not None:
+        if existing.audience != audience:
+            raise _other_app_error()
         raise EmailOtpError("This email is already registered.", status=409)
     if not MIN_PASSWORD_LENGTH <= len(password) <= 128:
         raise EmailOtpError("Use a password of at least 8 characters.", status=422)
@@ -263,9 +319,11 @@ def register_local_account(email: str, password: str) -> LoginIdentity:
         workspace_id,
         "customer",
         _password_hash(password),
+        audience,
     )
-    _registered_principals.add(principal_id)
-    _bind_private_workspace(principal_id, workspace_id)
+    if audience == PORTAL_AUDIENCE:
+        _registered_principals.add(principal_id)
+        _bind_private_workspace(principal_id, workspace_id)
     _password_failures.pop(normalized, None)
     return _identity_for(normalized)
 
@@ -292,22 +350,10 @@ async def hydrate_local_accounts() -> None:
         from edgemint.building_blocks.database import transaction
 
         async with transaction() as connection:
-            await connection.execute(
-                text(
-                    """
-                    CREATE TABLE IF NOT EXISTS public.dev_local_accounts (
-                      email varchar(254) PRIMARY KEY,
-                      principal_id uuid NOT NULL REFERENCES public.principals(id),
-                      workspace_id uuid NOT NULL,
-                      password_hash bytea NOT NULL
-                    )
-                    """
-                )
-            )
             rows = await connection.execute(
                 text(
                     """
-                    SELECT email, principal_id, workspace_id, password_hash
+                    SELECT email, principal_id, workspace_id, password_hash, audience
                     FROM public.dev_local_accounts
                     """
                 )
@@ -322,12 +368,16 @@ async def hydrate_local_accounts() -> None:
                 workspace_id = row["workspace_id"]
                 if not isinstance(workspace_id, UUID):
                     workspace_id = UUID(str(workspace_id))
+                audience = str(row["audience"])
                 _ACCOUNTS[email] = LocalAccount(
                     principal_id,
                     workspace_id,
                     "customer",
                     bytes(row["password_hash"]),
+                    audience,
                 )
+                if audience != PORTAL_AUDIENCE:
+                    continue
                 _registered_principals.add(principal_id)
                 if workspace_id not in fixtures.DEV_WORKSPACE_IDS:
                     _bind_private_workspace(principal_id, workspace_id)
@@ -349,18 +399,6 @@ async def persist_local_account(identity: LoginIdentity, email: str) -> None:
     display_name = email.split("@", 1)[0][:200] or "Portal User"
     organization_id = uuid4()
     async with transaction(workspace_id=identity.workspace_id) as connection:
-        await connection.execute(
-            text(
-                """
-                CREATE TABLE IF NOT EXISTS public.dev_local_accounts (
-                  email varchar(254) PRIMARY KEY,
-                  principal_id uuid NOT NULL REFERENCES public.principals(id),
-                  workspace_id uuid NOT NULL,
-                  password_hash bytea NOT NULL
-                )
-                """
-            )
-        )
         await connection.execute(
             text(
                 """
@@ -389,7 +427,7 @@ async def persist_local_account(identity: LoginIdentity, email: str) -> None:
                 "id": identity.workspace_id,
                 "organization_id": organization_id,
                 "public_id": public_id("ws"),
-                "name": "My workspace",
+                "name": "My workspace" if account.audience == PORTAL_AUDIENCE else "App account",
             },
         )
         await connection.execute(
@@ -405,24 +443,27 @@ async def persist_local_account(identity: LoginIdentity, email: str) -> None:
                 "display_name": display_name,
             },
         )
+        if account.audience == PORTAL_AUDIENCE:
+            await connection.execute(
+                text(
+                    """
+                    INSERT INTO public.workspace_members (id, workspace_id, principal_id, role_code)
+                    VALUES (:id, :workspace_id, :principal_id, 'workspace_admin')
+                    """
+                ),
+                {
+                    "id": uuid4(),
+                    "workspace_id": identity.workspace_id,
+                    "principal_id": identity.principal_id,
+                },
+            )
         await connection.execute(
             text(
                 """
-                INSERT INTO public.workspace_members (id, workspace_id, principal_id, role_code)
-                VALUES (:id, :workspace_id, :principal_id, 'workspace_admin')
-                """
-            ),
-            {
-                "id": uuid4(),
-                "workspace_id": identity.workspace_id,
-                "principal_id": identity.principal_id,
-            },
-        )
-        await connection.execute(
-            text(
-                """
-                INSERT INTO public.dev_local_accounts (email, principal_id, workspace_id, password_hash)
-                VALUES (:email, :principal_id, :workspace_id, :password_hash)
+                INSERT INTO public.dev_local_accounts (
+                  email, principal_id, workspace_id, password_hash, audience
+                )
+                VALUES (:email, :principal_id, :workspace_id, :password_hash, :audience)
                 """
             ),
             {
@@ -430,20 +471,23 @@ async def persist_local_account(identity: LoginIdentity, email: str) -> None:
                 "principal_id": identity.principal_id,
                 "workspace_id": identity.workspace_id,
                 "password_hash": account.password_hash,
+                "audience": account.audience,
             },
         )
 
 
-def verify_email_password(email: str, password: str) -> LoginIdentity:
+def verify_email_password(email: str, password: str, *, audience: str | None = None) -> LoginIdentity:
     normalized = normalize_email(email)
     invalid = EmailOtpError("The email or password is incorrect.")
     failures = _password_failures.get(normalized, 0)
     candidate = _password_hash(password)
     account = _ACCOUNTS.get(normalized)
     matches = account is not None and hmac.compare_digest(candidate, account.password_hash)
-    if failures >= PASSWORD_MAX_ATTEMPTS or not matches:
+    if account is None or failures >= PASSWORD_MAX_ATTEMPTS or not matches:
         if account is not None:
             _password_failures[normalized] = failures + 1
         raise invalid
     _password_failures[normalized] = 0
+    # Checked only after the password matched, so a wrong guess learns nothing about the account.
+    _require_audience(account, audience)
     return _identity_for(normalized)

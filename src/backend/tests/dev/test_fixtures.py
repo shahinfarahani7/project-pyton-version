@@ -6,12 +6,11 @@ import pytest
 from edgemint.dev import fixtures
 
 
-def test_portal_workspace_starts_with_one_million_fibon_tokens() -> None:
+def test_portal_workspace_starts_with_the_monthly_free_fibon_only() -> None:
     from edgemint.economy.fibonai_token import cached_economy
 
-    fixtures.forget_fibonai_book(fixtures.DEV_WORKSPACE_PRIMARY)
     atomic = fixtures.fibonai_available(fixtures.DEV_WORKSPACE_PRIMARY)
-    assert atomic == 1_000_000 * cached_economy().atomic_units_per_token
+    assert atomic == 1_500 * cached_economy().atomic_units_per_token
 
 
 def test_dev_workspaces_include_primary_and_staging() -> None:
@@ -49,24 +48,14 @@ def test_dev_task_lookup() -> None:
     assert fixtures.dev_task(fixtures.DEV_WORKSPACE_PRIMARY, "missing") is None
 
 
-def test_add_dev_wallet_credits_whole_fibon_tokens() -> None:
-    workspace_id = UUID(int=7)
-    fixtures.forget_fibonai_book(workspace_id)
-    created = fixtures.add_dev_wallet(workspace_id, name=" Ops ", amount_fibon_atomic=5 * 10_000)
-    listed = fixtures.dev_wallets(workspace_id)
-    assert created["availableFibonAtomic"] == 50_000
-    assert created["name"] == "Ops"
-    assert fixtures.fibonai_available(workspace_id) == 50_000
-    assert listed["items"][0]["id"] == "wal_primary"
-    assert listed["items"][0]["availableFibonAtomic"] == 0
-    assert listed["items"][-1]["id"] == created["id"]
-    assert listed["items"][-1]["availableFibonAtomic"] == 50_000
-    assert sum(item["availableFibonAtomic"] for item in listed["items"]) == 50_000
-    with pytest.raises(ValueError, match="WALLET_AMOUNT_INVALID"):
-        fixtures.add_dev_wallet(workspace_id, name="Ops", amount_fibon_atomic=0)
-    with pytest.raises(ValueError, match="WALLET_AMOUNT_INVALID"):
-        fixtures.add_dev_wallet(workspace_id, name="Ops", amount_fibon_atomic=10_001)
-    fixtures.forget_fibonai_book(workspace_id)
+def test_wallets_are_the_builtin_free_and_paid_wallets_only() -> None:
+    listed = fixtures.dev_wallets(fixtures.DEV_WORKSPACE_PRIMARY)["items"]
+    assert [item["id"] for item in listed] == ["wal_free_monthly", "wal_paid"]
+    assert all(item["builtin"] for item in listed)
+    assert not hasattr(fixtures, "add_dev_wallet")
+    assert sum(item["availableFibonAtomic"] for item in listed) == fixtures.fibonai_available(
+        fixtures.DEV_WORKSPACE_PRIMARY
+    )
 
 
 def test_dev_billing_payloads() -> None:

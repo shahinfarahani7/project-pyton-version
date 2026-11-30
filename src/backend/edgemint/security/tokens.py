@@ -114,6 +114,7 @@ class BrowserSessionRecord:
     revoked: bool
     absolute_expires_at: datetime
     idle_expires_at: datetime
+    audience: str | None = None
 
     def is_active(self, now: datetime | None = None) -> bool:
         current = now or datetime.now(UTC)
@@ -160,6 +161,7 @@ class BrowserSessionStore:
         csrf_secret: str,
         absolute_ttl: timedelta = timedelta(hours=12),
         idle_ttl: timedelta = timedelta(minutes=30),
+        audience: str | None = None,
     ) -> BrowserSessionRecord:
         now = datetime.now(UTC)
         row = (
@@ -168,11 +170,11 @@ class BrowserSessionStore:
                     """
                     INSERT INTO public.browser_sessions(
                         public_id, principal_id, workspace_id, session_token_hash, csrf_secret_hash,
-                        authorization_generation, absolute_expires_at_utc, idle_expires_at_utc
+                        authorization_generation, absolute_expires_at_utc, idle_expires_at_utc, audience
                     )
                     VALUES (
                         :public_id, :principal_id, :workspace_id, :session_token_hash, :csrf_secret_hash,
-                        1, :absolute_expires_at, :idle_expires_at
+                        1, :absolute_expires_at, :idle_expires_at, :audience
                     )
                     RETURNING id, authorization_generation, risk_state, revoked_at_utc,
                               absolute_expires_at_utc, idle_expires_at_utc
@@ -186,6 +188,7 @@ class BrowserSessionStore:
                     "csrf_secret_hash": hash_session_token(csrf_secret),
                     "absolute_expires_at": now + absolute_ttl,
                     "idle_expires_at": now + idle_ttl,
+                    "audience": audience,
                 },
             )
         ).one()
@@ -199,6 +202,7 @@ class BrowserSessionStore:
             revoked=row.revoked_at_utc is not None,
             absolute_expires_at=row.absolute_expires_at_utc,
             idle_expires_at=row.idle_expires_at_utc,
+            audience=audience,
         )
 
     async def load_by_token(
@@ -209,7 +213,8 @@ class BrowserSessionStore:
                 text(
                     """
                     SELECT id, public_id, principal_id, workspace_id, authorization_generation,
-                           risk_state, revoked_at_utc, absolute_expires_at_utc, idle_expires_at_utc
+                           risk_state, revoked_at_utc, absolute_expires_at_utc, idle_expires_at_utc,
+                           audience
                     FROM public.browser_sessions
                     WHERE session_token_hash = :session_token_hash
                     """
@@ -229,6 +234,7 @@ class BrowserSessionStore:
             revoked=row.revoked_at_utc is not None,
             absolute_expires_at=row.absolute_expires_at_utc,
             idle_expires_at=row.idle_expires_at_utc,
+            audience=row.audience,
         )
 
     async def slide_expiry(

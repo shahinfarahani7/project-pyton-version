@@ -136,3 +136,34 @@ def test_admin_roles_parsing() -> None:
     assert admin_roles(Settings(environment="test")) == {}
     with pytest.raises(ValueError):
         admin_roles(Settings(environment="test", operations_admin_emails="x@example.com=root"))
+
+
+def test_app_account_session_cannot_open_the_admin_panel(portal: dict[str, Any]) -> None:
+    from dataclasses import replace
+
+    portal["record"] = replace(_record(), audience="app")
+    client = _client()
+    response = client.post("/internal/operations/session:portal")
+    assert response.status_code == 403
+    assert response.json()["code"] == "AUTH_SCOPE_REQUIRED"
+    assert client.get("/internal/operations/views/workers").status_code == 401
+
+
+def test_portal_email_lookup_only_matches_portal_accounts() -> None:
+    import asyncio
+
+    from edgemint.operations.portal_admin import portal_email_for_principal
+
+    seen: list[str] = []
+
+    class _Result:
+        def scalar_one_or_none(self) -> None:
+            return None
+
+    class _Connection:
+        async def execute(self, statement: Any, params: dict[str, Any]) -> _Result:
+            seen.append(str(statement))
+            return _Result()
+
+    assert asyncio.run(portal_email_for_principal(_Connection(), PRINCIPAL)) is None  # type: ignore[arg-type]
+    assert "audience = 'portal'" in seen[0]

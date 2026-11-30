@@ -81,39 +81,52 @@ def test_settlement_opens_pays_and_voids_the_invoice() -> None:
     assert balance["reservedFibonAtomic"] == fixtures.fibonai_reserved(workspace_id)
 
 
-def test_added_wallet_funds_the_next_task() -> None:
+def _grant(workspace_id, amount: int, key: str) -> None:
+    from datetime import UTC, datetime
+
+    from edgemint.billing.customer_fibon_store import fibon_store
+
+    fibon_store().grant(
+        workspace_id,
+        amount_atomic=amount,
+        reason="test",
+        granted_by="ops@example.com",
+        idempotency_key=key,
+        monthly_allowance=fixtures.monthly_allowance_for(workspace_id),
+        now=datetime.now(tz=UTC),
+    )
+
+
+def test_admin_grant_funds_the_next_task_from_the_paid_wallet() -> None:
     from uuid import UUID
 
-    workspace_id = UUID(int=11)
+    workspace_id = UUID(int=111)
     quote = quote_accepted_task()
-    fixtures.forget_fibonai_book(workspace_id)
-    fixtures.install_fibonai_book(workspace_id, primary_atomic=0)
     fixtures._created_tasks.pop(workspace_id, None)
     try:
-        fixtures.add_dev_wallet(workspace_id, name="Travel", amount_fibon_atomic=quote.charge_atomic)
+        _grant(workspace_id, quote.charge_atomic, "grant-settlement-000001")
         with patch("edgemint.dev.assignment_bridge.enqueue_assignment_for_worker", return_value={}):
             task = fixtures.create_dev_task(workspace_id, task_type="text.summarize", input_text="hello")
         assert task["fibonaiSettlement"] == "reserved"
         assert fixtures.fibonai_available(workspace_id) == 0
         assert _invoice(workspace_id, task["id"])["status"] == "open"
-        rows = fixtures.dev_wallets(workspace_id)["items"]
-        assert sum(row["availableFibonAtomic"] for row in rows) == 0
+        rows = {row["id"]: row for row in fixtures.dev_wallets(workspace_id)["items"]}
+        assert rows["wal_paid"]["reservedFibonAtomic"] == quote.charge_atomic
     finally:
-        fixtures.forget_fibonai_book(workspace_id)
         fixtures._created_tasks.pop(workspace_id, None)
 
 
 def test_empty_balance_rejects_the_task() -> None:
+    from edgemint.billing.platform_settings import apply_update
+
     workspace_id = fixtures.DEV_WORKSPACE_PRIMARY
-    previous = fixtures.detach_fibonai_book(workspace_id)
-    fixtures.install_fibonai_book(workspace_id, primary_atomic=0)
-    try:
-        with patch("edgemint.dev.assignment_bridge.enqueue_assignment_for_worker", return_value={}):
-            try:
-                fixtures.create_dev_task(workspace_id, task_type="text.summarize", input_text="hello")
-            except ValueError as exc:
-                assert str(exc) == "INSUFFICIENT_FIBONAI"
-            else:
-                raise AssertionError("expected INSUFFICIENT_FIBONAI")
-    finally:
-        fixtures.restore_fibonai_book(workspace_id, previous)
+    apply_update({"monthly_free_fibon_atomic": 0}, actor="ops@example.com", mfa_verified=True)
+    created_before = len(fixtures._created_tasks.get(workspace_id, []))
+    with patch("edgemint.dev.assignment_bridge.enqueue_assignment_for_worker", return_value={}):
+        try:
+            fixtures.create_dev_task(workspace_id, task_type="text.summarize", input_text="hello")
+        except ValueError as exc:
+            assert str(exc) == "INSUFFICIENT_FIBONAI"
+        else:
+            raise AssertionError("expected INSUFFICIENT_FIBONAI")
+    assert len(fixtures._created_tasks.get(workspace_id, [])) == created_before

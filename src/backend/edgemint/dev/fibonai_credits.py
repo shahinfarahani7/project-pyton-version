@@ -59,10 +59,13 @@ async def credits_by_task(connection: AsyncConnection, task_ids: Sequence[str]) 
 
 
 def points_per_accepted_task() -> int:
-    """FibonAI atomic units paid to the worker who completes one accepted task."""
-    from edgemint.economy.fibonai_token import quote_accepted_task
+    """FibonAI atomic units paid for one new task, from the admin settings.
 
-    return quote_accepted_task().worker_reward_atomic
+    A finished task is credited with the reward stored on its reservation, not this value.
+    """
+    from edgemint.billing.platform_settings import current_settings
+
+    return current_settings().task_reward_atomic
 
 
 async def credit_completed_task(
@@ -141,13 +144,21 @@ async def _balance_for_device_id(connection, device_id: object, device_public_id
         ),
         {"device_id": device_id, "days": RECENT_CREDIT_WINDOW_DAYS},
     )
+    from edgemint.billing.app_fibon import account_balance, account_for_device_id
+
+    recent_credits = recent_credit_records(recent)
+    principal_id = await account_for_device_id(connection, device_id)
+    account: dict[str, object] = {"linked": False}
+    if principal_id is not None:
+        account = await account_balance(connection, principal_id)
     return {
         "knownDevice": True,
         "deviceId": device_public_id,
         "points": int(row.points),
         "tasksCompleted": int(row.tasks_completed),
         "pointsPerTask": points_per_accepted_task(),
-        "recentCredits": recent_credit_records(recent),
+        "recentCredits": recent_credits,
+        "account": account,
     }
 
 

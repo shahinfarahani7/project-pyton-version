@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:http/http.dart' as http;
 
+import 'api/worker_account_link_client.dart';
 import 'api/worker_api_client.dart';
 import 'api/worker_email_auth_client.dart';
 import 'api/worker_assignment_models.dart';
@@ -756,10 +757,39 @@ class WorkerAppController extends ChangeNotifier {
     if (!workerEnrolled && !hasManualCredentials) {
       await _ensureWorkerSession();
     }
+    await _linkDeviceToAccount();
     if (_disposed || needsEmailSignIn || !available) {
       return;
     }
     startAutoAssignmentLoop();
+  }
+
+  /// Links this phone to the signed-in app account so its task earnings and
+  /// admin grants show as one account balance. Failure keeps the device balance.
+  Future<void> _linkDeviceToAccount() async {
+    final cookie = emailSession?.sessionCookie;
+    final token = _accessTokenProvider.current;
+    if (_disposed ||
+        needsEmailSignIn ||
+        cookie == null ||
+        cookie.isEmpty ||
+        token.isEmpty) {
+      return;
+    }
+    try {
+      final account = await WorkerAccountLinkClient(
+        endpoint: _config.resolve('/v1/worker/account-link'),
+        httpClient: _http,
+      ).link(accessToken: token, sessionCookie: cookie);
+      final points = fibonaiDisplayPoints({'account': account});
+      if (points != null && !_disposed) {
+        fibonaiBalanceAtomic = points;
+        fibonaiBalanceFromServer = true;
+        notifyListeners();
+      }
+    } catch (error) {
+      _logTask('Account link unavailable: $error');
+    }
   }
 
   /// Validates input locally; does not persist secrets. Returns an error
@@ -829,8 +859,8 @@ class WorkerAppController extends ChangeNotifier {
     if (tasks is int && tasks >= 0) {
       tasksProcessed = tasks;
     }
-    final points = fibonai['points'];
-    if (points is int && points >= 0) {
+    final points = fibonaiDisplayPoints(fibonai);
+    if (points != null) {
       fibonaiBalanceAtomic = points;
       fibonaiBalanceFromServer = true;
     }
@@ -1411,6 +1441,7 @@ class WorkerAppController extends ChangeNotifier {
       if (!needsEmailSignIn) {
         await _ensureWorkerSession();
         await _renewLoginOnEntry();
+        await _linkDeviceToAccount();
       }
       await refreshAppUpdate();
     }

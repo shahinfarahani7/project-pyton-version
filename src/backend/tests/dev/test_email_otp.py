@@ -285,3 +285,94 @@ def test_http_signup_opens_a_session_without_touching_the_database(
         json={"email": "new-user@example.com", "password": "new-password"},
     )
     assert rejected.status_code == 409, rejected.text
+
+
+def test_app_and_portal_accounts_are_separate_per_email() -> None:
+    app_identity = email_otp.register_local_account("phone@example.com", "phone-password", audience="app")
+    assert app_identity.audience == "app"
+    assert not email_otp.is_registered_principal(app_identity.principal_id)
+    assert email_otp.audience_for_principal(app_identity.principal_id) == "app"
+    with pytest.raises(email_otp.EmailOtpError) as other_app:
+        email_otp.register_local_account("phone@example.com", "phone-password", audience="portal")
+    assert other_app.value.status == 409
+    assert other_app.value.code == "EMAIL_REGISTERED_FOR_OTHER_APP"
+    with pytest.raises(email_otp.EmailOtpError, match="already registered"):
+        email_otp.register_local_account("phone@example.com", "phone-password", audience="app")
+
+
+def test_sign_in_rejects_an_account_from_the_other_app() -> None:
+    email_otp.register_local_account("phone2@example.com", "phone-password", audience="app")
+    signed_in = email_otp.verify_email_password("phone2@example.com", "phone-password", audience="app")
+    assert signed_in.audience == "app"
+    with pytest.raises(email_otp.EmailOtpError) as mismatch:
+        email_otp.verify_email_password("phone2@example.com", "phone-password", audience="portal")
+    assert mismatch.value.status == 403
+    assert mismatch.value.code == "ACCOUNT_AUDIENCE_MISMATCH"
+    with pytest.raises(email_otp.EmailOtpError) as wrong_password:
+        email_otp.verify_email_password("phone2@example.com", "wrong-password", audience="portal")
+    assert wrong_password.value.status == 401
+    with pytest.raises(email_otp.EmailOtpError) as otp_mismatch:
+        email_otp.request_email_otp(email_otp.DEV_LOGIN_EMAIL, audience="app")
+    assert otp_mismatch.value.code == "ACCOUNT_AUDIENCE_MISMATCH"
+
+
+def test_http_signup_and_sign_in_use_the_client_header_audience(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        api_gateway,
+        "settings",
+        Settings(
+            _env_file=None,
+            environment="test",
+            jwt_signing_secret=TEST_SIGNING_SECRET,
+            database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+        ),
+    )
+    persisted: list[str] = []
+    issued: list[str | None] = []
+
+    async def hydrate() -> None:
+        return None
+
+    async def persist(identity: email_otp.LoginIdentity, email: str) -> None:
+        persisted.append(identity.audience)
+
+    async def issue(response, request, **kwargs):
+        issued.append(kwargs.get("audience"))
+        return api_gateway.SessionResponse(
+            sessionPublicId="ses_audience",
+            workspaceId=kwargs["workspace_id"],
+            authorizationGeneration=1,
+            expiresAt=datetime(2026, 12, 31, tzinfo=UTC),
+            role=kwargs["role"],
+        )
+
+    monkeypatch.setattr(email_otp, "hydrate_local_accounts", hydrate)
+    monkeypatch.setattr(email_otp, "persist_local_account", persist)
+    monkeypatch.setattr(api_gateway, "_issue_browser_session", issue)
+    client = TestClient(api_gateway.app)
+    worker = {"X-Edgemint-Client": "worker"}
+    created = client.post(
+        "/auth/email-signup",
+        json={"email": "split@example.com", "password": "split-password"},
+        headers=worker,
+    )
+    assert created.status_code == 201, created.text
+    assert persisted == ["app"]
+    assert issued == ["app"]
+    portal_signup = client.post(
+        "/auth/email-signup", json={"email": "split@example.com", "password": "split-password"}
+    )
+    assert portal_signup.status_code == 409, portal_signup.text
+    assert portal_signup.json()["detail"]["code"] == "EMAIL_REGISTERED_FOR_OTHER_APP"
+    portal_login = client.post(
+        "/auth/email-password", json={"email": "split@example.com", "password": "split-password"}
+    )
+    assert portal_login.status_code == 403, portal_login.text
+    assert portal_login.json()["detail"]["code"] == "ACCOUNT_AUDIENCE_MISMATCH"
+    app_login = client.post(
+        "/auth/email-password",
+        json={"email": "split@example.com", "password": "split-password"},
+        headers=worker,
+    )
+    assert app_login.status_code == 200, app_login.text
+    assert issued[-1] == "app"

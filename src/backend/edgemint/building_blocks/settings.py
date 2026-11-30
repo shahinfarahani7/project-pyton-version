@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     worker_model_release_sha256: str | None = None
     worker_model_release_file_name: str | None = None
     worker_model_release_notes: str | None = None
+    settings_encryption_key: str | None = None
+    customer_portal_public_url: str | None = None
 
     @field_validator(
         "worker_app_release_version_name",

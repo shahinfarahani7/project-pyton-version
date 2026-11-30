@@ -12,6 +12,12 @@ from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
 from edgemint.building_blocks.ids import public_id
 from edgemint.building_blocks.settings import get_settings
+from edgemint.security.account_audience import (
+    ACCOUNT_AUDIENCE_MISMATCH,
+    PORTAL_AUDIENCE,
+    audience_from_client_header,
+    effective_session_audience,
+)
 from edgemint.security.context import AuthorizationContext, PrincipalContext, PrincipalKind
 from edgemint.security.problems import raise_auth_error, request_trace_id
 from edgemint.security.tokens import BrowserSessionStore, DelegatedTokenService, write_audit_event
@@ -136,6 +142,10 @@ async def _operations_admin_role(email: str | None) -> str | None:
         return admin_roles(settings).get(normalized)
 
 
+def _request_audience(request: Request) -> str:
+    return audience_from_client_header(request.headers.get(WORKER_CLIENT_HEADER))
+
+
 async def _issue_browser_session(
     response: Response,
     request: Request,
@@ -145,6 +155,7 @@ async def _issue_browser_session(
     details: dict[str, object],
     role: str = "customer",
     email: str | None = None,
+    audience: str | None = None,
 ) -> SessionResponse:
     absolute_ttl, idle_ttl = browser_session_ttl(
         request.headers.get(WORKER_CLIENT_HEADER),
@@ -153,7 +164,8 @@ async def _issue_browser_session(
     session_token = secrets.token_urlsafe(32)
     csrf_secret = secrets.token_urlsafe(32)
     session_public_id = public_id("ses")
-    admin_role = await _operations_admin_role(email)
+    session_audience = audience or _request_audience(request)
+    admin_role = await _operations_admin_role(email) if session_audience == PORTAL_AUDIENCE else None
     async with transaction(workspace_id=workspace_id) as connection:
         record = await session_store.create_session(
             connection,
@@ -164,6 +176,7 @@ async def _issue_browser_session(
             csrf_secret=csrf_secret,
             absolute_ttl=absolute_ttl,
             idle_ttl=idle_ttl,
+            audience=session_audience,
         )
         await write_audit_event(
             connection,
@@ -172,7 +185,11 @@ async def _issue_browser_session(
             action="auth.session.created",
             resource_type="browser_session",
             resource_id=session_public_id,
-            details={**details, "authorizationGeneration": record.authorization_generation},
+            details={
+                **details,
+                "audience": session_audience,
+                "authorizationGeneration": record.authorization_generation,
+            },
         )
     response.set_cookie(
         key=BrowserSessionStore.cookie_name(environment=settings.environment),
@@ -216,13 +233,15 @@ async def create_browser_session(
     response_model_exclude_none=True,
     tags=["auth"],
 )
-async def request_email_otp_challenge(payload: EmailOtpChallengeRequest) -> EmailOtpChallengeResponse:
+async def request_email_otp_challenge(
+    payload: EmailOtpChallengeRequest, request: Request
+) -> EmailOtpChallengeResponse:
     _require_local_bff()
     from edgemint.dev.email_otp import EmailOtpError, hydrate_local_accounts, request_email_otp
 
     await hydrate_local_accounts()
     try:
-        issued = request_email_otp(payload.email, send=_try_send_otp)
+        issued = request_email_otp(payload.email, send=_try_send_otp, audience=_request_audience(request))
     except EmailOtpError as exc:
         raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
     dev_code = issued.code if settings.environment in {"development", "test"} else None
@@ -245,7 +264,12 @@ async def verify_email_otp_challenge(
 
     await hydrate_local_accounts()
     try:
-        identity = verify_email_otp(payload.challengeId, payload.email, payload.code)
+        identity = verify_email_otp(
+            payload.challengeId,
+            payload.email,
+            payload.code,
+            audience=_request_audience(request),
+        )
     except EmailOtpError as exc:
         raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
     return await _issue_browser_session(
@@ -256,6 +280,7 @@ async def verify_email_otp_challenge(
         details={"method": "email_otp"},
         role=identity.role,
         email=payload.email,
+        audience=identity.audience,
     )
 
 
@@ -270,7 +295,9 @@ async def login_with_email_password(
 
     await hydrate_local_accounts()
     try:
-        identity = verify_email_password(payload.email, payload.password)
+        identity = verify_email_password(
+            payload.email, payload.password, audience=_request_audience(request)
+        )
     except EmailOtpError as exc:
         raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
     return await _issue_browser_session(
@@ -281,6 +308,7 @@ async def login_with_email_password(
         details={"method": "email_password"},
         role=identity.role,
         email=payload.email,
+        audience=identity.audience,
     )
 
 
@@ -302,7 +330,9 @@ async def signup_with_email_password(
 
     await hydrate_local_accounts()
     try:
-        identity = register_local_account(payload.email, payload.password)
+        identity = register_local_account(
+            payload.email, payload.password, audience=_request_audience(request)
+        )
     except EmailOtpError as exc:
         raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
     normalized = normalize_email(payload.email)
@@ -319,6 +349,7 @@ async def signup_with_email_password(
         details={"method": "email_signup"},
         role=identity.role,
         email=normalized,
+        audience=identity.audience,
     )
 
 
@@ -326,7 +357,7 @@ async def signup_with_email_password(
 async def create_operations_handoff(request: Request) -> OperationsHandoffResponse:
     """Mint a one-time code so the operations portal can adopt an admin after customer login."""
     _require_local_bff()
-    from edgemint.dev.email_otp import email_for_principal, hydrate_local_accounts
+    from edgemint.dev.email_otp import audience_for_principal, email_for_principal, hydrate_local_accounts
     from edgemint.operations.admin_handoff import issue_admin_handoff
 
     await hydrate_local_accounts()
@@ -341,6 +372,11 @@ async def create_operations_handoff(request: Request) -> OperationsHandoffRespon
         record = await session_store.load_by_token(connection, session_token=session_token)
         if record is None or not record.is_active():
             raise_auth_error("AUTH_SESSION_REVOKED")
+        audience = effective_session_audience(record.audience, audience_for_principal(record.principal_id))
+        if audience != PORTAL_AUDIENCE:
+            raise_auth_error(
+                ACCOUNT_AUDIENCE_MISMATCH, status=403, detail="app accounts cannot open the admin panel"
+            )
         email = email_for_principal(record.principal_id)
         role = await resolve_admin_role(connection, settings, email) if email else None
     if email is None or role is None:
@@ -367,6 +403,10 @@ async def renew_browser_session(request: Request, response: Response) -> Session
         record = await session_store.load_by_token(connection, session_token=session_token)
         if record is None or not record.is_active():
             raise_auth_error("AUTH_SESSION_REVOKED")
+        if record.audience == PORTAL_AUDIENCE:
+            raise_auth_error(
+                ACCOUNT_AUDIENCE_MISMATCH, status=403, detail="portal sessions cannot be renewed by the app"
+            )
         absolute_expires_at, _idle_expires_at = await session_store.slide_expiry(
             connection,
             session_id=record.session_id,
@@ -430,6 +470,21 @@ async def logout_session(
         path="/",
     )
     return {"status": "revoked"}
+
+
+@app.post("/v1/payments/stripe/webhook", tags=["payments"])
+async def stripe_webhook(request: Request) -> dict[str, bool]:
+    """Stripe calls this with a signed event. A paid Checkout Session credits the paid wallet once."""
+    import asyncio
+
+    from edgemint.billing.stripe_checkout import PaymentError, handle_webhook
+
+    payload = await request.body()
+    try:
+        outcome = await asyncio.to_thread(handle_webhook, payload, request.headers.get("Stripe-Signature"))
+    except PaymentError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+    return {"received": True, "handled": outcome.handled, "credited": outcome.credited}
 
 
 @app.post("/auth/delegated-token", response_model=DelegatedTokenResponse, tags=["auth"])

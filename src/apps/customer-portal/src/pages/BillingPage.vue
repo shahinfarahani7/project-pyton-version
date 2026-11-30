@@ -9,15 +9,38 @@ import StrokeIcon from '../components/ui/StrokeIcon.vue';
 import { t } from '../i18n';
 import { FIBON_ATOMIC_PER_TOKEN, formatFibon, formatNumber } from '../utils/format';
 
+const MICRO_USD_PER_CENT = 10_000;
+
 const session = useSession();
-const walletName = ref('');
-const walletAmount = ref(10);
-const adding = ref(false);
-const formOpen = ref(false);
-const addError = ref('');
+const buyAmountUsd = ref('');
+const buying = ref(false);
+const buyError = ref('');
+const paymentReturn = new URLSearchParams(globalThis.location?.search ?? '').get('status');
 
 function wholeAtomic(value) {
   return Number.isInteger(value) ? value : 0;
+}
+
+function newIdempotencyKey() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** "12.5" -> 12_500_000 micro-USD. Only whole cents; anything else is null. */
+function usdToMicro(text) {
+  const match = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(String(text ?? '').trim());
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return cents * MICRO_USD_PER_CENT;
+}
+
+function formatUsdMicro(micro) {
+  if (!Number.isInteger(micro)) return '—';
+  const dollars = Math.floor(micro / 1_000_000);
+  const fraction = String(micro % 1_000_000).padStart(6, '0').replace(/0+$/, '').padEnd(2, '0');
+  return `$${dollars}.${fraction}`;
 }
 
 const canReadBilling = () =>
@@ -31,10 +54,19 @@ async function loadWallets() {
     return {
       items: [
         {
-          id: 'wal_primary',
-          name: 'Primary',
-          availableFibonAtomic: wholeAtomic(balance?.availableFibonAtomic),
+          id: 'wal_free_monthly',
+          kind: 'free_monthly',
+          availableFibonAtomic: wholeAtomic(balance?.freeAvailableFibonAtomic),
+          reservedFibonAtomic: 0,
+          expires: true,
+          builtin: true,
+        },
+        {
+          id: 'wal_paid',
+          kind: 'paid',
+          availableFibonAtomic: wholeAtomic(balance?.paidAvailableFibonAtomic ?? balance?.availableFibonAtomic),
           reservedFibonAtomic: wholeAtomic(balance?.reservedFibonAtomic),
+          expires: false,
           builtin: true,
         },
       ],
@@ -42,9 +74,20 @@ async function loadWallets() {
   }
 }
 
-const { data: wallets, loading: walletsLoading, refresh } = useAsyncResource(loadWallets, {
+const { data: wallets, loading: walletsLoading } = useAsyncResource(loadWallets, {
   enabled: canReadBilling,
 });
+
+const { data: purchaseConfig } = useAsyncResource(
+  async () => {
+    try {
+      return await portalApi.fibonPurchaseConfig(session.workspaceId);
+    } catch {
+      return { enabled: false };
+    }
+  },
+  { enabled: canReadBilling },
+);
 
 const { data: usage, loading: usageLoading } = useAsyncResource(
   () => portalApi.usage(session.workspaceId),
@@ -94,8 +137,27 @@ const amountDue = computed(() =>
 );
 
 function walletLabel(wallet) {
-  return wallet.builtin ? t('wallet.primary') : wallet.name;
+  return wallet.kind === 'free_monthly' ? t('wallet.freeMonthly') : t('wallet.paid');
 }
+
+function walletNote(wallet) {
+  return wallet.expires ? t('wallet.expiresMonthly') : t('wallet.neverExpires');
+}
+
+const buyEnabled = computed(() => purchaseConfig.value?.enabled === true);
+const pricePerFibon = computed(() => purchaseConfig.value?.priceMicroUsdPerFibon);
+const buyMicroUsd = computed(() => usdToMicro(buyAmountUsd.value));
+const buyFibonAtomic = computed(() => {
+  const price = pricePerFibon.value;
+  const micro = buyMicroUsd.value;
+  if (!Number.isInteger(price) || price <= 0 || micro === null) return null;
+  return Math.floor((micro * FIBON_ATOMIC_PER_TOKEN) / price);
+});
+const buyInRange = computed(() => {
+  const micro = buyMicroUsd.value;
+  const config = purchaseConfig.value ?? {};
+  return micro !== null && micro >= config.minMicroUsd && micro <= config.maxMicroUsd;
+});
 
 function invoiceStatus(status) {
   const value = String(status || '').toLowerCase();
@@ -115,32 +177,27 @@ function invoiceDue(invoice) {
   return invoice.dueDate || invoice.dueAt || '—';
 }
 
-async function addWallet() {
-  const name = walletName.value.trim();
-  const tokens = Number(walletAmount.value);
-  if (!name || !Number.isInteger(tokens) || tokens <= 0 || !canReadBilling()) {
-    addError.value = t('wallet.addError');
+async function buyFibon() {
+  if (!buyEnabled.value || !buyInRange.value || !canReadBilling()) {
+    buyError.value = t('buy.invalid', {
+      min: formatUsdMicro(purchaseConfig.value?.minMicroUsd),
+      max: formatUsdMicro(purchaseConfig.value?.maxMicroUsd),
+    });
     return;
   }
-  adding.value = true;
-  addError.value = '';
+  buying.value = true;
+  buyError.value = '';
   try {
-    const created = await portalApi.addWallet(session.workspaceId, {
-      name,
-      amountFibonAtomic: tokens * FIBON_ATOMIC_PER_TOKEN,
-    });
-    const current = wallets.value?.items ?? [];
-    const next = current.some((wallet) => wallet.id === created.id)
-      ? current.map((wallet) => ({ ...wallet }))
-      : [...current.map((wallet) => ({ ...wallet })), created];
-    wallets.value = { items: next };
-    walletName.value = '';
-    formOpen.value = false;
-    await refresh({ silent: true });
+    const purchase = await portalApi.buyFibon(session.workspaceId, buyMicroUsd.value, newIdempotencyKey());
+    if (purchase?.checkoutUrl) {
+      globalThis.location.assign(purchase.checkoutUrl);
+      return;
+    }
+    buyError.value = t('buy.error');
   } catch (err) {
-    addError.value = err?.message || t('wallet.addError');
+    buyError.value = err?.message || t('buy.error');
   } finally {
-    adding.value = false;
+    buying.value = false;
   }
 }
 </script>
@@ -197,33 +254,46 @@ async function addWallet() {
         </article>
       </div>
 
+      <p v-if="paymentReturn === 'success'" class="md-alert" role="status">{{ t('buy.success') }}</p>
+      <p v-else-if="paymentReturn === 'cancelled'" class="md-alert" role="status">{{ t('buy.cancelled') }}</p>
+
+      <form v-if="buyEnabled" class="em-wallet-form md-card fn-buy-form" @submit.prevent="buyFibon">
+        <h2 class="em-section-title">{{ t('buy.title') }}</h2>
+        <p class="fn-card-note">{{ t('buy.price', { price: formatUsdMicro(pricePerFibon) }) }}</p>
+        <label>
+          <span>{{ t('buy.amount') }}</span>
+          <input
+            v-model="buyAmountUsd"
+            class="md-input"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            :placeholder="formatUsdMicro(purchaseConfig?.minMicroUsd)"
+            required
+          />
+        </label>
+        <p class="fn-card-note">
+          {{ t('buy.limits', { min: formatUsdMicro(purchaseConfig?.minMicroUsd), max: formatUsdMicro(purchaseConfig?.maxMicroUsd) }) }}
+        </p>
+        <p v-if="buyFibonAtomic !== null" class="fn-buy-preview">
+          {{ t('buy.youGet', { amount: formatCredit(buyFibonAtomic) }) }}
+        </p>
+        <div class="fn-wallet-form__actions">
+          <button type="submit" class="md-btn md-btn-filled" :disabled="buying || !buyInRange">
+            {{ t('buy.submit') }}
+          </button>
+        </div>
+        <p v-if="buyError" class="md-alert md-alert--error" role="alert">{{ buyError }}</p>
+      </form>
+
       <div class="fn-wallet-head">
         <h2 class="em-section-title">{{ t('wallet.yourWallets') }}</h2>
-        <button v-if="!formOpen" type="button" class="md-btn md-btn-filled" @click="formOpen = true">
-          <StrokeIcon name="plus" />
-          {{ t('wallet.add') }}
-        </button>
       </div>
-      <form v-if="formOpen" class="em-wallet-form md-card" @submit.prevent="addWallet">
-        <label>
-          <span>{{ t('wallet.name') }}</span>
-          <input v-model="walletName" class="md-input" type="text" maxlength="80" required />
-        </label>
-        <label>
-          <span>{{ t('wallet.amount') }}</span>
-          <input v-model.number="walletAmount" class="md-input" type="number" min="1" step="1" max="1000000" required />
-        </label>
-        <div class="fn-wallet-form__actions">
-          <button type="button" class="md-btn" @click="formOpen = false">{{ t('wallet.cancel') }}</button>
-          <button type="submit" class="md-btn md-btn-filled" :disabled="adding">{{ t('wallet.add') }}</button>
-        </div>
-        <p v-if="addError" class="md-alert md-alert--error" role="alert">{{ addError }}</p>
-      </form>
       <div class="fn-wallet-grid">
         <article v-for="wallet in walletItems" :key="wallet.id" class="md-card fn-wallet-tile">
           <div class="fn-card-head">
             <span class="fn-step-icon" aria-hidden="true"><StrokeIcon name="wallet" /></span>
-            <span class="fn-badge fn-badge--neutral">{{ wallet.builtin ? t('wallet.primary') : t('wallet.custom') }}</span>
+            <span class="fn-badge fn-badge--neutral">{{ walletNote(wallet) }}</span>
           </div>
           <h2>{{ walletLabel(wallet) }}</h2>
           <p class="fn-wallet-amount">{{ formatCredit(walletAvailable(wallet)) }}</p>
@@ -233,9 +303,9 @@ async function addWallet() {
               <dt>{{ t('dashboard.reserved') }}</dt>
               <dd>{{ formatCredit(walletReserved(wallet)) }}</dd>
             </div>
-            <div>
-              <dt>{{ t('wallet.walletId') }}</dt>
-              <dd><code>{{ wallet.id }}</code></dd>
+            <div v-if="wallet.periodMonth">
+              <dt>{{ t('dashboard.usagePeriod') }}</dt>
+              <dd>{{ wallet.periodMonth }}</dd>
             </div>
           </dl>
         </article>

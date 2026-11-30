@@ -1,0 +1,37 @@
+{
+  "api": "edgemint-worker-api",
+  "operationId": "linkWorkerAccount",
+  "request": {
+    "method": "POST",
+    "path": "/worker/account-link",
+    "pathParameters": {},
+    "query": {},
+    "headers": {
+      "X-Request-Id": "req_linkWorkerAccount_0001",
+      "Idempotency-Key": "idem_linkWorkerAccount_0001",
+      "Authorization": "Bearer worker_access_token_redacted",
+      "Cookie": "edgemint_session=session_cookie_redacted",
+      "X-Edgemint-Client": "worker"
+    }
+  },
+  "expected": {
+    "successStatus": "200",
+    "successBody": {
+      "deviceId": "dev_01J00000000000000000000000",
+      "account": {
+        "linked": true,
+        "points": 1600000,
+        "taskCreditsAtomic": 600000,
+        "grantsAtomic": 1000000,
+        "tasksCompleted": 2,
+        "deviceCount": 1
+      }
+    },
+    "mutationIsIdempotent": true,
+    "operationMustBeAuthorized": true,
+    "requiredPermissions": [
+      "worker.registration:write"
+    ],
+    "problemMediaType": "application/problem+json"
+  }
+}

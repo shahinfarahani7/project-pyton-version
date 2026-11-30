@@ -95,6 +95,8 @@ nav a.active {
 
 main {
   padding: 1rem;
+  /* Grid items default to min-width: auto, so a wide table would widen the whole page. */
+  min-width: 0;
 }
 
 .panel {
@@ -103,6 +105,7 @@ main {
 
 .page-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }

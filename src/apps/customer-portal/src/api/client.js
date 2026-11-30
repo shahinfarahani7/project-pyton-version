@@ -245,10 +245,13 @@ export const portalApi = {
   usage: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/usage`),
   balance: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/credit-balance`),
   wallets: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/wallets`),
-  addWallet: (workspaceId, body) =>
-    fetchJson(`/v1/workspaces/${workspaceId}/wallets`, {
+  fibonPurchaseConfig: (workspaceId) =>
+    fetchJson(`/v1/workspaces/${workspaceId}/fibon-purchases/config`),
+  buyFibon: (workspaceId, amountMicroUsd, idempotencyKey) =>
+    fetchJson(`/v1/workspaces/${workspaceId}/fibon-purchases`, {
       method: 'POST',
-      body,
+      body: { amountMicroUsd },
+      idempotencyKey,
     }),
   invoices: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/invoices`),
   disputes: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/disputes`),

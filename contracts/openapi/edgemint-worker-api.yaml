@@ -708,6 +708,65 @@ paths:
         inference errors, crashes). Events are deduplicated per device by clientEventId, so a resent batch is safe. Task
         content, prompts, model output, credentials and emails must never be sent; the server drops attributes outside
         its allowlist and redacts secrets. Events are retained for 30 days.
+  /worker/account-link:
+    post:
+      operationId: linkWorkerAccount
+      summary: Link this phone to the app account signed in on it
+      tags:
+      - registration
+      responses:
+        '200':
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerAccountLinkResponse'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+        '401':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-required-permissions:
+      - worker.registration:write
+      x-edgemint-owner: resource
+      x-edgemint-contract-version: 5.0.0
+      description: Links the calling device (worker bearer token) to the app account of the email session cookie sent
+        with the request. Portal accounts are rejected with ACCOUNT_AUDIENCE_MISMATCH; a missing or expired session
+        returns APP_SESSION_REQUIRED. Linking the same device again is a no-op, so a resend is safe. The response
+        carries the account balance in atomic FIBON (1 FIBON = 10000), which is task earnings of every linked device
+        plus admin grants.
   /assignments:next:
     get:
       operationId: getNextAssignment
@@ -3521,6 +3580,45 @@ components:
       $ref: '#/components/schemas/CommandReceipt'
     SendHeartbeatResponse:
       $ref: '#/components/schemas/CommandReceipt'
+    WorkerAccountBalance:
+      type: object
+      required:
+      - linked
+      - points
+      - taskCreditsAtomic
+      - grantsAtomic
+      - tasksCompleted
+      - deviceCount
+      properties:
+        linked:
+          type: boolean
+          const: true
+        points:
+          type: integer
+          minimum: 0
+          description: Account balance in atomic FIBON (taskCreditsAtomic + grantsAtomic).
+        taskCreditsAtomic:
+          type: integer
+          minimum: 0
+        grantsAtomic:
+          type: integer
+          minimum: 0
+        tasksCompleted:
+          type: integer
+          minimum: 0
+        deviceCount:
+          type: integer
+          minimum: 0
+    WorkerAccountLinkResponse:
+      type: object
+      required:
+      - deviceId
+      - account
+      properties:
+        deviceId:
+          type: string
+        account:
+          $ref: '#/components/schemas/WorkerAccountBalance'
     WorkerAppEvent:
       type: object
       required:

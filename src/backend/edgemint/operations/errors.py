@@ -32,6 +32,10 @@ def operations_error(code: str, *, detail: str | None = None) -> OperationsServi
         "ADMIN_SELF_REMOVE_DENIED": (409, "Cannot remove your own admin access"),
         "HANDOFF_INVALID": (401, "Admin handoff code is invalid or expired"),
         "ADMIN_ACCESS_REVOKED": (401, "Admin access was removed or changed; sign in again"),
+        "GRANT_LIMIT_EXCEEDED": (403, "Grant is above the configured maximum"),
+        "IDEMPOTENCY_KEY_REQUIRED": (400, "Idempotency-Key header required"),
+        "SETTING_INVALID": (422, "Setting value is invalid"),
+        "SETTINGS_ENCRYPTION_UNAVAILABLE": (503, "Settings encryption key is not configured"),
     }
     status, title = catalog.get(code, (500, "Operations action failed"))
     return OperationsServiceError(code=code, status=status, title=title, detail=detail)

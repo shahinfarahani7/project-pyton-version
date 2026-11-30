@@ -89,4 +89,38 @@ void main() {
     expect(formatFibonaiAtomic(fibonaiAtomicPerToken), '1 FIBON');
     expect(formatFibonaiAtomic(fibonaiPointsPerCompletedTask), '30 FIBON');
   });
+
+  test('linked app account balance wins over the device balance', () {
+    expect(
+      fibonaiDisplayPoints({
+        'knownDevice': true,
+        'points': 600000,
+        'account': {'linked': true, 'points': 1600000},
+      }),
+      1600000,
+    );
+  });
+
+  test('device balance is shown when the phone is not linked', () {
+    expect(
+      fibonaiDisplayPoints({
+        'knownDevice': true,
+        'points': 600000,
+        'account': {'linked': false},
+      }),
+      600000,
+    );
+    expect(
+      fibonaiDisplayPoints({'knownDevice': true, 'points': 600000}),
+      600000,
+    );
+    expect(
+      fibonaiDisplayPoints({
+        'points': 600000,
+        'account': {'linked': true, 'points': -1},
+      }),
+      600000,
+    );
+    expect(fibonaiDisplayPoints({'points': 'many'}), isNull);
+  });
 }

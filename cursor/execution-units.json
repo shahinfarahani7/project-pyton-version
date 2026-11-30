@@ -1,6 +1,6 @@
 {
   "version": "5.0.0",
-  "count": 141,
+  "count": 143,
   "selectionRule": "Select the first incomplete unit whose workPackage dependencies are complete. Implement exactly one unit at a time.",
   "units": [
     {
@@ -7432,6 +7432,58 @@
       "verificationCommands": [
         "python tools/validate_single_operation.py uploadWorkerAppEvents",
         "PYTHONPATH=src/backend python -m pytest -q src/backend/tests/workers/test_worker_app_events.py",
+        "python tools/validate_contract_examples.py"
+      ]
+    },
+    {
+      "id": "OP-143",
+      "operationId": "linkWorkerAccount",
+      "api": "edgemint-worker-api",
+      "method": "POST",
+      "path": "/worker/account-link",
+      "owner": "resource",
+      "service": "worker-registry",
+      "workPackage": "WP-100",
+      "contract": "dsl/operation-contracts/linkWorkerAccount.yaml",
+      "openApi": "contracts/openapi/edgemint-worker-api.yaml::POST /worker/account-link",
+      "sample": "samples/by-operation/linkWorkerAccount.json",
+      "implementationTarget": "src/backend/edgemint/billing/app_fibon.py",
+      "testTarget": "src/backend/tests/workers/test_worker_account_link.py",
+      "permissions": [
+        "worker.registration:write"
+      ],
+      "transaction": {
+        "mode": "command",
+        "isolation": "read_committed_with_targeted_row_locks",
+        "writes": [
+          "worker_devices"
+        ],
+        "domainEvents": [],
+        "auditRequired": false
+      },
+      "responseStatuses": [
+        "200",
+        "401",
+        "403",
+        "429",
+        "500",
+        "503"
+      ],
+      "errorCodes": [
+        "ACCOUNT_AUDIENCE_MISMATCH",
+        "APP_SESSION_REQUIRED",
+        "AUTH_INVALID_CREDENTIAL"
+      ],
+      "acceptanceCriteria": [
+        "Request, response, headers, authorization, idempotency, and Problem details match the OpenAPI operation and sample.",
+        "The device comes from the worker bearer token and the account from the email session cookie; neither is taken from the body.",
+        "A missing or expired session returns APP_SESSION_REQUIRED; a portal account returns ACCOUNT_AUDIENCE_MISMATCH.",
+        "Linking the same device again is a no-op and returns the same account balance.",
+        "The balance is task earnings of all linked devices plus app FIBON grants, in integer atomic FIBON."
+      ],
+      "verificationCommands": [
+        "python tools/validate_single_operation.py linkWorkerAccount",
+        "PYTHONPATH=src/backend python -m pytest -q src/backend/tests/workers/test_worker_account_link.py",
         "python tools/validate_contract_examples.py"
       ]
     },

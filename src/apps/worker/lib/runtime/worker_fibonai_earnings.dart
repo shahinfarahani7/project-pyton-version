@@ -96,6 +96,20 @@ List<double>? fibonaiDailyPointsFromBalance(
   return List<double>.from(emptyFibonaiDailyPoints);
 }
 
+/// Balance to show: the linked app account (all its phones plus admin
+/// grants) when present, otherwise this device's own `points`.
+int? fibonaiDisplayPoints(Map<dynamic, dynamic> balance) {
+  final account = balance['account'];
+  if (account is Map && account['linked'] == true) {
+    final points = _asInt(account['points']);
+    if (points != null && points >= 0) {
+      return points;
+    }
+  }
+  final points = _asInt(balance['points']);
+  return points != null && points >= 0 ? points : null;
+}
+
 /// Whether this payload is the server ledger, so the device must not also
 /// add a local credit for the same completed task.
 bool fibonaiBalanceOwnsLedger(Map<dynamic, dynamic> balance) {

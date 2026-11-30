@@ -154,9 +154,22 @@ def quote_accepted_task(
     grade: int | None = None,
     *,
     policy: FibonaiEconomy | None = None,
+    task_price_atomic: int | None = None,
+    worker_reward_atomic: int | None = None,
 ) -> AcceptedTaskQuote:
+    """Quote one task. An admin-set price and reward replace the policy base and 75 percent split."""
     active = policy or cached_economy()
     difficulty = active.default_difficulty_grade if grade is None else grade
+    if task_price_atomic is not None or worker_reward_atomic is not None:
+        if task_price_atomic is None or worker_reward_atomic is None:
+            raise ValueError("TASK_PRICE_AND_REWARD_REQUIRED")
+        price = _whole("taskPrice", task_price_atomic)
+        reward_base = _whole("workerReward", worker_reward_atomic)
+        if price <= 0 or reward_base <= 0 or reward_base > price:
+            raise ValueError("TASK_REWARD_INVALID")
+        charge = scale_by_difficulty(price, difficulty)
+        reward = scale_by_difficulty(reward_base, difficulty)
+        return AcceptedTaskQuote(difficulty, charge, reward, charge - reward)
     released = scale_by_difficulty(active.base_task_atomic, difficulty)
     worker_reward, treasury = scheduled_distribution(
         released,

@@ -8,8 +8,14 @@ metadata:
   - platform
 spec:
   errors:
+  - code: ACCOUNT_AUDIENCE_MISMATCH
+    httpStatus: 403
+    retryable: false
   - code: APPEAL_EVIDENCE_INCOMPLETE
     httpStatus: 422
+    retryable: false
+  - code: APP_SESSION_REQUIRED
+    httpStatus: 401
     retryable: false
   - code: ASSIGNMENT_ALREADY_STARTED
     httpStatus: 409

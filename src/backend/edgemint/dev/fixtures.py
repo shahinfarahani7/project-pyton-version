@@ -5,16 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from edgemint.dev.fibonai_billing import (
-    DEV_GRANT_TOKENS,
-    WorkspaceBook,
-    detach_book,
-    ensure_book,
-    existing_book,
-    forget_book,
-    install_book,
-    restore_book,
-)
+from edgemint.billing.customer_fibon_store import Balance, Reservation, fibon_store
 from edgemint.security.api_key_directory import ApiKeyError
 from edgemint.security.api_key_directory import directory as api_key_directory
 
@@ -38,22 +29,17 @@ _private_workspace_ids: set[UUID] = set()
 
 
 def register_private_workspace(workspace_id: UUID) -> None:
-    """Grant a signup workspace the same prepaid book as the shared demo workspaces."""
+    """Mark a signup workspace as billable. Its credit is the monthly free allowance; nothing is granted."""
     if workspace_id in DEV_WORKSPACE_IDS:
         return
     _private_workspace_ids.add(workspace_id)
-    if existing_book(workspace_id) is None:
-        from edgemint.economy.fibonai_token import cached_economy
-
-        install_fibonai_book(
-            workspace_id,
-            primary_atomic=DEV_GRANT_TOKENS * cached_economy().atomic_units_per_token,
-        )
 
 
 def forget_private_workspace(workspace_id: UUID) -> None:
+    from edgemint.billing.customer_fibon_store import memory_store
+
     _private_workspace_ids.discard(workspace_id)
-    forget_book(workspace_id)
+    memory_store.forget_workspace(workspace_id)
     _created_tasks.pop(workspace_id, None)
 
 
@@ -65,48 +51,44 @@ def _billing_ready(workspace_id: UUID) -> bool:
     return workspace_id in DEV_WORKSPACE_IDS or workspace_id in _private_workspace_ids
 
 
-def _fibonai_book(workspace_id: UUID) -> WorkspaceBook:
-    grant_ids = frozenset({*DEV_WORKSPACE_IDS, *_private_workspace_ids})
-    return ensure_book(workspace_id, grant_ids)
+def monthly_allowance_for(workspace_id: UUID) -> int | None:
+    """Monthly free FIBON for a billable workspace; None skips the monthly roll for other workspaces."""
+    from edgemint.billing.platform_settings import current_settings
+
+    return current_settings().monthly_free_fibon_atomic if _billing_ready(workspace_id) else None
+
+
+def _now() -> datetime:
+    return datetime.now(tz=UTC)
+
+
+def _balance(workspace_id: UUID) -> Balance:
+    allowance = monthly_allowance_for(workspace_id)
+    return fibon_store().balance(workspace_id, monthly_allowance=allowance, now=_now())
 
 
 def fibonai_available(workspace_id: UUID) -> int:
-    return _fibonai_book(workspace_id).available_total()
+    return _balance(workspace_id).available
 
 
 def fibonai_reserved(workspace_id: UUID) -> int:
-    return _fibonai_book(workspace_id).reserved_total()
+    return _balance(workspace_id).reserved
 
 
-def forget_fibonai_book(workspace_id: UUID) -> None:
-    forget_book(workspace_id)
-
-
-def detach_fibonai_book(workspace_id: UUID) -> WorkspaceBook | None:
-    return detach_book(workspace_id)
-
-
-def restore_fibonai_book(workspace_id: UUID, book: WorkspaceBook | None) -> None:
-    restore_book(workspace_id, book)
-
-
-def install_fibonai_book(workspace_id: UUID, *, primary_atomic: int) -> WorkspaceBook:
-    book = WorkspaceBook.open(workspace_id, grant_atomic=primary_atomic)
-    install_book(book)
-    return book
+def fibonai_reservation(task_id: str) -> Reservation | None:
+    return fibon_store().reservation(task_id)
 
 
 def _reserve_task_fibonai(workspace_id: UUID, task: dict[str, Any]) -> None:
-    from edgemint.economy.fibonai_token import quote_accepted_task
+    from edgemint.billing.platform_settings import portal_task_quote
 
-    quote = quote_accepted_task()
-    _fibonai_book(workspace_id).reserve(
+    quote = portal_task_quote()
+    fibon_store().reserve(
+        workspace_id,
         str(task["id"]),
-        difficulty_grade=quote.difficulty_grade,
-        charge_atomic=quote.charge_atomic,
-        worker_reward_atomic=quote.worker_reward_atomic,
-        treasury_atomic=quote.treasury_atomic,
-        now=_now_iso(),
+        quote,
+        monthly_allowance=monthly_allowance_for(workspace_id),
+        now=_now(),
     )
     task["fibonaiDifficultyGrade"] = quote.difficulty_grade
     task["fibonaiChargeAtomic"] = quote.charge_atomic
@@ -116,11 +98,16 @@ def _reserve_task_fibonai(workspace_id: UUID, task: dict[str, Any]) -> None:
 
 
 def _settle_task_fibonai(workspace_id: UUID, task: dict[str, Any], status: str) -> None:
-    book = existing_book(workspace_id)
-    if book is None or task.get("fibonaiSettlement") != "reserved":
+    if task.get("fibonaiSettlement") != "reserved":
         return
-    receipt = book.settle(str(task["id"]), status, now=_now_iso())
-    if receipt is None:
+    receipt = fibon_store().settle(
+        workspace_id,
+        str(task["id"]),
+        status,
+        monthly_allowance=monthly_allowance_for(workspace_id),
+        now=_now(),
+    )
+    if receipt is None or receipt.status == "reserved":
         return
     task["fibonaiSettlement"] = "spent" if receipt.status == "spent" else "refunded"
 
@@ -657,21 +644,27 @@ def dev_usage(workspace_id: UUID) -> dict[str, Any]:
         "status": status,
         "period": period,
         "taskCount": len(submitted),
-        "computeFibonAtomic": _fibonai_book(workspace_id).spent_in_period(period),
+        "computeFibonAtomic": fibon_store().spent_in_period(workspace_id, period),
     }
 
 
 def dev_credit_balance(workspace_id: UUID) -> dict[str, Any]:
-    from edgemint.economy.fibonai_token import cached_economy, quote_accepted_task
+    from edgemint.billing.platform_settings import current_settings, portal_task_quote
+    from edgemint.economy.fibonai_token import cached_economy
 
-    quote = quote_accepted_task()
-    policy = cached_economy()
+    settings = current_settings()
+    quote = portal_task_quote(settings)
+    balance = _balance(workspace_id)
     fibonai = {
-        "availableFibonAtomic": fibonai_available(workspace_id),
-        "reservedFibonAtomic": fibonai_reserved(workspace_id),
+        "availableFibonAtomic": balance.available,
+        "reservedFibonAtomic": balance.reserved,
+        "freeAvailableFibonAtomic": balance.free_available,
+        "paidAvailableFibonAtomic": balance.paid_available,
+        "monthlyFreeFibonAtomic": settings.monthly_free_fibon_atomic,
+        "freePeriodMonth": balance.period_month,
         "taskChargeAtomic": quote.charge_atomic,
         "workerRewardAtomic": quote.worker_reward_atomic,
-        "fibonAtomicPerToken": policy.atomic_units_per_token,
+        "fibonAtomicPerToken": cached_economy().atomic_units_per_token,
     }
     if _billing_ready(workspace_id):
         return {"status": "ready", **fibonai}
@@ -679,22 +672,12 @@ def dev_credit_balance(workspace_id: UUID) -> dict[str, Any]:
 
 
 def dev_wallets(workspace_id: UUID) -> dict[str, Any]:
-    return {"items": _fibonai_book(workspace_id).wallet_rows()}
-
-
-def add_dev_wallet(workspace_id: UUID, *, name: str, amount_fibon_atomic: int) -> dict[str, Any]:
-    from edgemint.economy.fibonai_token import cached_economy
-
-    return _fibonai_book(workspace_id).add_named_wallet(
-        name=name,
-        amount_atomic=amount_fibon_atomic,
-        unit=cached_economy().atomic_units_per_token,
-        now=_now_iso(),
-    )
+    allowance = monthly_allowance_for(workspace_id)
+    return {"items": fibon_store().wallets(workspace_id, monthly_allowance=allowance, now=_now())}
 
 
 def dev_invoices(workspace_id: UUID) -> dict[str, Any]:
-    return {"items": _fibonai_book(workspace_id).invoice_items(), "page": PAGE}
+    return {"items": fibon_store().invoices(workspace_id), "page": PAGE}
 
 
 def dev_disputes(workspace_id: UUID) -> dict[str, Any]:

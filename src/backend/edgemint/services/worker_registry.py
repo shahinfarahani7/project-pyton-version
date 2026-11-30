@@ -250,6 +250,40 @@ async def replace_worker_preferences(
     return response
 
 
+@app.post("/v1/worker/account-link", tags=["account"])
+async def link_worker_account(request: Request, token: WorkerBearerToken) -> JSONResponse:
+    """Link this phone to the app account signed in on it (worker bearer token + email session cookie)."""
+    from edgemint.billing.app_fibon import account_balance, is_app_account, link_device
+    from edgemint.building_blocks.settings import get_settings
+    from edgemint.security.tokens import BrowserSessionStore
+
+    raw_session = BrowserSessionStore.read_session_cookie(
+        request.cookies, environment=get_settings().environment
+    )
+    async with transaction(isolation="READ COMMITTED") as connection:
+        session = await resolve_worker_session(connection, access_token=token)
+        if not raw_session:
+            return _account_link_error(401, "APP_SESSION_REQUIRED", request)
+        record = await BrowserSessionStore().load_by_token(connection, session_token=raw_session)
+        if record is None or not record.is_active():
+            return _account_link_error(401, "APP_SESSION_REQUIRED", request)
+        if record.audience == "portal" or not await is_app_account(connection, record.principal_id):
+            return _account_link_error(403, "ACCOUNT_AUDIENCE_MISMATCH", request)
+        await link_device(
+            connection, device_public_id=session.device_public_id, principal_id=record.principal_id
+        )
+        balance = await account_balance(connection, record.principal_id)
+    response = JSONResponse({"deviceId": session.device_public_id, "account": balance}, status_code=200)
+    response.headers["X-Request-Id"] = request_trace_id(request)
+    return response
+
+
+def _account_link_error(status: int, code: str, request: Request) -> JSONResponse:
+    response = JSONResponse({"code": code, "detail": code}, status_code=status)
+    response.headers["X-Request-Id"] = request_trace_id(request)
+    return response
+
+
 def _worker_app_release_error(exc: WorkerAppReleaseError) -> JSONResponse:
     return JSONResponse({"code": exc.code, "detail": exc.detail}, status_code=exc.status)
 

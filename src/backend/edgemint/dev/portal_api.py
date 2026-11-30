@@ -8,12 +8,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from edgemint.building_blocks.database import transaction
 from edgemint.building_blocks.settings import get_settings
 from edgemint.dev import email_otp, fixtures, task_events, task_type_catalog
 from edgemint.security import api_key_store
+from edgemint.security.account_audience import (
+    ACCOUNT_AUDIENCE_MISMATCH,
+    APP_AUDIENCE,
+    effective_session_audience,
+)
 from edgemint.security.api_key_directory import ApiKeyError
 from edgemint.security.api_key_directory import directory as api_key_directory
 from edgemint.security.api_key_usage import usage as api_key_usage
@@ -64,9 +69,8 @@ def _bounded_form_text(
     return text
 
 
-class DevAddWalletRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    amountFibonAtomic: int = Field(gt=0, le=10_000_000_000)
+class FibonPurchaseRequest(BaseModel):
+    amountMicroUsd: StrictInt = Field(gt=0, le=10_000_000_000)
 
 
 class DevCreateTaskRequest(BaseModel):
@@ -260,6 +264,15 @@ async def require_dev_portal_session(request: Request, response: Response) -> Br
         record = await session_store.load_by_token(connection, session_token=session_token)
         if record is None or not record.is_active():
             raise_auth_error("AUTH_SESSION_REVOKED")
+        audience = effective_session_audience(
+            record.audience, email_otp.audience_for_principal(record.principal_id)
+        )
+        if audience == APP_AUDIENCE:
+            raise_auth_error(
+                ACCOUNT_AUDIENCE_MISMATCH,
+                status=403,
+                detail="app accounts cannot use the customer portal",
+            )
         await session_store.slide_expiry(
             connection,
             session_id=record.session_id,
@@ -617,21 +630,39 @@ async def list_wallets(
     return fixtures.dev_wallets(workspace_id)
 
 
-@router.post("/v1/workspaces/{workspace_id}/wallets")
-async def create_wallet(
+@router.get("/v1/workspaces/{workspace_id}/fibon-purchases/config")
+async def fibon_purchase_config(
     workspace_id: UUID,
-    body: DevAddWalletRequest,
     session: BrowserSessionRecord = Depends(require_dev_portal_session),
-) -> dict:
+) -> dict[str, Any]:
+    from edgemint.billing.stripe_checkout import payments_config
+
     _ensure_workspace_access(session, workspace_id)
+    return payments_config()
+
+
+@router.post("/v1/workspaces/{workspace_id}/fibon-purchases", status_code=201)
+async def create_fibon_purchase(
+    workspace_id: UUID,
+    body: FibonPurchaseRequest,
+    request: Request,
+    session: BrowserSessionRecord = Depends(require_dev_portal_session),
+) -> dict[str, Any]:
+    from edgemint.billing.stripe_checkout import PaymentError, create_purchase
+
+    _ensure_workspace_access(session, workspace_id)
+    idempotency_key = _idempotency_key(request)
     try:
-        return fixtures.add_dev_wallet(
-            workspace_id,
-            name=body.name,
-            amount_fibon_atomic=body.amountFibonAtomic,
+        purchase = await asyncio.to_thread(
+            create_purchase,
+            workspace_id=workspace_id,
+            principal_id=session.principal_id,
+            amount_micro_usd=body.amountMicroUsd,
+            idempotency_key=idempotency_key,
         )
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    except PaymentError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+    return purchase.public()
 
 
 @router.get("/v1/workspaces/{workspace_id}/invoices")

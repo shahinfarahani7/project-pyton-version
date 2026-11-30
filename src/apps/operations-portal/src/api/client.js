@@ -16,6 +16,7 @@ export async function fetchJson(path, options = {}) {
   const headers = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.etag) headers['If-Match'] = options.etag;
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (csrfToken && options.method && options.method !== 'GET') headers[CSRF_HEADER] = csrfToken;
 
   const response = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? ''}${path}`, {
@@ -67,6 +68,22 @@ export const opsApi = {
   addAdmin: (body) => fetchJson('/internal/operations/admins', { method: 'POST', body }),
   removeAdmin: (email) =>
     fetchJson(`/internal/operations/admins/${encodeURIComponent(email)}`, { method: 'DELETE' }),
+  portalUsers: () => fetchJson('/internal/operations/portal-users'),
+  grantPortalFibon: (workspaceId, body, idempotencyKey) =>
+    fetchJson(`/internal/operations/portal-users/${encodeURIComponent(workspaceId)}/fibon-grants`, {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    }),
+  appAccounts: () => fetchJson('/internal/operations/app-accounts'),
+  grantAppFibon: (principalId, body, idempotencyKey) =>
+    fetchJson(`/internal/operations/app-accounts/${encodeURIComponent(principalId)}/fibon-grants`, {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    }),
+  platformSettings: () => fetchJson('/internal/operations/settings'),
+  updatePlatformSettings: (body) => fetchJson('/internal/operations/settings', { method: 'PUT', body }),
   workerLogs: (filters = {}) => fetchJson(`/internal/operations/worker-logs${queryString(filters)}`),
   workerLogsSummary: (filters = {}) =>
     fetchJson(`/internal/operations/worker-logs/summary${queryString(filters)}`),
@@ -79,4 +96,9 @@ function queryString(filters) {
   }
   const text = params.toString();
   return text ? `?${text}` : '';
+}
+
+export function newIdempotencyKey() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }

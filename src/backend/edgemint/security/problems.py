@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NoReturn
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
@@ -30,13 +30,15 @@ def problem_response(
     )
 
 
-def raise_auth_error(code: str, *, status: int = 401, detail: str | None = None) -> None:
+def raise_auth_error(code: str, *, status: int = 401, detail: str | None = None) -> NoReturn:
     titles = {
         "AUTH_INVALID_CREDENTIAL": "Invalid credentials",
         "AUTH_SCOPE_REQUIRED": "Required permission missing",
         "AUTH_SESSION_REVOKED": "Session revoked",
         "AUTH_CSRF_FAILED": "CSRF validation failed",
         "AUTH_WORKSPACE_MISMATCH": "Workspace binding mismatch",
+        "ACCOUNT_AUDIENCE_MISMATCH": "Account belongs to the other FibonAi app",
+        "EMAIL_REGISTERED_FOR_OTHER_APP": "Email registered for the other FibonAi app",
     }
     raise HTTPException(
         status_code=status,
