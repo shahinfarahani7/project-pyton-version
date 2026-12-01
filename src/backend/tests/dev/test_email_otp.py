@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import smtplib
 from datetime import UTC, datetime, timedelta
+from typing import ClassVar
 
 import pytest
 from edgemint.building_blocks.settings import Settings
@@ -84,6 +86,7 @@ def test_http_challenge_rejects_a_wrong_code(monkeypatch: pytest.MonkeyPatch) ->
             environment="test",
             jwt_signing_secret=TEST_SIGNING_SECRET,
             database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+            otp_expose_dev_code=True,
         ),
     )
     client = TestClient(api_gateway.app)
@@ -104,6 +107,43 @@ def test_http_challenge_rejects_a_wrong_code(monkeypatch: pytest.MonkeyPatch) ->
         },
     )
     assert rejected.status_code == 401, rejected.text
+
+
+@pytest.mark.parametrize("environment", ["development", "test"])
+def test_http_challenge_does_not_return_the_code_by_default(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    monkeypatch.delenv("EDGEMINT_OTP_SMTP_HOST", raising=False)
+    monkeypatch.delenv("EDGEMINT_OTP_EXPOSE_DEV_CODE", raising=False)
+    monkeypatch.setattr(api_gateway, "_try_send_otp", lambda recipient, code: False)
+    monkeypatch.setattr(
+        api_gateway,
+        "settings",
+        Settings(
+            _env_file=None,
+            environment=environment,
+            jwt_signing_secret=TEST_SIGNING_SECRET,
+            database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+        ),
+    )
+    created = TestClient(api_gateway.app).post(
+        "/auth/email-otp/challenges",
+        json={"email": email_otp.DEV_LOGIN_EMAIL},
+    )
+    assert created.status_code == 200, created.text
+    assert "devCode" not in created.json()
+    assert created.json()["challengeId"]
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_dev_code_exposure_is_rejected_outside_local_environments(environment: str) -> None:
+    with pytest.raises(ValueError, match="OTP_DEV_CODE_EXPOSURE_FORBIDDEN"):
+        Settings(
+            _env_file=None,
+            environment=environment,
+            jwt_signing_secret=TEST_SIGNING_SECRET,
+            otp_expose_dev_code=True,
+        )
 
 
 def test_password_accepts_the_local_account_and_rejects_other_secrets() -> None:
@@ -239,9 +279,24 @@ def test_signup_rejects_a_duplicate_or_short_password() -> None:
     assert short.value.status == 422
 
 
+def _signup_over_http(client: TestClient, email: str, password: str, headers: dict | None = None):
+    pending = client.post(
+        "/auth/email-signup", json={"email": email, "password": password}, headers=headers or {}
+    )
+    if pending.status_code != 202:
+        return pending
+    body = pending.json()
+    return client.post(
+        "/auth/email-signup/verify",
+        json={"challengeId": body["challengeId"], "email": email, "code": body["devCode"]},
+        headers=headers or {},
+    )
+
+
 def test_http_signup_opens_a_session_without_touching_the_database(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(api_gateway, "_try_send_otp", lambda recipient, code, purpose="login": False)
     monkeypatch.setattr(
         api_gateway,
         "settings",
@@ -250,6 +305,7 @@ def test_http_signup_opens_a_session_without_touching_the_database(
             environment="test",
             jwt_signing_secret=TEST_SIGNING_SECRET,
             database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+            otp_expose_dev_code=True,
         ),
     )
 
@@ -274,10 +330,7 @@ def test_http_signup_opens_a_session_without_touching_the_database(
     monkeypatch.setattr(email_otp, "persist_local_account", persist)
     monkeypatch.setattr(api_gateway, "_issue_browser_session", issue)
     client = TestClient(api_gateway.app)
-    created = client.post(
-        "/auth/email-signup",
-        json={"email": "new-user@example.com", "password": "new-password"},
-    )
+    created = _signup_over_http(client, "new-user@example.com", "new-password")
     assert created.status_code == 201, created.text
     assert created.json()["role"] == "customer"
     rejected = client.post(
@@ -317,6 +370,7 @@ def test_sign_in_rejects_an_account_from_the_other_app() -> None:
 
 
 def test_http_signup_and_sign_in_use_the_client_header_audience(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(api_gateway, "_try_send_otp", lambda recipient, code, purpose="login": False)
     monkeypatch.setattr(
         api_gateway,
         "settings",
@@ -325,6 +379,7 @@ def test_http_signup_and_sign_in_use_the_client_header_audience(monkeypatch: pyt
             environment="test",
             jwt_signing_secret=TEST_SIGNING_SECRET,
             database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+            otp_expose_dev_code=True,
         ),
     )
     persisted: list[str] = []
@@ -351,11 +406,7 @@ def test_http_signup_and_sign_in_use_the_client_header_audience(monkeypatch: pyt
     monkeypatch.setattr(api_gateway, "_issue_browser_session", issue)
     client = TestClient(api_gateway.app)
     worker = {"X-Edgemint-Client": "worker"}
-    created = client.post(
-        "/auth/email-signup",
-        json={"email": "split@example.com", "password": "split-password"},
-        headers=worker,
-    )
+    created = _signup_over_http(client, "split@example.com", "split-password", headers=worker)
     assert created.status_code == 201, created.text
     assert persisted == ["app"]
     assert issued == ["app"]
@@ -376,3 +427,303 @@ def test_http_signup_and_sign_in_use_the_client_header_audience(monkeypatch: pyt
     )
     assert app_login.status_code == 200, app_login.text
     assert issued[-1] == "app"
+
+
+def test_smtp_config_defaults_to_mailpit_only_in_development() -> None:
+    config = email_otp.smtp_config_from_env({}, environment="development")
+    assert config == email_otp.SmtpConfig(host="mailpit", port=1025)
+    assert email_otp.smtp_config_from_env({}, environment="test") is None
+
+
+def test_smtp_config_reads_a_real_mail_server() -> None:
+    config = email_otp.smtp_config_from_env(
+        {
+            "EDGEMINT_OTP_SMTP_HOST": "smtp.example.com",
+            "EDGEMINT_OTP_SMTP_SECURITY": "STARTTLS",
+            "EDGEMINT_OTP_SMTP_USERNAME": "sender@example.com",
+            "EDGEMINT_OTP_SMTP_PASSWORD": "app-password",
+            "EDGEMINT_OTP_SMTP_FROM": "EdgeMint <sender@example.com>",
+        },
+        environment="test",
+    )
+    assert config is not None
+    assert (config.host, config.port, config.security) == ("smtp.example.com", 587, "starttls")
+    assert (config.username, config.password) == ("sender@example.com", "app-password")
+    assert config.sender == "EdgeMint <sender@example.com>"
+    ssl_config = email_otp.smtp_config_from_env(
+        {"EDGEMINT_OTP_SMTP_HOST": "smtp.example.com", "EDGEMINT_OTP_SMTP_SECURITY": "ssl"},
+        environment="test",
+    )
+    assert ssl_config is not None and ssl_config.port == 465
+
+
+@pytest.mark.parametrize(
+    ("environ", "message"),
+    [
+        ({"EDGEMINT_OTP_SMTP_SECURITY": "tls"}, "SECURITY"),
+        ({"EDGEMINT_OTP_SMTP_PORT": "abc"}, "PORT"),
+        ({"EDGEMINT_OTP_SMTP_PORT": "70000"}, "PORT"),
+        (
+            {"EDGEMINT_OTP_SMTP_USERNAME": "u@example.com", "EDGEMINT_OTP_SMTP_PASSWORD": "p"},
+            "login requires",
+        ),
+        ({"EDGEMINT_OTP_SMTP_SECURITY": "ssl", "EDGEMINT_OTP_SMTP_PASSWORD": "p"}, "USERNAME"),
+        ({"EDGEMINT_OTP_SMTP_FROM": "EdgeMint"}, "FROM"),
+    ],
+)
+def test_smtp_config_rejects_unsafe_or_malformed_settings(environ: dict[str, str], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        email_otp.smtp_config_from_env(
+            {"EDGEMINT_OTP_SMTP_HOST": "smtp.example.com", **environ},
+            environment="test",
+        )
+
+
+class _FakeSmtp:
+    instances: ClassVar[list[_FakeSmtp]] = []
+
+    def __init__(self, host: str, port: int, *, timeout: float, context: object | None = None) -> None:
+        self.calls: list[str] = [f"connect:{host}:{port}:{'ssl' if context else 'plain'}"]
+        self.sent: list = []
+        _FakeSmtp.instances.append(self)
+
+    def __enter__(self) -> _FakeSmtp:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.calls.append("quit")
+
+    def starttls(self, *, context: object) -> None:
+        assert context is not None
+        self.calls.append("starttls")
+
+    def login(self, username: str, password: str) -> None:
+        self.calls.append(f"login:{username}")
+
+    def send_message(self, message) -> None:
+        self.calls.append("send")
+        self.sent.append(message)
+
+
+@pytest.mark.parametrize(
+    ("security", "factory", "expected"),
+    [
+        ("none", "SMTP", ["connect:mailpit:1025:plain", "send", "quit"]),
+        (
+            "starttls",
+            "SMTP",
+            ["connect:smtp.example.com:587:plain", "starttls", "login:u@example.com", "send", "quit"],
+        ),
+        ("ssl", "SMTP_SSL", ["connect:smtp.example.com:465:ssl", "login:u@example.com", "send", "quit"]),
+    ],
+)
+def test_deliver_otp_email_negotiates_tls_before_login(
+    monkeypatch: pytest.MonkeyPatch, security: str, factory: str, expected: list[str]
+) -> None:
+    _FakeSmtp.instances.clear()
+    monkeypatch.setattr(smtplib, factory, _FakeSmtp)
+    if security == "none":
+        config = email_otp.SmtpConfig(host="mailpit", port=1025)
+    else:
+        config = email_otp.SmtpConfig(
+            host="smtp.example.com",
+            port=465 if security == "ssl" else 587,
+            security=security,
+            username="u@example.com",
+            password="secret",  # noqa: S106  fake SMTP server
+            sender="EdgeMint <u@example.com>",
+        )
+    email_otp.deliver_otp_email("person@example.org", "123456", config=config)
+    [smtp] = _FakeSmtp.instances
+    assert smtp.calls == expected
+    [message] = smtp.sent
+    assert message["To"] == "person@example.org"
+    assert message["From"] == config.sender
+    assert message["Date"]
+    assert message["Message-ID"].endswith(f"@{config.sender.rsplit('@', 1)[1].rstrip('>')}>")
+    assert "123456" in message.get_content()
+
+
+def test_try_send_otp_reports_failure_instead_of_raising(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        api_gateway,
+        "settings",
+        Settings(
+            _env_file=None,
+            environment="test",
+            jwt_signing_secret=TEST_SIGNING_SECRET,
+            database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+        ),
+    )
+    monkeypatch.setenv("EDGEMINT_OTP_SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("EDGEMINT_OTP_SMTP_SECURITY", "starttls")
+    monkeypatch.setenv("EDGEMINT_OTP_SMTP_USERNAME", "u@example.com")
+    monkeypatch.setenv("EDGEMINT_OTP_SMTP_PASSWORD", "wrong")
+
+    def reject(recipient: str, code: str, *, config: email_otp.SmtpConfig, purpose: str) -> None:
+        raise smtplib.SMTPAuthenticationError(535, b"bad credentials")
+
+    monkeypatch.setattr(email_otp, "deliver_otp_email", reject)
+    assert api_gateway._try_send_otp("person@example.org", "123456") is False
+    monkeypatch.setenv("EDGEMINT_OTP_SMTP_SECURITY", "none")
+    assert api_gateway._try_send_otp("person@example.org", "123456") is False
+
+    delivered: list[str] = []
+    monkeypatch.setenv("EDGEMINT_OTP_SMTP_SECURITY", "starttls")
+    monkeypatch.setattr(
+        email_otp,
+        "deliver_otp_email",
+        lambda recipient, code, *, config, purpose: delivered.append(
+            f"{config.host}:{config.port}:{purpose}"
+        ),
+    )
+    assert api_gateway._try_send_otp("person@example.org", "123456") is True
+    assert api_gateway._try_send_otp("person@example.org", "123456", "signup") is True
+    assert delivered == ["smtp.example.com:587:login", "smtp.example.com:587:signup"]
+
+
+def test_signup_creates_no_account_until_the_emailed_code_is_confirmed() -> None:
+    sent: list[tuple[str, str]] = []
+
+    def send(recipient: str, code: str) -> bool:
+        sent.append((recipient, code))
+        return True
+
+    issued = email_otp.request_signup_otp("Pending@Example.com", "new-password", send=send)
+    assert issued.email_dispatched is True
+    assert sent == [("pending@example.com", issued.code)]
+    with pytest.raises(email_otp.EmailOtpError, match="not registered"):
+        email_otp.request_email_otp("pending@example.com")
+    with pytest.raises(email_otp.EmailOtpError, match="incorrect"):
+        email_otp.verify_email_password("pending@example.com", "new-password")
+
+    wrong = "000000" if issued.code != "000000" else "111111"
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", wrong)
+    with pytest.raises(email_otp.EmailOtpError, match="incorrect"):
+        email_otp.verify_email_password("pending@example.com", "new-password")
+
+    identity = email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", issued.code)
+    assert email_otp.is_registered_principal(identity.principal_id)
+    signed_in = email_otp.verify_email_password("pending@example.com", "new-password")
+    assert signed_in.principal_id == identity.principal_id
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", issued.code)
+
+
+def test_signup_and_sign_in_codes_are_not_interchangeable() -> None:
+    signup = email_otp.request_signup_otp("swap@example.com", "new-password")
+    login = email_otp.request_email_otp(email_otp.DEV_LOGIN_EMAIL)
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_email_otp(signup.challenge_id, "swap@example.com", signup.code)
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_signup_otp(login.challenge_id, email_otp.DEV_LOGIN_EMAIL, login.code)
+    email_otp.verify_signup_otp(signup.challenge_id, "swap@example.com", signup.code)
+    email_otp.verify_email_otp(login.challenge_id, email_otp.DEV_LOGIN_EMAIL, login.code)
+
+
+def test_signup_code_only_confirms_for_the_app_that_requested_it() -> None:
+    issued = email_otp.request_signup_otp("phone3@example.com", "phone-password", audience="app")
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_signup_otp(issued.challenge_id, "phone3@example.com", issued.code, audience="portal")
+    identity = email_otp.verify_signup_otp(
+        issued.challenge_id, "phone3@example.com", issued.code, audience="app"
+    )
+    assert identity.audience == "app"
+
+
+def test_signup_request_rejects_registered_email_and_short_password_before_sending() -> None:
+    def send(recipient: str, code: str) -> bool:
+        raise AssertionError("no code should be sent")
+
+    with pytest.raises(email_otp.EmailOtpError, match="already registered"):
+        email_otp.request_signup_otp(email_otp.DEV_LOGIN_EMAIL, "another-password", send=send)
+    with pytest.raises(email_otp.EmailOtpError, match="at least 8") as short:
+        email_otp.request_signup_otp("short2@example.com", "short", send=send)
+    assert short.value.status == 422
+
+
+def test_signup_is_rejected_if_the_email_was_registered_meanwhile() -> None:
+    issued = email_otp.request_signup_otp("race@example.com", "first-password")
+    email_otp.register_local_account("race@example.com", "other-password")
+    with pytest.raises(email_otp.EmailOtpError, match="already registered"):
+        email_otp.verify_signup_otp(issued.challenge_id, "race@example.com", issued.code)
+    email_otp.verify_email_password("race@example.com", "other-password")
+
+
+def test_signup_email_says_it_confirms_the_address() -> None:
+    message = email_otp.build_otp_message(
+        "person@example.org", "654321", sender=email_otp.DEFAULT_OTP_SENDER, purpose="signup"
+    )
+    assert message["Subject"] == "Confirm your EdgeMint email"
+    assert "654321" in message.get_content()
+
+
+def test_http_signup_waits_for_the_code_and_then_allows_password_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(
+        api_gateway,
+        "_try_send_otp",
+        lambda recipient, code, purpose="login": sent.append((recipient, code, purpose)) or True,
+    )
+    monkeypatch.setattr(
+        api_gateway,
+        "settings",
+        Settings(
+            _env_file=None,
+            environment="test",
+            jwt_signing_secret=TEST_SIGNING_SECRET,
+            database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+        ),
+    )
+
+    async def hydrate() -> None:
+        return None
+
+    persisted: list[str] = []
+
+    async def persist(identity: email_otp.LoginIdentity, email: str) -> None:
+        persisted.append(email)
+
+    async def issue(response, request, **kwargs):
+        return api_gateway.SessionResponse(
+            sessionPublicId="ses_verified",
+            workspaceId=kwargs["workspace_id"],
+            authorizationGeneration=1,
+            expiresAt=datetime(2026, 12, 31, tzinfo=UTC),
+            role=kwargs["role"],
+        )
+
+    monkeypatch.setattr(email_otp, "hydrate_local_accounts", hydrate)
+    monkeypatch.setattr(email_otp, "persist_local_account", persist)
+    monkeypatch.setattr(api_gateway, "_issue_browser_session", issue)
+    client = TestClient(api_gateway.app)
+    pending = client.post(
+        "/auth/email-signup", json={"email": "verify-me@example.com", "password": "new-password"}
+    )
+    assert pending.status_code == 202, pending.text
+    body = pending.json()
+    assert body["emailDispatched"] is True
+    assert "devCode" not in body
+    assert "sessionPublicId" not in body
+    assert persisted == []
+    [(recipient, code, purpose)] = sent
+    assert (recipient, purpose) == ("verify-me@example.com", "signup")
+
+    early = client.post(
+        "/auth/email-password", json={"email": "verify-me@example.com", "password": "new-password"}
+    )
+    assert early.status_code == 401, early.text
+
+    confirmed = client.post(
+        "/auth/email-signup/verify",
+        json={"challengeId": body["challengeId"], "email": "verify-me@example.com", "code": code},
+    )
+    assert confirmed.status_code == 201, confirmed.text
+    assert persisted == ["verify-me@example.com"]
+    signed_in = client.post(
+        "/auth/email-password", json={"email": "verify-me@example.com", "password": "new-password"}
+    )
+    assert signed_in.status_code == 200, signed_in.text

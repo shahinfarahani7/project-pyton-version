@@ -89,6 +89,7 @@ function selectMethod(next) {
 
 function showSignUp() {
   mode.value = 'signup';
+  step.value = 'email';
   error.value = '';
   password.value = '';
   confirmPassword.value = '';
@@ -100,6 +101,9 @@ function showSignUp() {
 
 function showSignIn() {
   mode.value = 'signin';
+  step.value = 'email';
+  challengeId.value = '';
+  devCode.value = '';
   error.value = '';
   password.value = '';
   confirmPassword.value = '';
@@ -127,7 +131,33 @@ async function signUp() {
   submitting.value = true;
   try {
     trackEvent('portal.signup.password');
-    await session.signUpWithPassword({ email: address, password: password.value });
+    const issued = await session.requestSignUp({ email: address, password: password.value });
+    challengeId.value = issued.challengeId;
+    devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
+    code.value = '';
+    step.value = 'signup-code';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t('login.signupFailed');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function confirmSignUp() {
+  error.value = '';
+  const value = code.value.trim();
+  if (!/^\d{6}$/.test(value)) {
+    error.value = t('login.invalidCode');
+    return;
+  }
+  submitting.value = true;
+  try {
+    trackEvent('portal.signup.confirm');
+    await session.confirmSignUp({
+      email: email.value.trim(),
+      challengeId: challengeId.value,
+      code: value,
+    });
     await router.replace(redirectTarget());
   } catch (err) {
     error.value = err instanceof Error ? err.message : t('login.signupFailed');
@@ -214,7 +244,45 @@ async function signInWithPassword() {
           </button>
         </div>
         <form
-          v-if="mode === 'signup'"
+          v-if="mode === 'signup' && step === 'signup-code'"
+          class="login-form"
+          data-testid="login-signup-code-form"
+          @submit.prevent="confirmSignUp"
+        >
+          <p class="login-note">{{ t('login.signupCodeSent', { email }) }}</p>
+          <p v-if="devCode" class="login-dev-code" data-testid="login-dev-code">
+            {{ t('login.devCode', { code: devCode }) }}
+          </p>
+          <label class="md-field">
+            {{ t('login.otp') }}
+            <input
+              v-model="code"
+              class="md-input login-otp"
+              type="text"
+              name="one-time-code"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              pattern="\d{6}"
+              required
+              data-testid="login-signup-otp"
+            />
+          </label>
+          <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-verify" :disabled="submitting">
+            {{ t('login.confirmEmail') }}
+          </button>
+          <div class="login-form__links">
+            <button type="button" class="md-btn md-btn-text" data-testid="login-signup-resend" :disabled="submitting" @click="signUp">
+              {{ t('login.resend') }}
+            </button>
+            <button type="button" class="md-btn md-btn-text" data-testid="login-signup-back" @click="changeEmail">
+              {{ t('login.changeEmail') }}
+            </button>
+          </div>
+        </form>
+        <form
+          v-else-if="mode === 'signup'"
           class="login-form"
           data-testid="login-signup-form"
           @submit.prevent="signUp"

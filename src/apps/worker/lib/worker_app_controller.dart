@@ -589,26 +589,62 @@ class WorkerAppController extends ChangeNotifier {
     await _recordDailyMissionForSignIn(notify: false);
   }
 
-  Future<String?> signUpWithEmail({
+  /// Step one of sign-up: the server emails a code and creates nothing yet.
+  Future<({String? error, WorkerEmailCodeIssue? challenge})> signUpWithEmail({
     required String email,
     required String password,
     required String confirmPassword,
+  }) async {
+    if (isDeviceOffline) {
+      return (error: 'Connect to the internet to continue.', challenge: null);
+    }
+    final address = email.trim();
+    if (!isPlausibleEmail(address)) {
+      return (error: 'Enter a valid email address.', challenge: null);
+    }
+    if (password.length < WorkerEmailAuthClient.minPasswordLength) {
+      return (
+        error: 'Use a password of at least 8 characters.',
+        challenge: null,
+      );
+    }
+    if (password != confirmPassword) {
+      return (error: 'Passwords do not match.', challenge: null);
+    }
+    try {
+      final challenge = await _emailAuthClient().signUp(
+        email: address,
+        password: password,
+      );
+      return (error: null, challenge: challenge);
+    } on WorkerEmailAuthException catch (error) {
+      return (error: error.message, challenge: null);
+    }
+  }
+
+  /// Step two of sign-up: the emailed code creates the account and signs in.
+  Future<String?> confirmEmailSignUp({
+    required String email,
+    required String challengeId,
+    required String code,
   }) {
     if (isDeviceOffline) {
       return Future.value('Connect to the internet to continue.');
     }
     final address = email.trim();
+    final submitted = code.trim();
     if (!isPlausibleEmail(address)) {
       return Future.value('Enter a valid email address.');
     }
-    if (password.length < WorkerEmailAuthClient.minPasswordLength) {
-      return Future.value('Use a password of at least 8 characters.');
-    }
-    if (password != confirmPassword) {
-      return Future.value('Passwords do not match.');
+    if (!RegExp(r'^\d{6}$').hasMatch(submitted)) {
+      return Future.value('Enter the 6-digit code.');
     }
     return _openEmailSession(
-      () => _emailAuthClient().signUp(email: address, password: password),
+      () => _emailAuthClient().verifySignUp(
+        email: address,
+        challengeId: challengeId,
+        code: submitted,
+      ),
       email: address,
     );
   }

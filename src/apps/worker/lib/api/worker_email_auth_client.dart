@@ -17,14 +17,27 @@ class WorkerEmailAuthClient {
   static const clientHeaderName = 'X-Edgemint-Client';
   static const clientHeaderValue = 'worker';
 
-  Future<WorkerEmailAuthResult> signUp({
+  /// Emails a confirmation code. No account exists until [verifySignUp] succeeds.
+  Future<WorkerEmailCodeIssue> signUp({
     required String email,
     required String password,
   }) {
-    return _postSession('/auth/email-signup', {
+    return _postChallenge('/auth/email-signup', {
       'email': email,
       'password': password,
     }, fallback: 'Could not create the account.');
+  }
+
+  Future<WorkerEmailAuthResult> verifySignUp({
+    required String email,
+    required String challengeId,
+    required String code,
+  }) {
+    return _postSession('/auth/email-signup/verify', {
+      'email': email,
+      'challengeId': challengeId,
+      'code': code,
+    }, fallback: 'Could not confirm the email.');
   }
 
   Future<WorkerEmailAuthResult> signInWithPassword({
@@ -37,10 +50,18 @@ class WorkerEmailAuthClient {
     }, fallback: 'Could not sign in.');
   }
 
-  Future<WorkerEmailCodeIssue> requestCode(String email) async {
-    final response = await _post('/auth/email-otp/challenges', {
+  Future<WorkerEmailCodeIssue> requestCode(String email) {
+    return _postChallenge('/auth/email-otp/challenges', {
       'email': email,
     }, fallback: 'Could not send a sign-in code.');
+  }
+
+  Future<WorkerEmailCodeIssue> _postChallenge(
+    String path,
+    Map<String, Object?> body, {
+    required String fallback,
+  }) async {
+    final response = await _post(path, body, fallback: fallback);
     final decoded = _decodeMap(response.body);
     final challengeId = decoded['challengeId'];
     final expiresInSeconds = decoded['expiresInSeconds'];

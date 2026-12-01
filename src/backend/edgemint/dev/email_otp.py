@@ -11,10 +11,12 @@ import hmac
 import re
 import secrets
 import smtplib
-from collections.abc import Callable
+import ssl
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 from uuid import UUID, uuid4
 
 from edgemint.building_blocks.ids import public_id
@@ -102,6 +104,10 @@ class EmailOtpError(Exception):
         self.code = code
 
 
+LOGIN_PURPOSE = "login"
+SIGNUP_PURPOSE = "signup"
+
+
 @dataclass(slots=True)
 class _Challenge:
     email: str
@@ -109,6 +115,9 @@ class _Challenge:
     expires_at: datetime
     attempts: int = 0
     consumed: bool = False
+    purpose: str = LOGIN_PURPOSE
+    password_hash: bytes | None = None
+    audience: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,15 +159,102 @@ def _hash_code(challenge_id: str, code: str) -> str:
     return hmac.new(challenge_id.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
-def deliver_otp_email(recipient: str, code: str, *, host: str, port: int) -> None:
-    message = EmailMessage()
-    message["From"] = "EdgeMint <noreply@edgemint.local>"
-    message["To"] = recipient
-    message["Subject"] = "Your EdgeMint sign-in code"
-    message.set_content(
-        f"Your EdgeMint sign-in code is {code}.\nIt expires in 5 minutes.\n"
+DEFAULT_OTP_SENDER = "EdgeMint <noreply@edgemint.local>"
+SMTP_SECURITY_MODES = ("none", "starttls", "ssl")
+_DEFAULT_SMTP_PORTS = {"none": 1025, "starttls": 587, "ssl": 465}
+
+
+@dataclass(frozen=True, slots=True)
+class SmtpConfig:
+    host: str
+    port: int
+    security: str = "none"
+    username: str = ""
+    password: str = ""
+    sender: str = DEFAULT_OTP_SENDER
+    timeout_seconds: float = 10.0
+
+
+def smtp_config_from_env(environ: Mapping[str, str], *, environment: str) -> SmtpConfig | None:
+    """Read ``EDGEMINT_OTP_SMTP_*``. ``None`` means no mail server is configured.
+
+    Raises ``ValueError`` for a configuration that cannot be used safely.
+    """
+    host = environ.get("EDGEMINT_OTP_SMTP_HOST", "").strip()
+    if not host and environment == "development":
+        host = "mailpit"
+    if not host:
+        return None
+    security = environ.get("EDGEMINT_OTP_SMTP_SECURITY", "").strip().lower() or "none"
+    if security not in SMTP_SECURITY_MODES:
+        raise ValueError("EDGEMINT_OTP_SMTP_SECURITY must be one of: none, starttls, ssl")
+    port_text = environ.get("EDGEMINT_OTP_SMTP_PORT", "").strip()
+    try:
+        port = int(port_text) if port_text else _DEFAULT_SMTP_PORTS[security]
+    except ValueError:
+        raise ValueError("EDGEMINT_OTP_SMTP_PORT must be a number") from None
+    if not 1 <= port <= 65535:
+        raise ValueError("EDGEMINT_OTP_SMTP_PORT must be between 1 and 65535")
+    username = environ.get("EDGEMINT_OTP_SMTP_USERNAME", "").strip()
+    password = environ.get("EDGEMINT_OTP_SMTP_PASSWORD", "")
+    if password and not username:
+        raise ValueError("EDGEMINT_OTP_SMTP_PASSWORD requires EDGEMINT_OTP_SMTP_USERNAME")
+    if username and security == "none":
+        raise ValueError("SMTP login requires EDGEMINT_OTP_SMTP_SECURITY=starttls or ssl")
+    sender = environ.get("EDGEMINT_OTP_SMTP_FROM", "").strip() or DEFAULT_OTP_SENDER
+    if _EMAIL_RE.fullmatch(parseaddr(sender)[1]) is None:
+        raise ValueError("EDGEMINT_OTP_SMTP_FROM must contain an email address")
+    return SmtpConfig(
+        host=host,
+        port=port,
+        security=security,
+        username=username,
+        password=password,
+        sender=sender,
     )
-    with smtplib.SMTP(host, port, timeout=3) as smtp:
+
+
+def build_otp_message(
+    recipient: str, code: str, *, sender: str, purpose: str = LOGIN_PURPOSE
+) -> EmailMessage:
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = recipient
+    message["Date"] = formatdate(localtime=False, usegmt=True)
+    message["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rsplit("@", 1)[-1])
+    if purpose == SIGNUP_PURPOSE:
+        message["Subject"] = "Confirm your EdgeMint email"
+        message.set_content(
+            f"Your EdgeMint email confirmation code is {code}.\nIt expires in 5 minutes.\n"
+            "If you did not create an account, ignore this email.\n"
+        )
+    else:
+        message["Subject"] = "Your EdgeMint sign-in code"
+        message.set_content(
+            f"Your EdgeMint sign-in code is {code}.\nIt expires in 5 minutes.\n"
+        )
+    return message
+
+
+def deliver_otp_email(
+    recipient: str, code: str, *, config: SmtpConfig, purpose: str = LOGIN_PURPOSE
+) -> None:
+    message = build_otp_message(recipient, code, sender=config.sender, purpose=purpose)
+    smtp: smtplib.SMTP
+    if config.security == "ssl":
+        smtp = smtplib.SMTP_SSL(
+            config.host,
+            config.port,
+            timeout=config.timeout_seconds,
+            context=ssl.create_default_context(),
+        )
+    else:
+        smtp = smtplib.SMTP(config.host, config.port, timeout=config.timeout_seconds)
+    with smtp:
+        if config.security == "starttls":
+            smtp.starttls(context=ssl.create_default_context())
+        if config.username:
+            smtp.login(config.username, config.password)
         smtp.send_message(message)
 
 
@@ -173,18 +269,26 @@ def request_email_otp(
     if normalized not in _ACCOUNTS:
         raise EmailOtpError("This email is not registered.")
     _require_audience(_ACCOUNTS[normalized], audience)
-    current = now or datetime.now(tz=UTC)
-    stale = [challenge_id for challenge_id, row in _challenges.items() if row.email == normalized]
+    return _issue_challenge(_Challenge(email=normalized, code_hash="", expires_at=_expiry(now)), send)
+
+
+def _expiry(now: datetime | None) -> datetime:
+    return (now or datetime.now(tz=UTC)) + OTP_TTL
+
+
+def _issue_challenge(row: _Challenge, send: Callable[[str, str], bool] | None) -> IssuedChallenge:
+    stale = [
+        challenge_id
+        for challenge_id, existing in _challenges.items()
+        if existing.email == row.email and existing.purpose == row.purpose
+    ]
     for challenge_id in stale:
         del _challenges[challenge_id]
     code = f"{secrets.randbelow(1_000_000):06d}"
     challenge_id = public_id("otp")
-    _challenges[challenge_id] = _Challenge(
-        email=normalized,
-        code_hash=_hash_code(challenge_id, code),
-        expires_at=current + OTP_TTL,
-    )
-    dispatched = bool(send(normalized, code)) if send is not None else False
+    row.code_hash = _hash_code(challenge_id, code)
+    _challenges[challenge_id] = row
+    dispatched = bool(send(row.email, code)) if send is not None else False
     return IssuedChallenge(
         challenge_id=challenge_id,
         code=code,
@@ -198,22 +302,27 @@ def _identity_for(email: str) -> LoginIdentity:
     return LoginIdentity(account.principal_id, account.workspace_id, account.role, account.audience)
 
 
-def verify_email_otp(
+def _consume_challenge(
     challenge_id: str,
-    email: str,
+    normalized: str,
     code: str,
     *,
-    now: datetime | None = None,
-    audience: str | None = None,
-) -> LoginIdentity:
-    normalized = normalize_email(email)
+    purpose: str,
+    now: datetime | None,
+) -> _Challenge:
     submitted = code.strip()
     invalid = EmailOtpError("The code is invalid or expired.")
     if _CODE_RE.fullmatch(submitted) is None:
         raise invalid
     row = _challenges.get(challenge_id)
     current = now or datetime.now(tz=UTC)
-    if row is None or row.consumed or row.email != normalized or current >= row.expires_at:
+    if (
+        row is None
+        or row.consumed
+        or row.email != normalized
+        or row.purpose != purpose
+        or current >= row.expires_at
+    ):
         if row is not None and current >= row.expires_at:
             row.consumed = True
         raise invalid
@@ -226,8 +335,78 @@ def verify_email_otp(
             row.consumed = True
         raise invalid
     row.consumed = True
+    return row
+
+
+def verify_email_otp(
+    challenge_id: str,
+    email: str,
+    code: str,
+    *,
+    now: datetime | None = None,
+    audience: str | None = None,
+) -> LoginIdentity:
+    normalized = normalize_email(email)
+    _consume_challenge(challenge_id, normalized, code, purpose=LOGIN_PURPOSE, now=now)
     _require_audience(_ACCOUNTS[normalized], audience)
     return _identity_for(normalized)
+
+
+def _check_new_account(normalized: str, password: str, audience: str) -> None:
+    if audience not in AUDIENCES:
+        raise ValueError("UNKNOWN_AUDIENCE")
+    existing = _ACCOUNTS.get(normalized)
+    if existing is not None:
+        if existing.audience != audience:
+            raise _other_app_error()
+        raise EmailOtpError("This email is already registered.", status=409)
+    if not MIN_PASSWORD_LENGTH <= len(password) <= 128:
+        raise EmailOtpError("Use a password of at least 8 characters.", status=422)
+
+
+def request_signup_otp(
+    email: str,
+    password: str,
+    *,
+    audience: str = PORTAL_AUDIENCE,
+    now: datetime | None = None,
+    send: Callable[[str, str], bool] | None = None,
+) -> IssuedChallenge:
+    """Hold a sign-up until the emailed code proves the address. No account exists yet."""
+    normalized = normalize_email(email)
+    _check_new_account(normalized, password, audience)
+    row = _Challenge(
+        email=normalized,
+        code_hash="",
+        expires_at=_expiry(now),
+        purpose=SIGNUP_PURPOSE,
+        password_hash=_password_hash(password),
+        audience=audience,
+    )
+    return _issue_challenge(row, send)
+
+
+def verify_signup_otp(
+    challenge_id: str,
+    email: str,
+    code: str,
+    *,
+    audience: str = PORTAL_AUDIENCE,
+    now: datetime | None = None,
+) -> LoginIdentity:
+    normalized = normalize_email(email)
+    row = _challenges.get(challenge_id)
+    if row is not None and row.purpose == SIGNUP_PURPOSE and row.audience != audience:
+        raise EmailOtpError("The code is invalid or expired.")
+    row = _consume_challenge(challenge_id, normalized, code, purpose=SIGNUP_PURPOSE, now=now)
+    if row.password_hash is None or row.audience is None:
+        raise EmailOtpError("The code is invalid or expired.")
+    existing = _ACCOUNTS.get(normalized)
+    if existing is not None:
+        if existing.audience != row.audience:
+            raise _other_app_error()
+        raise EmailOtpError("This email is already registered.", status=409)
+    return _create_account(normalized, row.password_hash, row.audience)
 
 
 def is_registered_principal(principal_id: UUID) -> bool:
@@ -302,23 +481,19 @@ def register_local_account(email: str, password: str, *, audience: str = PORTAL_
     An app account gets a session-only workspace row (``browser_sessions.workspace_id`` is a
     required foreign key) but no membership, no wallet and no FIBON.
     """
-    if audience not in AUDIENCES:
-        raise ValueError("UNKNOWN_AUDIENCE")
     normalized = normalize_email(email)
-    existing = _ACCOUNTS.get(normalized)
-    if existing is not None:
-        if existing.audience != audience:
-            raise _other_app_error()
-        raise EmailOtpError("This email is already registered.", status=409)
-    if not MIN_PASSWORD_LENGTH <= len(password) <= 128:
-        raise EmailOtpError("Use a password of at least 8 characters.", status=422)
+    _check_new_account(normalized, password, audience)
+    return _create_account(normalized, _password_hash(password), audience)
+
+
+def _create_account(normalized: str, password_hash: bytes, audience: str) -> LoginIdentity:
     principal_id = uuid4()
     workspace_id = uuid4()
     _ACCOUNTS[normalized] = LocalAccount(
         principal_id,
         workspace_id,
         "customer",
-        _password_hash(password),
+        password_hash,
         audience,
     )
     if audience == PORTAL_AUDIENCE:

@@ -44,6 +44,8 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
   void _showSignUp() {
     setState(() {
       _mode = _LoginMode.signUp;
+      _awaitingCode = false;
+      _devCode = null;
       _error = null;
       _password.clear();
       _confirm.clear();
@@ -73,16 +75,10 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _submitting = true;
       _error = null;
     });
-    final error = _mode == _LoginMode.signUp
-        ? await widget.controller.signUpWithEmail(
-            email: _email.text,
-            password: _password.text,
-            confirmPassword: _confirm.text,
-          )
-        : await widget.controller.signInWithEmailPassword(
-            email: _email.text,
-            password: _password.text,
-          );
+    final error = await widget.controller.signInWithEmailPassword(
+      email: _email.text,
+      password: _password.text,
+    );
     if (!mounted) {
       return;
     }
@@ -97,7 +93,13 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _submitting = true;
       _error = null;
     });
-    final result = await widget.controller.requestEmailSignInCode(_email.text);
+    final result = _mode == _LoginMode.signUp
+        ? await widget.controller.signUpWithEmail(
+            email: _email.text,
+            password: _password.text,
+            confirmPassword: _confirm.text,
+          )
+        : await widget.controller.requestEmailSignInCode(_email.text);
     if (!mounted) {
       return;
     }
@@ -123,11 +125,17 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _submitting = true;
       _error = null;
     });
-    final error = await widget.controller.verifyEmailSignInCode(
-      email: _email.text,
-      challengeId: challengeId,
-      code: _code.text,
-    );
+    final error = _mode == _LoginMode.signUp
+        ? await widget.controller.confirmEmailSignUp(
+            email: _email.text,
+            challengeId: challengeId,
+            code: _code.text,
+          )
+        : await widget.controller.verifyEmailSignInCode(
+            email: _email.text,
+            challengeId: challengeId,
+            code: _code.text,
+          );
     if (!mounted) {
       return;
     }
@@ -140,6 +148,8 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final signingUp = _mode == _LoginMode.signUp;
+    final usesCode = signingUp || _method == _LoginMethod.code;
+    final showsCodeField = usesCode && _awaitingCode;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -200,7 +210,9 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                           enabled: !_awaitingCode,
                           decoration: const InputDecoration(labelText: 'Email'),
                         ),
-                        if (signingUp || _method == _LoginMethod.password) ...[
+                        if ((signingUp && !_awaitingCode) ||
+                            (!signingUp &&
+                                _method == _LoginMethod.password)) ...[
                           const SizedBox(height: 12),
                           TextField(
                             key: const Key('worker-login-password'),
@@ -228,7 +240,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                             ),
                           ),
                         ],
-                        if (signingUp) ...[
+                        if (signingUp && !_awaitingCode) ...[
                           const SizedBox(height: 8),
                           Text(
                             'At least 8 characters',
@@ -264,10 +276,18 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                             ),
                           ),
                         ],
-                        if (!signingUp &&
-                            _method == _LoginMethod.code &&
-                            _awaitingCode) ...[
+                        if (showsCodeField) ...[
                           const SizedBox(height: 12),
+                          if (signingUp)
+                            Text(
+                              'We sent a 6-digit code to ${_email.text.trim()}. '
+                              'Enter it to confirm your email and create the account.',
+                              key: const Key('worker-login-signup-code-sent'),
+                              style: const TextStyle(
+                                color: WorkerColors.onSurfaceVariant,
+                                fontSize: 13,
+                              ),
+                            ),
                           if (_devCode != null)
                             Text(
                               'Development code: $_devCode',
@@ -305,6 +325,8 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                           child: Text(
                             _submitting
                                 ? 'Please wait'
+                                : signingUp && _awaitingCode
+                                ? 'Confirm email'
                                 : signingUp
                                 ? 'Create account'
                                 : _method == _LoginMethod.code && !_awaitingCode
@@ -314,9 +336,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                                 : 'Sign in',
                           ),
                         ),
-                        if (!signingUp &&
-                            _method == _LoginMethod.code &&
-                            _awaitingCode)
+                        if (showsCodeField)
                           TextButton(
                             onPressed: _submitting
                                 ? null
@@ -358,7 +378,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
   }
 
   Future<void> _onSubmit() {
-    if (_mode == _LoginMode.signUp || _method == _LoginMethod.password) {
+    if (_mode == _LoginMode.signIn && _method == _LoginMethod.password) {
       return _submitPassword();
     }
     if (_awaitingCode) {

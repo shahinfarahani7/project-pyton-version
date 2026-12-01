@@ -150,7 +150,7 @@ void main() {
       WorkerEmailSession(
         email: 'worker@example.com',
         sessionPublicId: 'ses_keep',
-        expiresAtUtc: DateTime.utc(2026, 12, 1),
+        expiresAtUtc: _futureExpiry(),
       ),
     );
     final controller = _controller(
@@ -173,14 +173,104 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    final error = await controller.signUpWithEmail(
+    final result = await controller.signUpWithEmail(
       email: 'new@example.com',
       password: 'short',
       confirmPassword: 'short',
     );
 
-    expect(error, 'Use a password of at least 8 characters.');
+    expect(result.error, 'Use a password of at least 8 characters.');
+    expect(result.challenge, isNull);
     expect(controller.emailSignedIn, isFalse);
+  });
+
+  testWidgets('sign-up signs in only after the emailed code is confirmed', (
+    tester,
+  ) async {
+    final paths = <String>[];
+    final controller = _controller(
+      client: MockClient((request) async {
+        paths.add(request.url.path);
+        if (request.url.path == '/auth/email-signup') {
+          expect(jsonDecode(request.body), {
+            'email': 'new@example.com',
+            'password': 'new-password',
+          });
+          return http.Response(
+            jsonEncode({
+              'challengeId': 'otp_signup',
+              'expiresInSeconds': 300,
+              'emailDispatched': true,
+            }),
+            202,
+          );
+        }
+        if (request.url.path == '/auth/email-signup/verify') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['email'], 'new@example.com');
+          expect(body['challengeId'], 'otp_signup');
+          if (body['code'] != '246810') {
+            return http.Response(
+              jsonEncode({
+                'detail': {
+                  'code': 'AUTH_INVALID_CREDENTIAL',
+                  'detail': 'The code is invalid or expired.',
+                },
+              }),
+              401,
+            );
+          }
+          return _sessionResponse();
+        }
+        return http.Response('missing', 404);
+      }),
+    );
+    addTearDown(controller.dispose);
+    await _pumpLogin(tester, controller);
+
+    await tester.tap(find.byKey(const Key('worker-login-show-signup')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('worker-login-email')),
+      'new@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('worker-login-password')),
+      'new-password',
+    );
+    await tester.enterText(
+      find.byKey(const Key('worker-login-confirm')),
+      'new-password',
+    );
+    await tester.tap(find.byKey(const Key('worker-login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('worker-login-signup-code-sent')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('worker-login-otp')), findsOneWidget);
+    expect(find.byKey(const Key('worker-login-password')), findsNothing);
+    expect(find.byKey(const Key('worker-login-dev-code')), findsNothing);
+    expect(controller.emailSignedIn, isFalse);
+
+    await tester.enterText(find.byKey(const Key('worker-login-otp')), '000000');
+    await tester.tap(find.byKey(const Key('worker-login-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('The code is invalid or expired.'), findsOneWidget);
+    expect(controller.emailSignedIn, isFalse);
+
+    await tester.enterText(find.byKey(const Key('worker-login-otp')), '246810');
+    await tester.tap(find.byKey(const Key('worker-login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(controller.emailSignedIn, isTrue);
+    expect(controller.accountProfile?.email, 'new@example.com');
+    expect(paths.where((path) => path.startsWith('/auth/email-')).toList(), [
+      '/auth/email-signup',
+      '/auth/email-signup/verify',
+      '/auth/email-signup/verify',
+    ]);
   });
 
   testWidgets('password sign-in shows a local validation error', (
@@ -304,13 +394,16 @@ WorkerAppController _controller({
   );
 }
 
+DateTime _futureExpiry() =>
+    DateTime.now().toUtc().add(const Duration(days: 30));
+
 http.Response _sessionResponse() {
   return http.Response(
     jsonEncode({
       'sessionPublicId': 'ses_worker',
       'workspaceId': '00000000-0000-0000-0000-000000000001',
       'authorizationGeneration': 1,
-      'expiresAt': '2026-12-01T00:00:00Z',
+      'expiresAt': _futureExpiry().toIso8601String(),
       'role': 'customer',
     }),
     200,

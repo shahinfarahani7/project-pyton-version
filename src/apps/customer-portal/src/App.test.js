@@ -303,13 +303,15 @@ describe('customer-portal shell', () => {
     expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);
   });
 
-  it('creates an account and opens the dashboard', async () => {
+  it('creates an account only after the emailed code is confirmed', async () => {
+    const calls = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input, init) => {
         const url = String(input);
         if (url.endsWith('/auth/email-signup')) {
           const body = JSON.parse(init?.body ?? '{}');
+          calls.push('signup');
           if (body.email !== 'new-user@example.com' || body.password !== 'new-password') {
             return new Response(
               JSON.stringify({
@@ -320,6 +322,28 @@ describe('customer-portal shell', () => {
                 },
               }),
               { status: 422, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
+          return new Response(
+            JSON.stringify({ challengeId: 'otp_signup', expiresInSeconds: 300, emailDispatched: true }),
+            { status: 202, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url.endsWith('/auth/email-signup/verify')) {
+          const body = JSON.parse(init?.body ?? '{}');
+          calls.push(`verify:${body.code}`);
+          expect(body.challengeId).toBe('otp_signup');
+          expect(body.email).toBe('new-user@example.com');
+          if (body.code !== '246810') {
+            return new Response(
+              JSON.stringify({
+                detail: {
+                  code: 'AUTH_INVALID_CREDENTIAL',
+                  title: 'Invalid credentials',
+                  detail: 'The code is invalid or expired.',
+                },
+              }),
+              { status: 401, headers: { 'Content-Type': 'application/json' } },
             );
           }
           return new Response(
@@ -357,8 +381,25 @@ describe('customer-portal shell', () => {
     await wrapper.get('[data-testid="login-confirm-password"]').setValue('new-password');
     await wrapper.get('[data-testid="login-signup-form"]').trigger('submit');
     await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="login-signup-otp"]').exists()).toBe(true);
+    });
+    expect(document.body.textContent).toContain('We sent a 6-digit code to new-user@example.com');
+    expect(wrapper.find('[data-testid="login-dev-code"]').exists()).toBe(false);
+    expect(session.authenticated).toBe(false);
+
+    await wrapper.get('[data-testid="login-signup-otp"]').setValue('000000');
+    await wrapper.get('[data-testid="login-signup-code-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('The code is invalid or expired.');
+    });
+    expect(session.authenticated).toBe(false);
+
+    await wrapper.get('[data-testid="login-signup-otp"]').setValue('246810');
+    await wrapper.get('[data-testid="login-signup-code-form"]').trigger('submit');
+    await vi.waitFor(() => {
       expect(session.authenticated).toBe(true);
     });
+    expect(calls).toEqual(['signup', 'verify:000000', 'verify:246810']);
     await vi.waitFor(() => {
       expect(document.body.textContent).toMatch(/overview/i);
     });

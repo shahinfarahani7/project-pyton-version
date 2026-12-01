@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from fastapi import Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
@@ -22,6 +25,10 @@ from edgemint.security.context import AuthorizationContext, PrincipalContext, Pr
 from edgemint.security.problems import raise_auth_error, request_trace_id
 from edgemint.security.tokens import BrowserSessionStore, DelegatedTokenService, write_audit_event
 
+if TYPE_CHECKING:
+    from edgemint.dev.email_otp import IssuedChallenge
+
+_log = logging.getLogger(__name__)
 app = create_service_app("api-gateway")
 settings = get_settings()
 session_store = BrowserSessionStore()
@@ -110,18 +117,20 @@ def _require_local_bff() -> None:
         raise HTTPException(503, "OIDC_BFF_NOT_CONFIGURED")
 
 
-def _try_send_otp(recipient: str, code: str) -> bool:
-    host = os.environ.get("EDGEMINT_OTP_SMTP_HOST", "")
-    if not host and settings.environment == "development":
-        host = "mailpit"
-    if not host:
-        return False
-    port = int(os.environ.get("EDGEMINT_OTP_SMTP_PORT", "1025"))
-    from edgemint.dev.email_otp import deliver_otp_email
+def _try_send_otp(recipient: str, code: str, purpose: str = "login") -> bool:
+    from edgemint.dev.email_otp import deliver_otp_email, smtp_config_from_env
 
     try:
-        deliver_otp_email(recipient, code, host=host, port=port)
-    except OSError:
+        config = smtp_config_from_env(os.environ, environment=settings.environment)
+    except ValueError as exc:
+        _log.error("OTP email not sent: %s", exc)
+        return False
+    if config is None:
+        return False
+    try:
+        deliver_otp_email(recipient, code, config=config, purpose=purpose)
+    except OSError as exc:
+        _log.warning("OTP email delivery via %s:%s failed: %s", config.host, config.port, exc)
         return False
     return True
 
@@ -241,15 +250,24 @@ async def request_email_otp_challenge(
 
     await hydrate_local_accounts()
     try:
-        issued = request_email_otp(payload.email, send=_try_send_otp, audience=_request_audience(request))
+        issued = await run_in_threadpool(
+            request_email_otp,
+            payload.email,
+            send=_try_send_otp,
+            audience=_request_audience(request),
+        )
     except EmailOtpError as exc:
         raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
-    dev_code = issued.code if settings.environment in {"development", "test"} else None
+    return _challenge_response(issued)
+
+
+def _challenge_response(issued: IssuedChallenge) -> EmailOtpChallengeResponse:
+    expose = settings.otp_expose_dev_code and settings.environment in {"development", "test"}
     return EmailOtpChallengeResponse(
         challengeId=issued.challenge_id,
         expiresInSeconds=issued.expires_in_seconds,
         emailDispatched=issued.email_dispatched,
-        devCode=dev_code,
+        devCode=issued.code if expose else None,
     )
 
 
@@ -312,9 +330,37 @@ async def login_with_email_password(
     )
 
 
-@app.post("/auth/email-signup", response_model=SessionResponse, status_code=201, tags=["auth"])
+@app.post(
+    "/auth/email-signup",
+    response_model=EmailOtpChallengeResponse,
+    response_model_exclude_none=True,
+    status_code=202,
+    tags=["auth"],
+)
 async def signup_with_email_password(
-    payload: EmailSignupRequest,
+    payload: EmailSignupRequest, request: Request
+) -> EmailOtpChallengeResponse:
+    """Email a confirmation code. The account is created only by ``/auth/email-signup/verify``."""
+    _require_local_bff()
+    from edgemint.dev.email_otp import EmailOtpError, hydrate_local_accounts, request_signup_otp
+
+    await hydrate_local_accounts()
+    try:
+        issued = await run_in_threadpool(
+            request_signup_otp,
+            payload.email,
+            payload.password,
+            audience=_request_audience(request),
+            send=lambda recipient, code: _try_send_otp(recipient, code, "signup"),
+        )
+    except EmailOtpError as exc:
+        raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
+    return _challenge_response(issued)
+
+
+@app.post("/auth/email-signup/verify", response_model=SessionResponse, status_code=201, tags=["auth"])
+async def verify_email_signup(
+    payload: EmailOtpVerifyRequest,
     request: Request,
     response: Response,
 ) -> SessionResponse:
@@ -325,13 +371,16 @@ async def signup_with_email_password(
         hydrate_local_accounts,
         normalize_email,
         persist_local_account,
-        register_local_account,
+        verify_signup_otp,
     )
 
     await hydrate_local_accounts()
     try:
-        identity = register_local_account(
-            payload.email, payload.password, audience=_request_audience(request)
+        identity = verify_signup_otp(
+            payload.challengeId,
+            payload.email,
+            payload.code,
+            audience=_request_audience(request),
         )
     except EmailOtpError as exc:
         raise_auth_error(exc.code, status=exc.status, detail=exc.detail)

@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     worker_model_release_notes: str | None = None
     settings_encryption_key: str | None = None
     customer_portal_public_url: str | None = None
+    otp_expose_dev_code: bool = False
 
     @field_validator(
         "worker_app_release_version_name",
@@ -88,7 +89,7 @@ class Settings(BaseSettings):
             return None
         return value
 
-    @field_validator("worker_app_release_mandatory", mode="before")
+    @field_validator("worker_app_release_mandatory", "otp_expose_dev_code", mode="before")
     @classmethod
     def blank_release_mandatory_is_false(cls, value: object) -> object:
         if value is None or value == "":
@@ -99,6 +100,8 @@ class Settings(BaseSettings):
     def reject_insecure_production_configuration(self) -> Settings:
         if self.environment in {"staging", "production"} and self.allow_insecure_development_tokens:
             raise ValueError("INSECURE_DEVELOPMENT_TOKENS_FORBIDDEN")
+        if self.environment in {"staging", "production"} and self.otp_expose_dev_code:
+            raise ValueError("OTP_DEV_CODE_EXPOSURE_FORBIDDEN")
         return self
 
     def require_database_url(self) -> str:
