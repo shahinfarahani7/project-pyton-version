@@ -690,8 +690,17 @@ def test_signup_email_says_it_confirms_the_address() -> None:
     message = email_otp.build_otp_message(
         "person@example.org", "654321", sender=email_otp.DEFAULT_OTP_SENDER, purpose="signup"
     )
-    assert message["Subject"] == "Confirm your EdgeMint email"
+    assert message["Subject"] == "Confirm your FibonAi email"
     assert "654321" in message.get_content()
+
+
+def test_sign_in_email_names_fibonai_not_the_internal_codename() -> None:
+    message = email_otp.build_otp_message(
+        "person@example.org", "123456", sender="FibonAi <noreply@fibonai.app>"
+    )
+    assert message["Subject"] == "Your FibonAi sign-in code"
+    assert "Your FibonAi sign-in code is 123456." in message.get_content()
+    assert "EdgeMint" not in message.as_string()
 
 
 def test_http_signup_sets_the_password_after_the_code_and_then_allows_password_sign_in(

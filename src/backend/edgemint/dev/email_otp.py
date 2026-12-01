@@ -180,6 +180,7 @@ def _hash_code(challenge_id: str, code: str) -> str:
     return hmac.new(challenge_id.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
+OTP_PRODUCT_NAME = "FibonAi"
 DEFAULT_OTP_SENDER = "EdgeMint <noreply@edgemint.local>"
 SMTP_SECURITY_MODES = ("none", "starttls", "ssl")
 _DEFAULT_SMTP_PORTS = {"none": 1025, "starttls": 587, "ssl": 465}
@@ -244,15 +245,16 @@ def build_otp_message(
     message["Date"] = formatdate(localtime=False, usegmt=True)
     message["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rsplit("@", 1)[-1])
     if purpose == SIGNUP_PURPOSE:
-        message["Subject"] = "Confirm your EdgeMint email"
+        message["Subject"] = f"Confirm your {OTP_PRODUCT_NAME} email"
         message.set_content(
-            f"Your EdgeMint email confirmation code is {code}.\nIt expires in 5 minutes.\n"
+            f"Your {OTP_PRODUCT_NAME} email confirmation code is {code}.\nIt expires in 5 minutes.\n"
             "If you did not create an account, ignore this email.\n"
         )
     else:
-        message["Subject"] = "Your EdgeMint sign-in code"
+        message["Subject"] = f"Your {OTP_PRODUCT_NAME} sign-in code"
         message.set_content(
-            f"Your EdgeMint sign-in code is {code}.\nIt expires in 5 minutes.\n"
+            f"Your {OTP_PRODUCT_NAME} sign-in code is {code}.\nIt expires in 5 minutes.\n"
+            "If you did not try to sign in, ignore this email.\n"
         )
     return message
 
