@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../worker_app_controller.dart';
+import 'worker_app_update_card.dart';
 import 'worker_theme.dart';
 
 enum _LoginMode { signIn, signUp }
@@ -198,6 +199,10 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.controller.showsAppUpdateCard) ...[
+                    WorkerAppUpdateCard(controller: widget.controller),
+                    const SizedBox(height: 22),
+                  ],
                   const Center(child: FibonaiMark(size: 72)),
                   const SizedBox(height: 18),
                   Text(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../runtime/worker_app_update.dart';
 import '../../runtime/worker_fibonai_earnings.dart';
 import '../../worker_app_controller.dart';
+import '../worker_app_update_card.dart';
 import '../worker_mascot.dart';
 import '../worker_theme.dart';
 import 'worker_models_tab.dart';
@@ -38,7 +39,7 @@ class _WorkerHomeTabState extends State<WorkerHomeTab> {
             if (controller.showsAppUpdateCard)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: _AppUpdateCard(controller: controller),
+                child: WorkerAppUpdateCard(controller: controller),
               ),
             if (!locked && controller.showsModelUpdateCard)
               Padding(
@@ -158,143 +159,6 @@ class _StatCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AppUpdateCard extends StatelessWidget {
-  const _AppUpdateCard({required this.controller});
-
-  final WorkerAppController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final phase = controller.appUpdatePhase;
-    final busy =
-        phase == WorkerAppUpdatePhase.downloading ||
-        phase == WorkerAppUpdatePhase.installing;
-    final title = switch (phase) {
-      WorkerAppUpdatePhase.downloading =>
-        'Downloading update ${(controller.appUpdateProgress * 100).toStringAsFixed(0)}%',
-      WorkerAppUpdatePhase.installing =>
-        controller.appUpdateFromPlay
-            ? 'Opening Google Play…'
-            : 'Opening installer…',
-      WorkerAppUpdatePhase.failed => 'App update failed',
-      WorkerAppUpdatePhase.available || WorkerAppUpdatePhase.idle =>
-        controller.appUpdateMandatory ? 'Required app update' : 'App update',
-    };
-    final actionLabel = phase == WorkerAppUpdatePhase.failed
-        ? 'Try again'
-        : controller.appUpdateFromPlay
-        ? 'Update with Google Play'
-        : 'Update app';
-
-    return Semantics(
-      container: true,
-      label: 'Application update',
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: workerPanelDecoration(
-          borderColor: WorkerColors.primary.withValues(alpha: 0.25),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.system_update_alt,
-                  color: WorkerColors.primary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            if (controller.appUpdateFromPlay) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Google Play',
-                style: TextStyle(color: WorkerColors.onSurfaceVariant),
-              ),
-            ] else if (controller.appUpdateVersionName != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Version ${controller.appUpdateVersionName}',
-                style: const TextStyle(color: WorkerColors.onSurfaceVariant),
-              ),
-            ],
-            if (controller.appUpdateMandatory &&
-                phase != WorkerAppUpdatePhase.downloading &&
-                phase != WorkerAppUpdatePhase.installing) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Install this update to continue.',
-                style: TextStyle(color: WorkerColors.onSurfaceVariant),
-              ),
-            ],
-            if (controller.appUpdateNotes != null &&
-                phase != WorkerAppUpdatePhase.downloading &&
-                phase != WorkerAppUpdatePhase.installing) ...[
-              const SizedBox(height: 8),
-              Text(
-                controller.appUpdateNotes!,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: WorkerColors.onSurfaceVariant),
-              ),
-            ],
-            if (controller.appUpdateError != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                controller.appUpdateError!,
-                style: const TextStyle(color: WorkerColors.error),
-              ),
-            ],
-            if (controller.appUpdateNotice != null &&
-                controller.appUpdateError == null) ...[
-              const SizedBox(height: 8),
-              Text(
-                controller.appUpdateNotice!,
-                style: const TextStyle(color: WorkerColors.onSurfaceVariant),
-              ),
-            ],
-            if (busy)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: phase == WorkerAppUpdatePhase.installing
-                        ? null
-                        : controller.appUpdateProgress.clamp(0.0, 1.0),
-                    backgroundColor: WorkerColors.outlineVariant,
-                    color: WorkerColors.primary,
-                    minHeight: 8,
-                  ),
-                ),
-              ),
-            if (!busy)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: () {
-                      unawaited(controller.installOfferedAppUpdate());
-                    },
-                    child: Text(actionLabel),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }

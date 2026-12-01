@@ -122,7 +122,6 @@ class _WorkerHomePageState extends State<WorkerHomePage>
         !_splashDone ||
         _appUpdateDialogOpen ||
         controller.isDeviceOffline ||
-        controller.needsEmailSignIn ||
         !controller.showsAppUpdateCard) {
       return;
     }
