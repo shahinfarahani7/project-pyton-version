@@ -107,9 +107,15 @@ class EmailPasswordRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-class EmailSignupRequest(BaseModel):
+class SignupGrantResponse(BaseModel):
+    signupToken: str
+    expiresInSeconds: int
+
+
+class EmailSignupCompleteRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=8, max_length=128)
+    signupToken: str = Field(min_length=16, max_length=200)
+    password: str = Field(min_length=1, max_length=128)
 
 
 def _require_local_bff() -> None:
@@ -337,10 +343,10 @@ async def login_with_email_password(
     status_code=202,
     tags=["auth"],
 )
-async def signup_with_email_password(
-    payload: EmailSignupRequest, request: Request
+async def signup_with_email(
+    payload: EmailOtpChallengeRequest, request: Request
 ) -> EmailOtpChallengeResponse:
-    """Email a confirmation code. The account is created only by ``/auth/email-signup/verify``."""
+    """Email a confirmation code. The password is set after the code, by ``/auth/email-signup/complete``."""
     _require_local_bff()
     from edgemint.dev.email_otp import EmailOtpError, hydrate_local_accounts, request_signup_otp
 
@@ -349,7 +355,6 @@ async def signup_with_email_password(
         issued = await run_in_threadpool(
             request_signup_otp,
             payload.email,
-            payload.password,
             audience=_request_audience(request),
             send=lambda recipient, code: _try_send_otp(recipient, code, "signup"),
         )
@@ -358,28 +363,46 @@ async def signup_with_email_password(
     return _challenge_response(issued)
 
 
-@app.post("/auth/email-signup/verify", response_model=SessionResponse, status_code=201, tags=["auth"])
-async def verify_email_signup(
-    payload: EmailOtpVerifyRequest,
+@app.post("/auth/email-signup/verify", response_model=SignupGrantResponse, tags=["auth"])
+async def verify_email_signup(payload: EmailOtpVerifyRequest, request: Request) -> SignupGrantResponse:
+    _require_local_bff()
+    from edgemint.dev.email_otp import EmailOtpError, hydrate_local_accounts, verify_signup_otp
+
+    await hydrate_local_accounts()
+    try:
+        grant = verify_signup_otp(
+            payload.challengeId,
+            payload.email,
+            payload.code,
+            audience=_request_audience(request),
+        )
+    except EmailOtpError as exc:
+        raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
+    return SignupGrantResponse(signupToken=grant.token, expiresInSeconds=grant.expires_in_seconds)
+
+
+@app.post("/auth/email-signup/complete", response_model=SessionResponse, status_code=201, tags=["auth"])
+async def complete_email_signup(
+    payload: EmailSignupCompleteRequest,
     request: Request,
     response: Response,
 ) -> SessionResponse:
     _require_local_bff()
     from edgemint.dev.email_otp import (
         EmailOtpError,
+        complete_signup,
         forget_local_account,
         hydrate_local_accounts,
         normalize_email,
         persist_local_account,
-        verify_signup_otp,
     )
 
     await hydrate_local_accounts()
     try:
-        identity = verify_signup_otp(
-            payload.challengeId,
+        identity = complete_signup(
             payload.email,
-            payload.code,
+            payload.signupToken,
+            payload.password,
             audience=_request_audience(request),
         )
     except EmailOtpError as exc:

@@ -171,6 +171,7 @@ export const authApi = {
   loginWithPassword: (body) => fetchJson('/auth/email-password', { method: 'POST', body }),
   signUp: (body) => fetchJson('/auth/email-signup', { method: 'POST', body }),
   verifySignUp: (body) => fetchJson('/auth/email-signup/verify', { method: 'POST', body }),
+  completeSignUp: (body) => fetchJson('/auth/email-signup/complete', { method: 'POST', body }),
   operationsHandoff: () => fetchJson('/auth/operations-handoff', { method: 'POST' }),
   logout: () => fetchJson('/auth/sessions/logout', { method: 'POST' }),
 };

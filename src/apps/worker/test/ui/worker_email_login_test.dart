@@ -173,18 +173,18 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    final result = await controller.signUpWithEmail(
+    final error = await controller.completeEmailSignUp(
       email: 'new@example.com',
+      signupToken: 'grant_token_signup_0001',
       password: 'short',
       confirmPassword: 'short',
     );
 
-    expect(result.error, 'Use a password of at least 8 characters.');
-    expect(result.challenge, isNull);
+    expect(error, 'Use a password of at least 8 characters.');
     expect(controller.emailSignedIn, isFalse);
   });
 
-  testWidgets('sign-up signs in only after the emailed code is confirmed', (
+  testWidgets('sign-up asks for the password after the code and then signs in', (
     tester,
   ) async {
     final paths = <String>[];
@@ -192,10 +192,7 @@ void main() {
       client: MockClient((request) async {
         paths.add(request.url.path);
         if (request.url.path == '/auth/email-signup') {
-          expect(jsonDecode(request.body), {
-            'email': 'new@example.com',
-            'password': 'new-password',
-          });
+          expect(jsonDecode(request.body), {'email': 'new@example.com'});
           return http.Response(
             jsonEncode({
               'challengeId': 'otp_signup',
@@ -220,6 +217,20 @@ void main() {
               401,
             );
           }
+          return http.Response(
+            jsonEncode({
+              'signupToken': 'grant_token_signup_0001',
+              'expiresInSeconds': 900,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/auth/email-signup/complete') {
+          expect(jsonDecode(request.body), {
+            'email': 'new@example.com',
+            'signupToken': 'grant_token_signup_0001',
+            'password': 'new-password',
+          });
           return _sessionResponse();
         }
         return http.Response('missing', 404);
@@ -230,17 +241,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('worker-login-show-signup')));
     await tester.pump();
+    expect(find.byKey(const Key('worker-login-password')), findsNothing);
     await tester.enterText(
       find.byKey(const Key('worker-login-email')),
       'new@example.com',
-    );
-    await tester.enterText(
-      find.byKey(const Key('worker-login-password')),
-      'new-password',
-    );
-    await tester.enterText(
-      find.byKey(const Key('worker-login-confirm')),
-      'new-password',
     );
     await tester.tap(find.byKey(const Key('worker-login-submit')));
     await tester.pumpAndSettle();
@@ -264,12 +268,39 @@ void main() {
     await tester.tap(find.byKey(const Key('worker-login-submit')));
     await tester.pumpAndSettle();
 
+    expect(controller.emailSignedIn, isFalse);
+    expect(find.byKey(const Key('worker-login-otp')), findsNothing);
+    expect(
+      find.byKey(const Key('worker-login-set-password-note')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const Key('worker-login-password')),
+      'new-password',
+    );
+    await tester.enterText(
+      find.byKey(const Key('worker-login-confirm')),
+      'other-password',
+    );
+    await tester.tap(find.byKey(const Key('worker-login-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match.'), findsOneWidget);
+    expect(controller.emailSignedIn, isFalse);
+
+    await tester.enterText(
+      find.byKey(const Key('worker-login-confirm')),
+      'new-password',
+    );
+    await tester.tap(find.byKey(const Key('worker-login-submit')));
+    await tester.pumpAndSettle();
+
     expect(controller.emailSignedIn, isTrue);
     expect(controller.accountProfile?.email, 'new@example.com');
     expect(paths.where((path) => path.startsWith('/auth/email-')).toList(), [
       '/auth/email-signup',
       '/auth/email-signup/verify',
       '/auth/email-signup/verify',
+      '/auth/email-signup/complete',
     ]);
   });
 

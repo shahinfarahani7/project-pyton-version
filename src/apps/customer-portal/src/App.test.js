@@ -303,7 +303,7 @@ describe('customer-portal shell', () => {
     expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);
   });
 
-  it('creates an account only after the emailed code is confirmed', async () => {
+  it('asks for the password only after the emailed code is confirmed', async () => {
     const calls = [];
     vi.stubGlobal(
       'fetch',
@@ -312,7 +312,7 @@ describe('customer-portal shell', () => {
         if (url.endsWith('/auth/email-signup')) {
           const body = JSON.parse(init?.body ?? '{}');
           calls.push('signup');
-          if (body.email !== 'new-user@example.com' || body.password !== 'new-password') {
+          if (body.email !== 'new-user@example.com' || 'password' in body) {
             return new Response(
               JSON.stringify({
                 detail: {
@@ -346,6 +346,16 @@ describe('customer-portal shell', () => {
               { status: 401, headers: { 'Content-Type': 'application/json' } },
             );
           }
+          return new Response(JSON.stringify({ signupToken: 'grant_token_signup_0001', expiresInSeconds: 900 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/auth/email-signup/complete')) {
+          const body = JSON.parse(init?.body ?? '{}');
+          calls.push(`complete:${body.password}`);
+          expect(body.email).toBe('new-user@example.com');
+          expect(body.signupToken).toBe('grant_token_signup_0001');
           return new Response(
             JSON.stringify({
               sessionPublicId: 'ses_signup',
@@ -369,16 +379,9 @@ describe('customer-portal shell', () => {
     const { wrapper } = await renderApp('/login');
     await wrapper.get('[data-testid="login-show-signup"]').trigger('click');
     expect(document.body.textContent).toContain('Create account');
-    expect(wrapper.get('[data-testid="login-password-rules"]').text()).toContain('At least 8 characters');
-    expect(wrapper.get('[data-testid="login-password-rules"] li').classes()).not.toContain('is-met');
     expect(wrapper.get('[data-testid="login-email"]').element.value).toBe('');
+    expect(wrapper.find('[data-testid="login-password"]').exists()).toBe(false);
     await wrapper.get('[data-testid="login-email"]').setValue('new-user@example.com');
-    await wrapper.get('[data-testid="login-password"]').setValue('new-password');
-    expect(wrapper.get('[data-testid="login-password-rules"] li').classes()).toContain('is-met');
-    await wrapper.get('[data-testid="login-confirm-password"]').setValue('other-password');
-    await wrapper.get('[data-testid="login-signup-form"]').trigger('submit');
-    expect(document.body.textContent).toContain('Passwords do not match.');
-    await wrapper.get('[data-testid="login-confirm-password"]').setValue('new-password');
     await wrapper.get('[data-testid="login-signup-form"]').trigger('submit');
     await vi.waitFor(() => {
       expect(wrapper.find('[data-testid="login-signup-otp"]').exists()).toBe(true);
@@ -397,9 +400,31 @@ describe('customer-portal shell', () => {
     await wrapper.get('[data-testid="login-signup-otp"]').setValue('246810');
     await wrapper.get('[data-testid="login-signup-code-form"]').trigger('submit');
     await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="login-signup-password-form"]').exists()).toBe(true);
+    });
+    expect(session.authenticated).toBe(false);
+    expect(document.body.textContent).toContain('new-user@example.com is confirmed');
+    expect(wrapper.get('[data-testid="login-password-rules"]').text()).toContain('At least 8 characters');
+    expect(wrapper.get('[data-testid="login-password-rules"] li').classes()).not.toContain('is-met');
+
+    await wrapper.get('[data-testid="login-password"]').setValue('short');
+    await wrapper.get('[data-testid="login-confirm-password"]').setValue('short');
+    await wrapper.get('[data-testid="login-signup-password-form"]').trigger('submit');
+    expect(document.body.textContent).toContain('Use at least 8 characters.');
+    expect(calls).toEqual(['signup', 'verify:000000', 'verify:246810']);
+    await wrapper.get('[data-testid="login-password"]').setValue('new-password');
+    expect(wrapper.get('[data-testid="login-password-rules"] li').classes()).toContain('is-met');
+    await wrapper.get('[data-testid="login-confirm-password"]').setValue('other-password');
+    await wrapper.get('[data-testid="login-signup-password-form"]').trigger('submit');
+    expect(document.body.textContent).toContain('Passwords do not match.');
+    expect(session.authenticated).toBe(false);
+
+    await wrapper.get('[data-testid="login-confirm-password"]').setValue('new-password');
+    await wrapper.get('[data-testid="login-signup-password-form"]').trigger('submit');
+    await vi.waitFor(() => {
       expect(session.authenticated).toBe(true);
     });
-    expect(calls).toEqual(['signup', 'verify:000000', 'verify:246810']);
+    expect(calls).toEqual(['signup', 'verify:000000', 'verify:246810', 'complete:new-password']);
     await vi.waitFor(() => {
       expect(document.body.textContent).toMatch(/overview/i);
     });

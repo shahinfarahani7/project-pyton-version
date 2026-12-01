@@ -31,6 +31,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
   String? _error;
   String? _challengeId;
   String? _devCode;
+  String? _signupToken;
 
   @override
   void dispose() {
@@ -46,6 +47,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _mode = _LoginMode.signUp;
       _awaitingCode = false;
       _devCode = null;
+      _signupToken = null;
       _error = null;
       _password.clear();
       _confirm.clear();
@@ -60,6 +62,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
     setState(() {
       _mode = _LoginMode.signIn;
       _awaitingCode = false;
+      _signupToken = null;
       _error = null;
       _password.clear();
       _confirm.clear();
@@ -94,11 +97,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _error = null;
     });
     final result = _mode == _LoginMode.signUp
-        ? await widget.controller.signUpWithEmail(
-            email: _email.text,
-            password: _password.text,
-            confirmPassword: _confirm.text,
-          )
+        ? await widget.controller.signUpWithEmail(email: _email.text)
         : await widget.controller.requestEmailSignInCode(_email.text);
     if (!mounted) {
       return;
@@ -125,17 +124,53 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _submitting = true;
       _error = null;
     });
-    final error = _mode == _LoginMode.signUp
-        ? await widget.controller.confirmEmailSignUp(
-            email: _email.text,
-            challengeId: challengeId,
-            code: _code.text,
-          )
-        : await widget.controller.verifyEmailSignInCode(
-            email: _email.text,
-            challengeId: challengeId,
-            code: _code.text,
-          );
+    if (_mode == _LoginMode.signUp) {
+      final result = await widget.controller.confirmEmailSignUp(
+        email: _email.text,
+        challengeId: challengeId,
+        code: _code.text,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _submitting = false;
+        _error = result.error;
+        if (result.signupToken != null) {
+          _signupToken = result.signupToken;
+          _awaitingCode = false;
+          _devCode = null;
+          _password.clear();
+          _confirm.clear();
+        }
+      });
+      return;
+    }
+    final error = await widget.controller.verifyEmailSignInCode(
+      email: _email.text,
+      challengeId: challengeId,
+      code: _code.text,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _submitting = false;
+      _error = error;
+    });
+  }
+
+  Future<void> _completeSignUp(String signupToken) async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final error = await widget.controller.completeEmailSignUp(
+      email: _email.text,
+      signupToken: signupToken,
+      password: _password.text,
+      confirmPassword: _confirm.text,
+    );
     if (!mounted) {
       return;
     }
@@ -148,8 +183,11 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final signingUp = _mode == _LoginMode.signUp;
+    final settingPassword = signingUp && _signupToken != null;
     final usesCode = signingUp || _method == _LoginMethod.code;
     final showsCodeField = usesCode && _awaitingCode;
+    final showsPassword =
+        settingPassword || (!signingUp && _method == _LoginMethod.password);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -172,7 +210,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                   const SizedBox(height: 8),
                   Text(
                     signingUp
-                        ? 'Use your email and a password. The same account signs in to the portal.'
+                        ? 'Confirm your email, then choose a password. The same account signs in to the portal.'
                         : 'Use the same email account as the FibonAI portal.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -207,12 +245,22 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.username],
                           autocorrect: false,
-                          enabled: !_awaitingCode,
+                          enabled: !_awaitingCode && !settingPassword,
                           decoration: const InputDecoration(labelText: 'Email'),
                         ),
-                        if ((signingUp && !_awaitingCode) ||
-                            (!signingUp &&
-                                _method == _LoginMethod.password)) ...[
+                        if (settingPassword) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            '${_email.text.trim()} is confirmed. Choose a password; '
+                            'next time you sign in with your email and this password.',
+                            key: const Key('worker-login-set-password-note'),
+                            style: const TextStyle(
+                              color: WorkerColors.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                        if (showsPassword) ...[
                           const SizedBox(height: 12),
                           TextField(
                             key: const Key('worker-login-password'),
@@ -240,7 +288,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                             ),
                           ),
                         ],
-                        if (signingUp && !_awaitingCode) ...[
+                        if (settingPassword) ...[
                           const SizedBox(height: 8),
                           Text(
                             'At least 8 characters',
@@ -281,7 +329,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                           if (signingUp)
                             Text(
                               'We sent a 6-digit code to ${_email.text.trim()}. '
-                              'Enter it to confirm your email and create the account.',
+                              'Enter it to confirm your email.',
                               key: const Key('worker-login-signup-code-sent'),
                               style: const TextStyle(
                                 color: WorkerColors.onSurfaceVariant,
@@ -325,10 +373,12 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                           child: Text(
                             _submitting
                                 ? 'Please wait'
+                                : settingPassword
+                                ? 'Create account'
                                 : signingUp && _awaitingCode
                                 ? 'Confirm email'
                                 : signingUp
-                                ? 'Create account'
+                                ? 'Send code'
                                 : _method == _LoginMethod.code && !_awaitingCode
                                 ? 'Send code'
                                 : _method == _LoginMethod.code
@@ -336,13 +386,14 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                                 : 'Sign in',
                           ),
                         ),
-                        if (showsCodeField)
+                        if (showsCodeField || settingPassword)
                           TextButton(
                             onPressed: _submitting
                                 ? null
                                 : () {
                                     setState(() {
                                       _awaitingCode = false;
+                                      _signupToken = null;
                                       _devCode = null;
                                       _error = null;
                                     });
@@ -378,6 +429,10 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
   }
 
   Future<void> _onSubmit() {
+    final signupToken = _signupToken;
+    if (_mode == _LoginMode.signUp && signupToken != null) {
+      return _completeSignUp(signupToken);
+    }
     if (_mode == _LoginMode.signIn && _method == _LoginMethod.password) {
       return _submitPassword();
     }

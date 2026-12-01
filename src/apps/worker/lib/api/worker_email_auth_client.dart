@@ -17,27 +17,41 @@ class WorkerEmailAuthClient {
   static const clientHeaderName = 'X-Edgemint-Client';
   static const clientHeaderValue = 'worker';
 
-  /// Emails a confirmation code. No account exists until [verifySignUp] succeeds.
-  Future<WorkerEmailCodeIssue> signUp({
-    required String email,
-    required String password,
-  }) {
+  /// Emails a confirmation code. No account exists until [completeSignUp] succeeds.
+  Future<WorkerEmailCodeIssue> signUp({required String email}) {
     return _postChallenge('/auth/email-signup', {
       'email': email,
-      'password': password,
-    }, fallback: 'Could not create the account.');
+    }, fallback: 'Could not send a confirmation code.');
   }
 
-  Future<WorkerEmailAuthResult> verifySignUp({
+  /// Confirms the emailed code and returns the token that lets [completeSignUp] set the password.
+  Future<String> verifySignUp({
     required String email,
     required String challengeId,
     required String code,
-  }) {
-    return _postSession('/auth/email-signup/verify', {
+  }) async {
+    final response = await _post('/auth/email-signup/verify', {
       'email': email,
       'challengeId': challengeId,
       'code': code,
     }, fallback: 'Could not confirm the email.');
+    final token = _decodeMap(response.body)['signupToken'];
+    if (token is! String || token.isEmpty) {
+      throw WorkerEmailAuthException('Sign-up response was not recognized.');
+    }
+    return token;
+  }
+
+  Future<WorkerEmailAuthResult> completeSignUp({
+    required String email,
+    required String signupToken,
+    required String password,
+  }) {
+    return _postSession('/auth/email-signup/complete', {
+      'email': email,
+      'signupToken': signupToken,
+      'password': password,
+    }, fallback: 'Could not create the account.');
   }
 
   Future<WorkerEmailAuthResult> signInWithPassword({

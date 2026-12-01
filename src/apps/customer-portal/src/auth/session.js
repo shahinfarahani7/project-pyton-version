@@ -74,11 +74,14 @@ export const session = reactive({
     await adoptSession(await authApi.loginWithPassword({ email, password }));
     await openOperationsConsoleIfAdmin();
   },
-  requestSignUp({ email, password }) {
-    return authApi.signUp({ email, password });
+  requestSignUp({ email }) {
+    return authApi.signUp({ email });
   },
-  async confirmSignUp({ email, challengeId, code }) {
-    await adoptSession(await authApi.verifySignUp({ email, challengeId, code }));
+  confirmSignUp({ email, challengeId, code }) {
+    return authApi.verifySignUp({ email, challengeId, code });
+  },
+  async completeSignUp({ email, signupToken, password }) {
+    await adoptSession(await authApi.completeSignUp({ email, signupToken, password }));
   },
   openOperationsConsole,
   async loginDev(workspaceId) {

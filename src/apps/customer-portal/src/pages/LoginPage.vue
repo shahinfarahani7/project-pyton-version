@@ -23,6 +23,7 @@ const error = ref('');
 const submitting = ref(false);
 const showPassword = ref(false);
 const confirmPassword = ref('');
+const signupToken = ref('');
 
 function redirectTarget() {
   const redirect = router.currentRoute.value.query.redirect;
@@ -79,6 +80,7 @@ function changeEmail() {
   code.value = '';
   devCode.value = '';
   challengeId.value = '';
+  signupToken.value = '';
   error.value = '';
 }
 
@@ -104,6 +106,7 @@ function showSignIn() {
   step.value = 'email';
   challengeId.value = '';
   devCode.value = '';
+  signupToken.value = '';
   error.value = '';
   password.value = '';
   confirmPassword.value = '';
@@ -120,21 +123,14 @@ async function signUp() {
     error.value = t('login.invalidEmail');
     return;
   }
-  if (password.value.length < 8) {
-    error.value = t('login.shortPassword');
-    return;
-  }
-  if (password.value !== confirmPassword.value) {
-    error.value = t('login.passwordMismatch');
-    return;
-  }
   submitting.value = true;
   try {
-    trackEvent('portal.signup.password');
-    const issued = await session.requestSignUp({ email: address, password: password.value });
+    trackEvent('portal.signup.request');
+    const issued = await session.requestSignUp({ email: address });
     challengeId.value = issued.challengeId;
     devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
     code.value = '';
+    signupToken.value = '';
     step.value = 'signup-code';
   } catch (err) {
     error.value = err instanceof Error ? err.message : t('login.signupFailed');
@@ -153,10 +149,40 @@ async function confirmSignUp() {
   submitting.value = true;
   try {
     trackEvent('portal.signup.confirm');
-    await session.confirmSignUp({
+    const grant = await session.confirmSignUp({
       email: email.value.trim(),
       challengeId: challengeId.value,
       code: value,
+    });
+    signupToken.value = grant.signupToken;
+    devCode.value = '';
+    password.value = '';
+    confirmPassword.value = '';
+    step.value = 'signup-password';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t('login.signupFailed');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function completeSignUp() {
+  error.value = '';
+  if (password.value.length < 8) {
+    error.value = t('login.shortPassword');
+    return;
+  }
+  if (password.value !== confirmPassword.value) {
+    error.value = t('login.passwordMismatch');
+    return;
+  }
+  submitting.value = true;
+  try {
+    trackEvent('portal.signup.password');
+    await session.completeSignUp({
+      email: email.value.trim(),
+      signupToken: signupToken.value,
+      password: password.value,
     });
     await router.replace(redirectTarget());
   } catch (err) {
@@ -282,23 +308,13 @@ async function signInWithPassword() {
           </div>
         </form>
         <form
-          v-else-if="mode === 'signup'"
+          v-else-if="mode === 'signup' && step === 'signup-password'"
           class="login-form"
-          data-testid="login-signup-form"
-          @submit.prevent="signUp"
+          data-testid="login-signup-password-form"
+          @submit.prevent="completeSignUp"
         >
-          <label class="md-field">
-            {{ t('login.email') }}
-            <input
-              v-model="email"
-              class="md-input"
-              type="email"
-              name="email"
-              autocomplete="username"
-              required
-              data-testid="login-email"
-            />
-          </label>
+          <p class="login-note">{{ t('login.setPasswordNote', { email }) }}</p>
+          <input type="email" name="email" autocomplete="username" :value="email" readonly hidden />
           <label class="md-field">
             {{ t('login.password') }}
             <span class="login-field-control">
@@ -345,8 +361,31 @@ async function signInWithPassword() {
             </ul>
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
-          <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-submit" :disabled="submitting">
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-complete" :disabled="submitting">
             {{ t('login.createAccount') }}
+          </button>
+        </form>
+        <form
+          v-else-if="mode === 'signup'"
+          class="login-form"
+          data-testid="login-signup-form"
+          @submit.prevent="signUp"
+        >
+          <label class="md-field">
+            {{ t('login.email') }}
+            <input
+              v-model="email"
+              class="md-input"
+              type="email"
+              name="email"
+              autocomplete="username"
+              required
+              data-testid="login-email"
+            />
+          </label>
+          <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-submit" :disabled="submitting">
+            {{ t('login.requestCode') }}
           </button>
           <div class="login-form__links">
             <button type="button" class="md-btn md-btn-text" data-testid="login-show-signin" @click="showSignIn">

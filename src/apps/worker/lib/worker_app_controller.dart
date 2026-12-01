@@ -592,8 +592,6 @@ class WorkerAppController extends ChangeNotifier {
   /// Step one of sign-up: the server emails a code and creates nothing yet.
   Future<({String? error, WorkerEmailCodeIssue? challenge})> signUpWithEmail({
     required String email,
-    required String password,
-    required String confirmPassword,
   }) async {
     if (isDeviceOffline) {
       return (error: 'Connect to the internet to continue.', challenge: null);
@@ -602,48 +600,65 @@ class WorkerAppController extends ChangeNotifier {
     if (!isPlausibleEmail(address)) {
       return (error: 'Enter a valid email address.', challenge: null);
     }
-    if (password.length < WorkerEmailAuthClient.minPasswordLength) {
-      return (
-        error: 'Use a password of at least 8 characters.',
-        challenge: null,
-      );
-    }
-    if (password != confirmPassword) {
-      return (error: 'Passwords do not match.', challenge: null);
-    }
     try {
-      final challenge = await _emailAuthClient().signUp(
-        email: address,
-        password: password,
-      );
+      final challenge = await _emailAuthClient().signUp(email: address);
       return (error: null, challenge: challenge);
     } on WorkerEmailAuthException catch (error) {
       return (error: error.message, challenge: null);
     }
   }
 
-  /// Step two of sign-up: the emailed code creates the account and signs in.
-  Future<String?> confirmEmailSignUp({
+  /// Step two of sign-up: the emailed code confirms the address. Still no account.
+  Future<({String? error, String? signupToken})> confirmEmailSignUp({
     required String email,
     required String challengeId,
     required String code,
-  }) {
+  }) async {
     if (isDeviceOffline) {
-      return Future.value('Connect to the internet to continue.');
+      return (error: 'Connect to the internet to continue.', signupToken: null);
     }
     final address = email.trim();
     final submitted = code.trim();
     if (!isPlausibleEmail(address)) {
-      return Future.value('Enter a valid email address.');
+      return (error: 'Enter a valid email address.', signupToken: null);
     }
     if (!RegExp(r'^\d{6}$').hasMatch(submitted)) {
-      return Future.value('Enter the 6-digit code.');
+      return (error: 'Enter the 6-digit code.', signupToken: null);
     }
-    return _openEmailSession(
-      () => _emailAuthClient().verifySignUp(
+    try {
+      final token = await _emailAuthClient().verifySignUp(
         email: address,
         challengeId: challengeId,
         code: submitted,
+      );
+      return (error: null, signupToken: token);
+    } on WorkerEmailAuthException catch (error) {
+      return (error: error.message, signupToken: null);
+    }
+  }
+
+  /// Step three of sign-up: the chosen password creates the account and signs in.
+  Future<String?> completeEmailSignUp({
+    required String email,
+    required String signupToken,
+    required String password,
+    required String confirmPassword,
+  }) {
+    if (isDeviceOffline) {
+      return Future.value('Connect to the internet to continue.');
+    }
+    if (password.length < WorkerEmailAuthClient.minPasswordLength) {
+      return Future.value('Use a password of at least 8 characters.');
+    }
+    if (password != confirmPassword) {
+      return Future.value('Passwords do not match.');
+    }
+    final address = email.trim();
+    return _openEmailSession(
+      () => _emailAuthClient().completeSignUp(
+        email: address,
+        signupToken: signupToken,
+        password: password,
       ),
       email: address,
     );

@@ -116,7 +116,6 @@ class _Challenge:
     attempts: int = 0
     consumed: bool = False
     purpose: str = LOGIN_PURPOSE
-    password_hash: bytes | None = None
     audience: str | None = None
 
 
@@ -128,7 +127,28 @@ class IssuedChallenge:
     email_dispatched: bool
 
 
+SIGNUP_GRANT_TTL = timedelta(minutes=15)
+
+
+@dataclass(frozen=True, slots=True)
+class _SignupGrant:
+    email: str
+    audience: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class IssuedSignupGrant:
+    token: str
+    expires_in_seconds: int
+
+
+def _hash_grant(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 _challenges: dict[str, _Challenge] = {}
+_signup_grants: dict[str, _SignupGrant] = {}
 _password_failures: dict[str, int] = {}
 _registered_principals: set[UUID] = set()
 _principal_workspaces: dict[UUID, UUID] = {}
@@ -140,6 +160,7 @@ def reset_email_otp_challenges() -> None:
     for workspace_id in list(_principal_workspaces.values()):
         fixtures.forget_private_workspace(workspace_id)
     _challenges.clear()
+    _signup_grants.clear()
     _password_failures.clear()
     _registered_principals.clear()
     _principal_workspaces.clear()
@@ -352,7 +373,7 @@ def verify_email_otp(
     return _identity_for(normalized)
 
 
-def _check_new_account(normalized: str, password: str, audience: str) -> None:
+def _require_email_available(normalized: str, audience: str) -> None:
     if audience not in AUDIENCES:
         raise ValueError("UNKNOWN_AUDIENCE")
     existing = _ACCOUNTS.get(normalized)
@@ -360,27 +381,33 @@ def _check_new_account(normalized: str, password: str, audience: str) -> None:
         if existing.audience != audience:
             raise _other_app_error()
         raise EmailOtpError("This email is already registered.", status=409)
+
+
+def _require_valid_password(password: str) -> None:
     if not MIN_PASSWORD_LENGTH <= len(password) <= 128:
         raise EmailOtpError("Use a password of at least 8 characters.", status=422)
 
 
+def _check_new_account(normalized: str, password: str, audience: str) -> None:
+    _require_email_available(normalized, audience)
+    _require_valid_password(password)
+
+
 def request_signup_otp(
     email: str,
-    password: str,
     *,
     audience: str = PORTAL_AUDIENCE,
     now: datetime | None = None,
     send: Callable[[str, str], bool] | None = None,
 ) -> IssuedChallenge:
-    """Hold a sign-up until the emailed code proves the address. No account exists yet."""
+    """Step one of sign-up: email a code. No account exists yet."""
     normalized = normalize_email(email)
-    _check_new_account(normalized, password, audience)
+    _require_email_available(normalized, audience)
     row = _Challenge(
         email=normalized,
         code_hash="",
         expires_at=_expiry(now),
         purpose=SIGNUP_PURPOSE,
-        password_hash=_password_hash(password),
         audience=audience,
     )
     return _issue_challenge(row, send)
@@ -393,20 +420,48 @@ def verify_signup_otp(
     *,
     audience: str = PORTAL_AUDIENCE,
     now: datetime | None = None,
-) -> LoginIdentity:
+) -> IssuedSignupGrant:
+    """Step two: the emailed code proves the address and earns a one-time grant to set a password."""
     normalized = normalize_email(email)
     row = _challenges.get(challenge_id)
     if row is not None and row.purpose == SIGNUP_PURPOSE and row.audience != audience:
         raise EmailOtpError("The code is invalid or expired.")
-    row = _consume_challenge(challenge_id, normalized, code, purpose=SIGNUP_PURPOSE, now=now)
-    if row.password_hash is None or row.audience is None:
-        raise EmailOtpError("The code is invalid or expired.")
-    existing = _ACCOUNTS.get(normalized)
-    if existing is not None:
-        if existing.audience != row.audience:
-            raise _other_app_error()
-        raise EmailOtpError("This email is already registered.", status=409)
-    return _create_account(normalized, row.password_hash, row.audience)
+    _consume_challenge(challenge_id, normalized, code, purpose=SIGNUP_PURPOSE, now=now)
+    _require_email_available(normalized, audience)
+    current = now or datetime.now(tz=UTC)
+    for token_hash in [key for key, grant in _signup_grants.items() if grant.email == normalized]:
+        del _signup_grants[token_hash]
+    token = secrets.token_urlsafe(32)
+    _signup_grants[_hash_grant(token)] = _SignupGrant(
+        email=normalized,
+        audience=audience,
+        expires_at=current + SIGNUP_GRANT_TTL,
+    )
+    return IssuedSignupGrant(token=token, expires_in_seconds=int(SIGNUP_GRANT_TTL.total_seconds()))
+
+
+def complete_signup(
+    email: str,
+    signup_token: str,
+    password: str,
+    *,
+    audience: str = PORTAL_AUDIENCE,
+    now: datetime | None = None,
+) -> LoginIdentity:
+    """Step three: the verified email sets its password and the account is created."""
+    normalized = normalize_email(email)
+    key = _hash_grant(signup_token)
+    grant = _signup_grants.get(key)
+    current = now or datetime.now(tz=UTC)
+    if grant is None or grant.email != normalized or grant.audience != audience:
+        raise EmailOtpError("Email confirmation expired. Request a new code.")
+    if current >= grant.expires_at:
+        del _signup_grants[key]
+        raise EmailOtpError("Email confirmation expired. Request a new code.")
+    _require_valid_password(password)
+    del _signup_grants[key]
+    _require_email_available(normalized, audience)
+    return _create_account(normalized, _password_hash(password), audience)
 
 
 def is_registered_principal(principal_id: UUID) -> bool:

@@ -280,15 +280,19 @@ def test_signup_rejects_a_duplicate_or_short_password() -> None:
 
 
 def _signup_over_http(client: TestClient, email: str, password: str, headers: dict | None = None):
-    pending = client.post(
-        "/auth/email-signup", json={"email": email, "password": password}, headers=headers or {}
-    )
+    pending = client.post("/auth/email-signup", json={"email": email}, headers=headers or {})
     if pending.status_code != 202:
         return pending
     body = pending.json()
-    return client.post(
+    confirmed = client.post(
         "/auth/email-signup/verify",
         json={"challengeId": body["challengeId"], "email": email, "code": body["devCode"]},
+        headers=headers or {},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    return client.post(
+        "/auth/email-signup/complete",
+        json={"email": email, "signupToken": confirmed.json()["signupToken"], "password": password},
         headers=headers or {},
     )
 
@@ -582,37 +586,70 @@ def test_try_send_otp_reports_failure_instead_of_raising(monkeypatch: pytest.Mon
     assert delivered == ["smtp.example.com:587:login", "smtp.example.com:587:signup"]
 
 
-def test_signup_creates_no_account_until_the_emailed_code_is_confirmed() -> None:
+def _confirm_signup(email: str, *, audience: str = "portal") -> email_otp.IssuedSignupGrant:
+    issued = email_otp.request_signup_otp(email, audience=audience)
+    return email_otp.verify_signup_otp(issued.challenge_id, email, issued.code, audience=audience)
+
+
+def test_signup_asks_for_the_password_only_after_the_emailed_code() -> None:
     sent: list[tuple[str, str]] = []
 
     def send(recipient: str, code: str) -> bool:
         sent.append((recipient, code))
         return True
 
-    issued = email_otp.request_signup_otp("Pending@Example.com", "new-password", send=send)
+    issued = email_otp.request_signup_otp("Pending@Example.com", send=send)
     assert issued.email_dispatched is True
     assert sent == [("pending@example.com", issued.code)]
     with pytest.raises(email_otp.EmailOtpError, match="not registered"):
         email_otp.request_email_otp("pending@example.com")
-    with pytest.raises(email_otp.EmailOtpError, match="incorrect"):
-        email_otp.verify_email_password("pending@example.com", "new-password")
 
     wrong = "000000" if issued.code != "000000" else "111111"
     with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
         email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", wrong)
-    with pytest.raises(email_otp.EmailOtpError, match="incorrect"):
-        email_otp.verify_email_password("pending@example.com", "new-password")
 
-    identity = email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", issued.code)
-    assert email_otp.is_registered_principal(identity.principal_id)
-    signed_in = email_otp.verify_email_password("pending@example.com", "new-password")
-    assert signed_in.principal_id == identity.principal_id
+    grant = email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", issued.code)
+    assert grant.expires_in_seconds == 15 * 60
+    with pytest.raises(email_otp.EmailOtpError, match="not registered"):
+        email_otp.request_email_otp("pending@example.com")
     with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
         email_otp.verify_signup_otp(issued.challenge_id, "pending@example.com", issued.code)
 
+    with pytest.raises(email_otp.EmailOtpError, match="at least 8") as short:
+        email_otp.complete_signup("pending@example.com", grant.token, "short")
+    assert short.value.status == 422
+    identity = email_otp.complete_signup("pending@example.com", grant.token, "new-password")
+    assert email_otp.is_registered_principal(identity.principal_id)
+    signed_in = email_otp.verify_email_password("pending@example.com", "new-password")
+    assert signed_in.principal_id == identity.principal_id
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_signup("pending@example.com", grant.token, "other-password")
+    email_otp.verify_email_password("pending@example.com", "new-password")
+
+
+def test_signup_grant_rejects_another_email_another_app_or_a_late_password() -> None:
+    grant = _confirm_signup("owner@example.com")
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_signup("intruder@example.com", grant.token, "new-password")
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_signup("owner@example.com", grant.token, "new-password", audience="app")
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_signup("owner@example.com", "not-a-real-token-value", "new-password")
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_signup(
+            "owner@example.com",
+            grant.token,
+            "new-password",
+            now=datetime.now(tz=UTC) + email_otp.SIGNUP_GRANT_TTL + timedelta(seconds=1),
+        )
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_signup("owner@example.com", grant.token, "new-password")
+    with pytest.raises(email_otp.EmailOtpError, match="incorrect"):
+        email_otp.verify_email_password("owner@example.com", "new-password")
+
 
 def test_signup_and_sign_in_codes_are_not_interchangeable() -> None:
-    signup = email_otp.request_signup_otp("swap@example.com", "new-password")
+    signup = email_otp.request_signup_otp("swap@example.com")
     login = email_otp.request_email_otp(email_otp.DEV_LOGIN_EMAIL)
     with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
         email_otp.verify_email_otp(signup.challenge_id, "swap@example.com", signup.code)
@@ -623,31 +660,29 @@ def test_signup_and_sign_in_codes_are_not_interchangeable() -> None:
 
 
 def test_signup_code_only_confirms_for_the_app_that_requested_it() -> None:
-    issued = email_otp.request_signup_otp("phone3@example.com", "phone-password", audience="app")
+    issued = email_otp.request_signup_otp("phone3@example.com", audience="app")
     with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
         email_otp.verify_signup_otp(issued.challenge_id, "phone3@example.com", issued.code, audience="portal")
-    identity = email_otp.verify_signup_otp(
+    grant = email_otp.verify_signup_otp(
         issued.challenge_id, "phone3@example.com", issued.code, audience="app"
     )
+    identity = email_otp.complete_signup("phone3@example.com", grant.token, "phone-password", audience="app")
     assert identity.audience == "app"
 
 
-def test_signup_request_rejects_registered_email_and_short_password_before_sending() -> None:
+def test_signup_request_rejects_a_registered_email_before_sending() -> None:
     def send(recipient: str, code: str) -> bool:
         raise AssertionError("no code should be sent")
 
     with pytest.raises(email_otp.EmailOtpError, match="already registered"):
-        email_otp.request_signup_otp(email_otp.DEV_LOGIN_EMAIL, "another-password", send=send)
-    with pytest.raises(email_otp.EmailOtpError, match="at least 8") as short:
-        email_otp.request_signup_otp("short2@example.com", "short", send=send)
-    assert short.value.status == 422
+        email_otp.request_signup_otp(email_otp.DEV_LOGIN_EMAIL, send=send)
 
 
 def test_signup_is_rejected_if_the_email_was_registered_meanwhile() -> None:
-    issued = email_otp.request_signup_otp("race@example.com", "first-password")
+    grant = _confirm_signup("race@example.com")
     email_otp.register_local_account("race@example.com", "other-password")
     with pytest.raises(email_otp.EmailOtpError, match="already registered"):
-        email_otp.verify_signup_otp(issued.challenge_id, "race@example.com", issued.code)
+        email_otp.complete_signup("race@example.com", grant.token, "first-password")
     email_otp.verify_email_password("race@example.com", "other-password")
 
 
@@ -659,7 +694,7 @@ def test_signup_email_says_it_confirms_the_address() -> None:
     assert "654321" in message.get_content()
 
 
-def test_http_signup_waits_for_the_code_and_then_allows_password_sign_in(
+def test_http_signup_sets_the_password_after_the_code_and_then_allows_password_sign_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sent: list[tuple[str, str, str]] = []
@@ -700,30 +735,39 @@ def test_http_signup_waits_for_the_code_and_then_allows_password_sign_in(
     monkeypatch.setattr(email_otp, "persist_local_account", persist)
     monkeypatch.setattr(api_gateway, "_issue_browser_session", issue)
     client = TestClient(api_gateway.app)
-    pending = client.post(
-        "/auth/email-signup", json={"email": "verify-me@example.com", "password": "new-password"}
-    )
+    email = "verify-me@example.com"
+    pending = client.post("/auth/email-signup", json={"email": email})
     assert pending.status_code == 202, pending.text
     body = pending.json()
     assert body["emailDispatched"] is True
     assert "devCode" not in body
-    assert "sessionPublicId" not in body
-    assert persisted == []
     [(recipient, code, purpose)] = sent
-    assert (recipient, purpose) == ("verify-me@example.com", "signup")
-
-    early = client.post(
-        "/auth/email-password", json={"email": "verify-me@example.com", "password": "new-password"}
-    )
-    assert early.status_code == 401, early.text
+    assert (recipient, purpose) == (email, "signup")
 
     confirmed = client.post(
         "/auth/email-signup/verify",
-        json={"challengeId": body["challengeId"], "email": "verify-me@example.com", "code": code},
+        json={"challengeId": body["challengeId"], "email": email, "code": code},
     )
-    assert confirmed.status_code == 201, confirmed.text
-    assert persisted == ["verify-me@example.com"]
-    signed_in = client.post(
-        "/auth/email-password", json={"email": "verify-me@example.com", "password": "new-password"}
+    assert confirmed.status_code == 200, confirmed.text
+    grant = confirmed.json()
+    assert grant["expiresInSeconds"] == 900
+    assert "sessionPublicId" not in grant
+    assert persisted == []
+    early = client.post("/auth/email-password", json={"email": email, "password": "new-password"})
+    assert early.status_code == 401, early.text
+
+    short = client.post(
+        "/auth/email-signup/complete",
+        json={"email": email, "signupToken": grant["signupToken"], "password": "short"},
     )
+    assert short.status_code == 422, short.text
+    completed = client.post(
+        "/auth/email-signup/complete",
+        json={"email": email, "signupToken": grant["signupToken"], "password": "new-password"},
+    )
+    assert completed.status_code == 201, completed.text
+    assert persisted == [email]
+    signed_in = client.post("/auth/email-password", json={"email": email, "password": "new-password"})
     assert signed_in.status_code == 200, signed_in.text
+
+
