@@ -23,6 +23,12 @@ Inspected `origin/gemma` at `4ff88ad0b61b067571d4e23c8bf01d00eae3200a` on 2026-0
 | Worker auth session | `lib/runtime/worker_session_lifecycle.dart`, `worker_session_store.dart`, API client | `test/runtime/worker_session_lifecycle_test.dart`, enrollment/inbox/heartbeat tests |
 | Assignment/lease/upload | `lib/runtime/assignment_coordinator.dart`, `assignment_receiver.dart`, `assignment_output_upload_coordinator.dart` | matching `test/runtime/assignment_*_test.dart`, `test/tasks/task_execution_engine_test.dart` |
 | Public contract/portal | `src/shared/task-types/catalog.json`, `src/backend`, portal summarize options/manifest and result validators | backend contract tests, portal workspace tests, worker task mapping/engine tests |
+| Accounts, email sign-in, admin access | [docs/modules/auth-and-accounts.md](../docs/modules/auth-and-accounts.md) | tests listed on that page |
+| FIBON credit, Stripe, settings | [docs/modules/fibon-credit-and-billing.md](../docs/modules/fibon-credit-and-billing.md) | tests listed on that page |
+| Worker app event logs | [docs/modules/worker-app-diagnostics.md](../docs/modules/worker-app-diagnostics.md) | tests listed on that page |
+| Portal domains / nginx | [docs/modules/portals-and-domains.md](../docs/modules/portals-and-domains.md) | — |
+
+Areas outside worker task routing are indexed in [docs/modules/README.md](../docs/modules/README.md); open cross-area conflicts are in [docs/modules/CONFLICTS.md](../docs/modules/CONFLICTS.md). Write the module page section first, then the code.
 
 Paths in the table are relative to `src/apps/worker` unless they begin with `src/`. Confirm a path exists in the actual checkout. A source audit of the reviewed remote found some historical README/plan claims out of step with executable OCR and newer local work; use docs to locate contracts, then verify in current code and tests.
 

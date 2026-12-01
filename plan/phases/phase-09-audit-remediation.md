@@ -1,7 +1,7 @@
 # Phase 9 — Audit Remediation (F01–F19)
 
 > **Authority:** [docs/EdgeMint-Repository-Audit-47608d5.md](../../docs/EdgeMint-Repository-Audit-47608d5.md)
-> **Last updated:** 2026-11-29
+> **Last updated:** 2026-12-01
 
 ## Summary
 
@@ -18,6 +18,9 @@
 | P9-AUDIT-09 Worker app events | done | `database/sql/048_worker_app_events.sql`, worker/backend/portal tests (IMPLEMENTED_DEV_ONLY) |
 | P9-AUDIT-10 Separate app/portal accounts | done | `database/sql/049_account_audience.sql`, `database/sql/050_worker_device_account_link.sql`, tests (IMPLEMENTED_DEV_ONLY) |
 | P9-AUDIT-11 Portal FIBON credit, Stripe, settings | done | `database/sql/051_fibon_wallets.sql`, `src/backend/tests/billing/test_fibon_postgres.py` (IMPLEMENTED_DEV_ONLY) |
+| P9-AUDIT-12 Email-verified sign-up | done | `src/backend/tests/dev/test_email_otp.py`, `docs/modules/auth-and-accounts.md` (IMPLEMENTED_DEV_ONLY) |
+| P9-AUDIT-13 Background removal withdrawn | done | `src/backend/tests/tasks/test_catalog_closure.py`, worker route regression test (IMPLEMENTED_DEV_ONLY) |
+| P9-AUDIT-14 Portals on own domains | done | nginx configs, `docs/modules/portals-and-domains.md` (IMPLEMENTED_DEV_ONLY; no automated test) |
 
 ### P9-AUDIT-01 — Baseline (F04,F05,F06,F07,F02,F16)
 
@@ -125,3 +128,47 @@
 - Commands (2026-11-29): backend full suite 868 passed / 15 failed / 23 skipped (all 15 failures are in the pre-change baseline list); migrations 001–051 plus `database/seed/dev_mock_data.sql` applied to a scratch PostgreSQL 18 database, then `test_fibon_postgres.py`, `test_portal_api.py`, `test_api_gateway_auth.py`, `test_worker_account_link.py`, `test_email_otp.py` → 39 passed; migrations 049–051 dry-run (`BEGIN … ROLLBACK`) on the production schema succeeded; operations-portal vitest 30 passed, customer-portal vitest 46 passed, both builds pass; worker `flutter test` 774 passed / 3 failed (pre-existing: summarize progress events, summarize key-point trim, sign-out widget test which also fails with the HEAD controller); `tools/validate_all.sh` scripts: 11 fail with error lines identical to the pre-change baseline (12 failed before).
 
 **Known gaps:** the dev-BFF routes `POST /v1/workspaces/{id}/fibon-purchases` and `POST /v1/payments/stripe/webhook` have no OpenAPI entry (the normative public API is micro-EUR; the removed wallets route had none either). `test_dev_api_key_submits_task_without_browser_session` passes on a fresh database but fails when the same database is reused (API-key path, not touched here; HEAD comparison BLOCKED because the scratch HEAD copy lacks `dsl/`).
+
+### P9-AUDIT-12 — Email-verified 3-step sign-up, SMTP delivery, opt-in dev code (commits 08a6125, 8d4bb96)
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — deterministic tests pass; no real SMTP delivery was exercised; routes answer only in `development`/`test`.
+
+**Scope:** Sign-up is `POST /auth/email-signup` `{email}` (emails a 6-digit code, 5 min) → `POST /auth/email-signup/verify` `{challengeId, email, code}` (returns a single-use `signupToken`, 15 min) → `POST /auth/email-signup/complete` `{email, signupToken, password}` (creates the account and session). No account or password exists before step 3. SMTP comes from `EDGEMINT_OTP_SMTP_HOST/PORT/SECURITY/USERNAME/PASSWORD/FROM` (`none`/`starttls`/`ssl`; login requires TLS); an invalid configuration is logged and the request returns `emailDispatched=false`. `devCode` is returned only when `EDGEMINT_OTP_EXPOSE_DEV_CODE=true` in `development`/`test`; settings reject it in `staging`/`production`. Customer portal `LoginPage.vue` and worker `WorkerEmailAuthClient` use the 3-step flow.
+
+**Evidence:**
+- Source: `src/backend/edgemint/dev/email_otp.py`, `src/backend/edgemint/services/api_gateway.py`, `src/backend/edgemint/building_blocks/settings.py`, `compose.backend.yaml`, `tools/generate_compose_backend.py`, `.env.docker.example`, `src/apps/customer-portal/src/pages/LoginPage.vue`, `src/apps/worker/lib/api/worker_email_auth_client.dart`, `src/apps/worker/lib/ui/worker_login_screen.dart`
+- Docs: `docs/modules/auth-and-accounts.md`
+- Tests: `src/backend/tests/dev/test_email_otp.py`, `src/apps/worker/test/ui/worker_email_login_test.dart`, `src/apps/customer-portal/src/App.test.js`
+- Commands (2026-12-01, Python 3.13.18 from `src/backend/uv.lock` plus `jsonschema==4.26.0`, run from `src/backend` so the developer `.env` database URL is not loaded): `PYTHONPATH=. python -m pytest -q tests/dev/test_email_otp.py tests/dev/test_account_audience.py tests/security/test_api_gateway_auth.py tests/operations tests/workers/test_worker_account_link.py tests/workers/test_worker_app_events.py tests/billing tests/dev/test_customer_fibon_store.py tests/tasks/test_catalog_closure.py` → 181 passed, 6 skipped (PostgreSQL not available), 1 failed (`test_catalog_sync_has_56_entries_with_complete_metadata`, pre-existing: catalog has 59 types). Worker (Flutter 3.44.0) `flutter test test/ui/worker_email_login_test.dart test/api/worker_account_link_client_test.dart` → 15 passed, 1 failed (`signed-in profile can sign out`, pre-existing per P9-AUDIT-11). Customer portal (Node 24.21.0, fresh install in a scratch copy because `package-lock.json` pins non-existent `tinyrainbow@4.0.0`) `vitest run` → 49 passed; `vite build` passed.
+
+**Known gaps:** no OpenAPI/DSL contract for `/auth/email-*` (`docs/modules/CONFLICTS.md` C-04); OTP challenges, sign-up grants and password lockout are process memory (C-02); one fixed password salt (C-03); the public deployment runs with `EDGEMINT_ENVIRONMENT=development` (C-01).
+
+### P9-AUDIT-13 — Background removal withdrawn end to end
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — deterministic tests pass; rejection through the live portal or API was not exercised.
+
+**Scope:** Commit `17ee4d7` stopped registering `RemoveBackgroundHandler` (the APK has no segmentation runtime), but the catalog still marked `image.remove_background` executable, so tasks were admitted and waited for a phone that could never claim them. The catalog (`src/shared/task-types/catalog.json`) and retry matrix (`dsl/policies/retry/task-retry-matrix-v1.yaml`) now mark it `executable: false` / `retryClass: no_retry`; `tools/generate_retry_policy_matrix.py` classifies it the same way. `validate_queue_admission` rejects it with `422 TASK_TYPE_NOT_EXECUTABLE`, the retry policy resolves `NO_RETRY`, and the customer-portal type picker hides non-executable types. The worker route test now requires every executable catalog ID to have a handler registered in the APK. Mapper, resource envelope, golden fixture and validator are unchanged for re-enabling later.
+
+**Evidence:**
+- Source: `src/shared/task-types/catalog.json`, `dsl/policies/retry/task-retry-matrix-v1.yaml`, `tools/generate_retry_policy_matrix.py`, `src/apps/customer-portal/src/config/taskTypeCatalog.js`, `src/apps/worker/lib/tasks/mobile_task_dispatcher.dart` (`17ee4d7`)
+- Tests: `src/backend/tests/tasks/test_catalog_closure.py` (`test_task_type_without_worker_runtime_is_rejected_at_admission`, control `test_executable_image_task_still_admitted`), `src/apps/worker/test/tasks/task_type_route_regression_test.dart`, `src/apps/customer-portal/src/config/taskTypeCatalog.test.js`
+- Commands (2026-12-01): each new test fails against the HEAD catalog and passes after the change (backend: `assert True is False` on HEAD; worker: `catalog executable IDs that no handler in this APK can run: [image.remove_background]` on HEAD; portal: 1 failed on HEAD). Backend catalog/routing/vision tests: 6 failures identical to HEAD (all from the 56 vs 59 catalog count). Worker `flutter analyze`: no errors, nothing in changed files; `flutter test test/tasks test/runtime/execution_plan_runner_test.dart test/runtime/model_runtime_manager_test.dart test/runtime/worker_session_lifecycle_test.dart test/runtime/assignment_coordinator_test.dart test/runtime/checkpoint_manager_test.dart` → 96 passed, 1 failed (`emits monotonic progress events for multi-stage summarize plan`, pre-existing per P9-AUDIT-11). `tools/validate_dsl.py` and `tools/validate_catalog_closure.py`: same error set as HEAD.
+
+**Known gaps:** `tools/generate_retry_policy_matrix.py` cannot be run: its inventory (`plan/evidence/phase-00-catalog-inventory.json`) has 56 types and the catalog has 59 (`KeyError: 'document.classify'`), so the two generated files were edited by hand to match the generator rule.
+
+### P9-AUDIT-14 — Portals on their own domains (commit 92f0c50)
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — configuration only; no automated test exists and the live domains were not checked in this session.
+
+**Scope:** Marketing site links to `https://app.fibonai.app` instead of a raw IP; customer-portal and operations-portal nginx resolve backend containers per request (`resolver 127.0.0.11`); the operations portal proxies `/auth/` to api-gateway so admin sign-in stays same-origin under its CSP.
+
+**Evidence:**
+- Source: `src/apps/customer-portal/nginx.conf`, `src/apps/operations-portal/nginx.conf`, `src/apps/marketing-site/src/config/env.js`, `src/apps/marketing-site/.env.example`
+- Docs: `docs/modules/portals-and-domains.md`
+- Tests: none (gap)

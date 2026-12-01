@@ -2,8 +2,8 @@
   "status": "failed",
   "test": "catalog-closure-sync",
   "catalogTaskCount": 59,
-  "executableCount": 59,
-  "nonExecutableCount": 0,
+  "executableCount": 58,
+  "nonExecutableCount": 1,
   "metadataIncompleteCount": 0,
   "dslContractCompleteCount": 57,
   "goldenFixtureCount": 56,
@@ -13,6 +13,8 @@
     "document.summarize",
     "text.direct"
   ],
-  "nonExecutableTaskTypes": [],
+  "nonExecutableTaskTypes": [
+    "image.remove_background"
+  ],
   "metadataIncomplete": []
 }

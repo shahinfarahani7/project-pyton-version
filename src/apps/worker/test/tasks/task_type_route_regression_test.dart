@@ -323,9 +323,13 @@ void main() {
       }
 
       final unmappedCatalog = <String>[];
+      final withoutHandler = <String>[];
       for (final id in executableIds) {
-        if (TaskTypeMapper.toV1(id) == null) {
+        final v1 = TaskTypeMapper.toV1(id);
+        if (v1 == null) {
           unmappedCatalog.add(id);
+        } else if (dispatcher.handlerFor(v1) == null) {
+          withoutHandler.add(id);
         }
       }
       expect(
@@ -333,6 +337,12 @@ void main() {
         isEmpty,
         reason: 'catalog executable IDs with no worker mapper: $unmappedCatalog',
       );
+      expect(
+        withoutHandler,
+        isEmpty,
+        reason: 'catalog executable IDs that no handler in this APK can run: $withoutHandler',
+      );
+      expect(executableIds, isNot(contains('image.remove_background')));
 
       expect(
         executableIds,

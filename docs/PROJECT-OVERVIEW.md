@@ -67,10 +67,10 @@ The worker app currently executes these pipelines (see [`task_type_mapper.dart`]
 | `text.summarize / classify / direct` | Summaries, labels, direct prompts on text | On-device LLM |
 | `vision.analyze.v1` | Image classification, safety/moderation, catalog tagging | Vision pipeline |
 | `quality.document_image`, `quality.blurry_image`, `catalog.duplicate_image` | Image quality and duplicate checks | Local image analysis |
-| `image.remove_background.v1` | Background removal | Local image model |
+| `image.remove_background.v1` | Background removal — **not offered since worker 5.0.10**: the APK has no segmentation runtime, so the handler is not registered and the catalog marks the type non-executable (task creation returns `TASK_TYPE_NOT_EXECUTABLE`) | — |
 
 - **On-device LLM baseline:** Qwen2.5 0.5B Instruct (~547 MB) via `flutter_gemma` / MediaPipe on CPU, with a ~1280-token working context. Longer inputs are chunked before they reach the model.
-- **Catalog:** the backend catalog lists **56 task types**. Many map onto the pipelines above; not every catalog entry has its own dedicated handler.
+- **Catalog:** the backend catalog lists **59 task types** (56 with complete contracts; see [modules/CONFLICTS.md](modules/CONFLICTS.md) C-12). Many map onto the pipelines above; not every catalog entry has its own dedicated handler.
 - **One heavy model per phone** by default (plus OCR and tiny specialists), to keep storage low. The scheduler prefers sending tasks to phones that already have the right model.
 
 ---
@@ -126,7 +126,10 @@ This is the honest picture. Keep it updated when status changes.
 | Area | Status |
 | --- | --- |
 | Architecture & contracts | Frozen at v2; detailed and complete as a target |
-| Implementation plan | [plan/TODO.md](../plan/TODO.md) marks all 225 planned tasks done (last updated 2026-09-13) |
+| Implementation plan | [plan/TODO.md](../plan/TODO.md) marks all 232 planned tasks done (last updated 2026-12-01); several recent features are IMPLEMENTED_DEV_ONLY and some have no plan task |
+| Accounts and sign-in | Local email accounts (3-step sign-up with emailed code), separate app and portal accounts — development BFF only; Cognito OIDC not implemented. See [modules/auth-and-accounts.md](modules/auth-and-accounts.md) |
+| Portal credit | FIBON wallets (monthly free + paid), Stripe Checkout top-ups in USD, admin grants — conflicts with the EUR / token-disabled decisions. See [modules/fibon-credit-and-billing.md](modules/fibon-credit-and-billing.md) |
+| Open logical conflicts | [modules/CONFLICTS.md](modules/CONFLICTS.md) |
 | Production certification | **Not certified.** `tools/production_gate.py` requires real signed environment evidence (deployments, restore tests, security tests) that does not exist yet |
 | Live OCR accuracy | **Unproven** on real receipts; schema/model readiness is not accuracy |
 | Real-time delivery | Target is WebSocket; parts of the worker flow have used HTTP polling — verify before claiming |
@@ -150,6 +153,7 @@ This is the honest picture. Keep it updated when status changes.
 | If you want… | Read |
 | --- | --- |
 | Plain-language overview (this page) | [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) |
+| **Per-module map (read this before changing one area)** | [modules/README.md](modules/README.md) · conflicts: [modules/CONFLICTS.md](modules/CONFLICTS.md) |
 | **Business model (white paper; English / فارسی)** | [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md) · [.fa.md](business/FibonAI-Business-Model.fa.md) |
 | **Business analyst brief (send to BA)** | [business-analyst/FibonAI-Business-Analyst-Brief.md](business-analyst/FibonAI-Business-Analyst-Brief.md) |
 | The full target architecture | [EDGE-MINT-TARGET-ARCHITECTURE-v2.md](EDGE-MINT-TARGET-ARCHITECTURE-v2.md) |

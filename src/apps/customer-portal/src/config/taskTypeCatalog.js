@@ -122,14 +122,17 @@ export function formatTaskType(value, locale) {
  */
 export function filterTaskTypeCategories(query, locale) {
   const normalized = query.trim().toLocaleLowerCase();
-  if (!normalized) {
-    return taskTypeCategories;
-  }
 
   return taskTypeCategories
     .map((category) => {
       const categoryHaystack = `${category.id} ${category.labelEn} ${category.labelFa}`.toLocaleLowerCase();
       const types = category.types.filter((entry) => {
+        if (entry.executable === false) {
+          return false;
+        }
+        if (!normalized) {
+          return true;
+        }
         const haystack = `${entry.value} ${entry.labelEn} ${entry.labelFa} ${categoryHaystack}`;
         return haystack.toLocaleLowerCase().includes(normalized);
       });

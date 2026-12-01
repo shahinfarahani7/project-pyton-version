@@ -1,7 +1,7 @@
 # EdgeMint Architecture Implementation TODO
 
 > **Authority:** [docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md) (supersedes v1)
-> **Last updated:** 2026-11-29
+> **Last updated:** 2026-12-01
 > **Rule:** After completing any task, update this file and the matching phase file in the same session (see .cursor/rules/architecture-plan-todo.mdc).
 
 ## Summary
@@ -17,9 +17,9 @@
 | 6 — Adaptive Execution | 14 | 14 | 0 | 0 |
 | 7 — Production Proof | 28 | 28 | 0 | 0 |
 | 8 — v2 Audit Integration | 31 | 31 | 0 | 0 |
-| 9 — Audit Remediation | 11 | 11 | 0 | 0 |
+| 9 — Audit Remediation | 14 | 14 | 0 | 0 |
 | **Total (Phase 0–7)** | **187** | **187** | **0** | **0** |
-| **Total (incl. Phase 8–9)** | **229** | **229** | **0** | **0** |
+| **Total (incl. Phase 8–9)** | **232** | **232** | **0** | **0** |
 
 ## Dependency notes
 
@@ -280,3 +280,6 @@
 - [x] **P9-AUDIT-09** — Worker app diagnostic events and operations Logs page (incl. model lifecycle) — evidence: `database/sql/048_worker_app_events.sql`, `dsl/operation-contracts/uploadWorkerAppEvents.yaml`, `src/backend/tests/workers/test_worker_app_events.py`, `src/apps/worker/test/runtime/worker_event_recorder_test.dart`, `src/apps/worker/test/runtime/worker_model_lifecycle_events_test.dart`, `src/apps/operations-portal/src/pages/WorkerLogsPage.test.js` (IMPLEMENTED_DEV_ONLY; device upload and PostgreSQL queries NOT_RUN)
 - [x] **P9-AUDIT-10** — Separate app and portal accounts (one audience per email; app sessions rejected by portal, operations handoff and portal admin lookup; phones linked to the app account) — evidence: `database/sql/049_account_audience.sql`, `database/sql/050_worker_device_account_link.sql`, `dsl/operation-contracts/linkWorkerAccount.yaml` (OP-143), `src/backend/tests/dev/test_account_audience.py`, `src/backend/tests/workers/test_worker_account_link.py`, `src/apps/worker/test/api/worker_account_link_client_test.dart` (IMPLEMENTED_DEV_ONLY; live phone link NOT_RUN)
 - [x] **P9-AUDIT-11** — Portal FIBON in Postgres (monthly free + paid wallets), Stripe Checkout top-ups, admin grants and Settings page — evidence: `database/sql/051_fibon_wallets.sql`, `src/backend/tests/billing/test_fibon_postgres.py` (5 passed on a scratch PostgreSQL 18 database migrated 001–051), `src/backend/tests/dev/test_customer_fibon_store.py`, `src/backend/tests/billing/test_platform_settings.py`, `src/backend/tests/billing/test_stripe_checkout.py`, `src/backend/tests/operations/test_fibon_admin_endpoints.py`, `src/apps/operations-portal/src/pages/FibonAdminPages.test.js`, `src/apps/customer-portal/src/pages/BillingPage.test.js` (IMPLEMENTED_DEV_ONLY; live Stripe payment NOT_RUN — keys not configured)
+- [x] **P9-AUDIT-12** — Email-verified 3-step sign-up (code → grant → password), SMTP delivery config, opt-in dev code (commits `08a6125`, `8d4bb96`) — evidence: `src/backend/tests/dev/test_email_otp.py`, `src/apps/worker/test/ui/worker_email_login_test.dart`, `src/apps/customer-portal/src/App.test.js`, `docs/modules/auth-and-accounts.md` (IMPLEMENTED_DEV_ONLY; live SMTP delivery NOT_RUN; no OpenAPI contract — `docs/modules/CONFLICTS.md` C-04)
+- [x] **P9-AUDIT-13** — Background removal withdrawn end to end: worker stops registering `RemoveBackgroundHandler` (`17ee4d7`); catalog and retry matrix mark `image.remove_background` non-executable so task creation rejects it with `TASK_TYPE_NOT_EXECUTABLE` — evidence: `src/backend/tests/tasks/test_catalog_closure.py`, `src/apps/worker/test/tasks/task_type_route_regression_test.dart`, `src/apps/customer-portal/src/config/taskTypeCatalog.test.js` (IMPLEMENTED_DEV_ONLY; live portal/API rejection NOT_RUN)
+- [x] **P9-AUDIT-14** — Customer and operations portals on their own domains; operations nginx proxies `/auth/` (commit `92f0c50`) — evidence: `src/apps/customer-portal/nginx.conf`, `src/apps/operations-portal/nginx.conf`, `docs/modules/portals-and-domains.md` (IMPLEMENTED_DEV_ONLY; no automated test; live domains not verified)

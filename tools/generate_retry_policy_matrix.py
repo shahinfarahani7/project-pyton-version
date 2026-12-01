@@ -13,6 +13,9 @@ MATRIX = ROOT / "dsl" / "policies" / "retry" / "task-retry-matrix-v1.yaml"
 
 _FLEX_NO_CONTRACT = frozenset()
 
+# The worker APK ships no runtime for these types, so no phone can claim them.
+_NO_WORKER_RUNTIME = frozenset({"image.remove_background"})
+
 _STRONGER_WORKER = frozenset(
     {
         "text.summarize",
@@ -49,7 +52,7 @@ _STRONGER_WORKER = frozenset(
 
 
 def classify_task(task_type: str, detail: str) -> tuple[str, bool]:
-    if task_type in _FLEX_NO_CONTRACT or detail == "flex_no_contract":
+    if task_type in _FLEX_NO_CONTRACT or task_type in _NO_WORKER_RUNTIME or detail == "flex_no_contract":
         return "no_retry", False
     if task_type in _STRONGER_WORKER:
         return "stronger_worker", True

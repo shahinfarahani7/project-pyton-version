@@ -97,10 +97,9 @@ spec:
     qualityFailureRetryClass: stronger_worker
     maxAutomaticRetries: 2
   - taskType: image.remove_background
-    retryClass: immediate_other_worker
-    executable: true
-    qualityFailureRetryClass: stronger_worker
-    maxAutomaticRetries: 2
+    retryClass: no_retry
+    executable: false
+    qualityFailureRetryClass: no_retry
   - taskType: llm.ai_tag_validation
     retryClass: stronger_worker
     executable: true
