@@ -361,7 +361,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Development code: 123456'), findsOneWidget);
+    expect(find.byKey(const Key('worker-login-otp-group-0')), findsOneWidget);
+    expect(find.byKey(const Key('worker-login-otp-group-1')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('worker-login-otp-group-0')),
+        matching: find.byKey(const Key('worker-login-otp-cell-2')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('worker-login-otp-group-1')),
+        matching: find.byKey(const Key('worker-login-otp-cell-3')),
+      ),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('worker-login-otp')), '123456');
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('worker-login-otp-cell-0')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('worker-login-otp-cell-5')),
+        matching: find.text('6'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('worker-login-submit')));
     await tester.pumpAndSettle();
 

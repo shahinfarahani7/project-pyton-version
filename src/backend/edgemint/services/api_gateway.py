@@ -118,6 +118,17 @@ class EmailSignupCompleteRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class PasswordResetGrantResponse(BaseModel):
+    resetToken: str
+    expiresInSeconds: int
+
+
+class PasswordResetCompleteRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    resetToken: str = Field(min_length=16, max_length=200)
+    password: str = Field(min_length=1, max_length=128)
+
+
 def _require_local_bff() -> None:
     if settings.environment not in {"development", "test"}:
         raise HTTPException(503, "OIDC_BFF_NOT_CONFIGURED")
@@ -419,6 +430,100 @@ async def complete_email_signup(
         principal_id=identity.principal_id,
         workspace_id=identity.workspace_id,
         details={"method": "email_signup"},
+        role=identity.role,
+        email=normalized,
+        audience=identity.audience,
+    )
+
+
+@app.post(
+    "/auth/email-password/reset",
+    response_model=EmailOtpChallengeResponse,
+    response_model_exclude_none=True,
+    status_code=202,
+    tags=["auth"],
+)
+async def request_email_password_reset(
+    payload: EmailOtpChallengeRequest, request: Request
+) -> EmailOtpChallengeResponse:
+    """Email a reset code. The new password is set by ``/auth/email-password/reset/complete``."""
+    _require_local_bff()
+    from edgemint.dev.email_otp import EmailOtpError, hydrate_local_accounts, request_password_reset_otp
+
+    await hydrate_local_accounts()
+    try:
+        issued = await run_in_threadpool(
+            request_password_reset_otp,
+            payload.email,
+            audience=_request_audience(request),
+            send=lambda recipient, code: _try_send_otp(recipient, code, "reset"),
+        )
+    except EmailOtpError as exc:
+        raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
+    return _challenge_response(issued)
+
+
+@app.post("/auth/email-password/reset/verify", response_model=PasswordResetGrantResponse, tags=["auth"])
+async def verify_email_password_reset(
+    payload: EmailOtpVerifyRequest, request: Request
+) -> PasswordResetGrantResponse:
+    _require_local_bff()
+    from edgemint.dev.email_otp import EmailOtpError, hydrate_local_accounts, verify_password_reset_otp
+
+    await hydrate_local_accounts()
+    try:
+        grant = verify_password_reset_otp(
+            payload.challengeId,
+            payload.email,
+            payload.code,
+            audience=_request_audience(request),
+        )
+    except EmailOtpError as exc:
+        raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
+    return PasswordResetGrantResponse(resetToken=grant.token, expiresInSeconds=grant.expires_in_seconds)
+
+
+@app.post("/auth/email-password/reset/complete", response_model=SessionResponse, tags=["auth"])
+async def complete_email_password_reset(
+    payload: PasswordResetCompleteRequest,
+    request: Request,
+    response: Response,
+) -> SessionResponse:
+    _require_local_bff()
+    from edgemint.dev.email_otp import (
+        EmailOtpError,
+        complete_password_reset,
+        hydrate_local_accounts,
+        normalize_email,
+        password_hash_of,
+        persist_local_password,
+        revert_local_password,
+    )
+
+    await hydrate_local_accounts()
+    try:
+        normalized = normalize_email(payload.email)
+        previous = password_hash_of(normalized)
+        identity = complete_password_reset(
+            normalized,
+            payload.resetToken,
+            payload.password,
+            audience=_request_audience(request),
+        )
+    except EmailOtpError as exc:
+        raise_auth_error(exc.code, status=exc.status, detail=exc.detail)
+    try:
+        await persist_local_password(normalized)
+    except Exception:
+        if previous is not None:
+            revert_local_password(normalized, previous)
+        raise HTTPException(503, "LOCAL_PASSWORD_RESET_UNAVAILABLE") from None
+    return await _issue_browser_session(
+        response,
+        request,
+        principal_id=identity.principal_id,
+        workspace_id=identity.workspace_id,
+        details={"method": "email_password_reset"},
         role=identity.role,
         email=normalized,
         audience=identity.audience,

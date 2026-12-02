@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../worker_app_controller.dart';
+import 'login_secret_blocks.dart';
 import 'worker_app_update_card.dart';
 import 'worker_theme.dart';
 
@@ -351,17 +352,7 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                               ),
                             ),
                           const SizedBox(height: 8),
-                          TextField(
-                            key: const Key('worker-login-otp'),
-                            controller: _code,
-                            keyboardType: TextInputType.number,
-                            autofillHints: const [AutofillHints.oneTimeCode],
-                            maxLength: 6,
-                            decoration: const InputDecoration(
-                              labelText: '6-digit code',
-                              counterText: '',
-                            ),
-                          ),
+                          _CodeEntry(controller: _code),
                         ],
                         if (_error != null) ...[
                           const SizedBox(height: 12),
@@ -445,6 +436,133 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       return _verifyCode();
     }
     return _requestCode();
+  }
+}
+
+/// Six-digit sign-in code, one cell per character.
+/// Six characters group as 3 + 3.
+class _CodeEntry extends StatelessWidget {
+  const _CodeEntry({required this.controller});
+
+  final TextEditingController controller;
+
+  static const length = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final digits = value.text;
+        final sizes = characterBlockSizes(length);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '6-digit code',
+              style: TextStyle(
+                color: WorkerColors.onSurfaceVariant,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                const SizedBox(height: 48),
+                Positioned.fill(
+                  child: TextField(
+                    key: const Key('worker-login-otp'),
+                    controller: controller,
+                    keyboardType: TextInputType.number,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    maxLength: length,
+                    style: const TextStyle(color: Colors.transparent, height: 1),
+                    cursorColor: Colors.transparent,
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      filled: true,
+                      fillColor: Colors.transparent,
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                IgnorePointer(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Row(
+                      key: const Key('worker-login-otp-blocks'),
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var group = 0; group < sizes.length; group++) ...[
+                          if (group > 0) const SizedBox(width: 14),
+                          Row(
+                            key: Key('worker-login-otp-group-$group'),
+                            children: [
+                              for (var offset = 0; offset < sizes[group]; offset++) ...[
+                                if (offset > 0) const SizedBox(width: 6),
+                                _CodeCell(
+                                  index:
+                                      sizes
+                                          .take(group)
+                                          .fold(0, (sum, size) => sum + size) +
+                                      offset,
+                                  digits: digits,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CodeCell extends StatelessWidget {
+  const _CodeCell({required this.index, required this.digits});
+
+  final int index;
+  final String digits;
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = index < digits.length;
+    final active = index == digits.length && digits.length < _CodeEntry.length;
+    return Container(
+      key: Key('worker-login-otp-cell-$index'),
+      width: 40,
+      height: 48,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: WorkerColors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: active ? WorkerColors.primary : WorkerColors.outlineVariant,
+        ),
+      ),
+      child: Text(
+        filled ? digits[index] : '',
+        style: const TextStyle(
+          color: WorkerColors.onSurface,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }
 

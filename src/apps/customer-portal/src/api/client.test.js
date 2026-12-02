@@ -25,6 +25,14 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage({ detail: 'INPUT_IMAGE_REQUIRED' })).toBe('INPUT_IMAGE_REQUIRED');
   });
 
+  it('explains an empty gateway failure instead of a blank request failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })));
+    await expect(
+      fetchJson('/auth/email-password/reset', { method: 'POST', body: { email: 'person@example.com' } }),
+    ).rejects.toThrow('The server is unavailable. Start the API and try again.');
+    vi.unstubAllGlobals();
+  });
+
   it('reads validation error arrays', () => {
     expect(
       apiErrorMessage({

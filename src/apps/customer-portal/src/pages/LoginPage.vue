@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 
 import { authApi } from '../api/client';
 import BrandLockup from '../components/BrandLockup.vue';
+import OtpCodeInput from '../components/OtpCodeInput.vue';
 import { useSession } from '../auth/session';
 import { t } from '../i18n';
 import { trackEvent } from '../telemetry';
@@ -11,7 +12,7 @@ import { trackEvent } from '../telemetry';
 const session = useSession();
 const router = useRouter();
 
-const email = ref('dev-user@edgemint.local');
+const email = ref('');
 const password = ref('');
 const code = ref('');
 const challengeId = ref('');
@@ -24,6 +25,7 @@ const submitting = ref(false);
 const showPassword = ref(false);
 const confirmPassword = ref('');
 const signupToken = ref('');
+const resetToken = ref('');
 
 function redirectTarget() {
   const redirect = router.currentRoute.value.query.redirect;
@@ -81,6 +83,7 @@ function changeEmail() {
   devCode.value = '';
   challengeId.value = '';
   signupToken.value = '';
+  resetToken.value = '';
   error.value = '';
 }
 
@@ -96,9 +99,6 @@ function showSignUp() {
   password.value = '';
   confirmPassword.value = '';
   showPassword.value = false;
-  if (email.value.trim().toLowerCase() === 'dev-user@edgemint.local') {
-    email.value = '';
-  }
 }
 
 function showSignIn() {
@@ -107,13 +107,25 @@ function showSignIn() {
   challengeId.value = '';
   devCode.value = '';
   signupToken.value = '';
+  resetToken.value = '';
   error.value = '';
   password.value = '';
   confirmPassword.value = '';
   showPassword.value = false;
-  if (!email.value.trim()) {
-    email.value = 'dev-user@edgemint.local';
-  }
+}
+
+function showReset() {
+  mode.value = 'reset';
+  step.value = 'email';
+  error.value = '';
+  password.value = '';
+  confirmPassword.value = '';
+  showPassword.value = false;
+  code.value = '';
+  challengeId.value = '';
+  devCode.value = '';
+  signupToken.value = '';
+  resetToken.value = '';
 }
 
 async function signUp() {
@@ -192,6 +204,82 @@ async function completeSignUp() {
   }
 }
 
+async function requestReset() {
+  error.value = '';
+  const address = email.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+    error.value = t('login.invalidEmail');
+    return;
+  }
+  submitting.value = true;
+  try {
+    trackEvent('portal.password_reset.request');
+    const issued = await session.requestPasswordReset({ email: address });
+    challengeId.value = issued.challengeId;
+    devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
+    code.value = '';
+    resetToken.value = '';
+    step.value = 'reset-code';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t('login.resetFailed');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function confirmReset() {
+  error.value = '';
+  const value = code.value.trim();
+  if (!/^\d{6}$/.test(value)) {
+    error.value = t('login.invalidCode');
+    return;
+  }
+  submitting.value = true;
+  try {
+    trackEvent('portal.password_reset.confirm');
+    const grant = await session.confirmPasswordReset({
+      email: email.value.trim(),
+      challengeId: challengeId.value,
+      code: value,
+    });
+    resetToken.value = grant.resetToken;
+    devCode.value = '';
+    password.value = '';
+    confirmPassword.value = '';
+    step.value = 'reset-password';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t('login.resetFailed');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function completeReset() {
+  error.value = '';
+  if (password.value.length < 8) {
+    error.value = t('login.shortPassword');
+    return;
+  }
+  if (password.value !== confirmPassword.value) {
+    error.value = t('login.passwordMismatch');
+    return;
+  }
+  submitting.value = true;
+  try {
+    trackEvent('portal.password_reset.password');
+    await session.completePasswordReset({
+      email: email.value.trim(),
+      resetToken: resetToken.value,
+      password: password.value,
+    });
+    await router.replace(redirectTarget());
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t('login.resetFailed');
+  } finally {
+    submitting.value = false;
+  }
+}
+
 async function signInWithPassword() {
   error.value = '';
   const address = email.value.trim();
@@ -244,8 +332,8 @@ async function signInWithPassword() {
       </section>
       <section class="md-card login-panel">
         <header class="login-panel__header">
-          <h2 class="page-title">{{ mode === 'signup' ? t('login.signupTitle') : t('login.title') }}</h2>
-          <p class="login-note">{{ mode === 'signup' ? t('login.signupNote') : t('login.note') }}</p>
+          <h2 class="page-title">{{ mode === 'signup' ? t('login.signupTitle') : mode === 'reset' ? t('login.resetTitle') : t('login.title') }}</h2>
+          <p class="login-note">{{ mode === 'signup' ? t('login.signupNote') : mode === 'reset' ? t('login.resetNote') : t('login.note') }}</p>
         </header>
         <div v-if="mode === 'signin'" class="login-methods" role="group" :aria-label="t('login.methodLabel')">
           <button
@@ -281,18 +369,7 @@ async function signInWithPassword() {
           </p>
           <label class="md-field">
             {{ t('login.otp') }}
-            <input
-              v-model="code"
-              class="md-input login-otp"
-              type="text"
-              name="one-time-code"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              maxlength="6"
-              pattern="\d{6}"
-              required
-              data-testid="login-signup-otp"
-            />
+            <OtpCodeInput v-model="code" test-id="login-signup-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
           <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-verify" :disabled="submitting">
@@ -394,6 +471,111 @@ async function signInWithPassword() {
           </div>
         </form>
         <form
+          v-else-if="mode === 'reset' && step === 'reset-code'"
+          class="login-form"
+          data-testid="login-reset-code-form"
+          @submit.prevent="confirmReset"
+        >
+          <p class="login-note">{{ t('login.resetCodeSent', { email }) }}</p>
+          <p v-if="devCode" class="login-dev-code" data-testid="login-dev-code">
+            {{ t('login.devCode', { code: devCode }) }}
+          </p>
+          <label class="md-field">
+            {{ t('login.otp') }}
+            <OtpCodeInput v-model="code" test-id="login-reset-otp" />
+          </label>
+          <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-reset-verify" :disabled="submitting">
+            {{ t('login.confirmEmail') }}
+          </button>
+          <div class="login-form__links">
+            <button type="button" class="md-btn md-btn-text" data-testid="login-reset-resend" :disabled="submitting" @click="requestReset">
+              {{ t('login.resend') }}
+            </button>
+            <button type="button" class="md-btn md-btn-text" data-testid="login-reset-back" @click="changeEmail">
+              {{ t('login.changeEmail') }}
+            </button>
+          </div>
+        </form>
+        <form
+          v-else-if="mode === 'reset' && step === 'reset-password'"
+          class="login-form"
+          data-testid="login-reset-password-form"
+          @submit.prevent="completeReset"
+        >
+          <p class="login-note">{{ t('login.resetPasswordNote', { email }) }}</p>
+          <label class="md-field">
+            {{ t('login.password') }}
+            <span class="login-field-control">
+              <input
+                v-model="password"
+                class="md-input"
+                :type="showPassword ? 'text' : 'password'"
+                name="new-password"
+                autocomplete="new-password"
+                required
+                data-testid="login-password"
+              />
+              <button
+                type="button"
+                class="login-field-toggle"
+                :aria-label="showPassword ? t('login.hidePassword') : t('login.showPassword')"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+              </button>
+            </span>
+            <ul class="login-password-rules" data-testid="login-password-rules">
+              <li :class="{ 'is-met': password.length >= 8 }">{{ t('login.ruleLength') }}</li>
+            </ul>
+          </label>
+          <label class="md-field">
+            {{ t('login.confirmPassword') }}
+            <input
+              v-model="confirmPassword"
+              class="md-input"
+              :type="showPassword ? 'text' : 'password'"
+              name="confirm-password"
+              autocomplete="new-password"
+              required
+              data-testid="login-confirm-password"
+            />
+            <ul class="login-password-rules" data-testid="login-confirm-rules">
+              <li :class="{ 'is-met': confirmPassword.length > 0 && confirmPassword === password }">
+                {{ t('login.ruleMatch') }}
+              </li>
+            </ul>
+          </label>
+          <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-reset-complete" :disabled="submitting">
+            {{ t('login.savePassword') }}
+          </button>
+        </form>
+        <form
+          v-else-if="mode === 'reset'"
+          class="login-form"
+          data-testid="login-reset-form"
+          @submit.prevent="requestReset"
+        >
+          <label class="md-field">
+            {{ t('login.email') }}
+            <input
+              v-model="email"
+              class="md-input"
+              type="email"
+              name="email"
+              autocomplete="username"
+              required
+              data-testid="login-email"
+            />
+          </label>
+          <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-reset-submit" :disabled="submitting">
+            {{ t('login.requestCode') }}
+          </button>
+        </form>
+        <form
           v-else-if="method === 'password'"
           class="login-form"
           data-testid="login-password-form"
@@ -434,9 +616,6 @@ async function signInWithPassword() {
               </button>
             </span>
           </label>
-          <p class="login-dev-code" data-testid="login-dev-password">
-            {{ t('login.devPassword') }}
-          </p>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
           <button type="submit" class="md-btn md-btn-filled" data-testid="login-password-submit" :disabled="submitting">
             {{ t('login.verify') }}
@@ -477,18 +656,7 @@ async function signInWithPassword() {
           </p>
           <label class="md-field">
             {{ t('login.otp') }}
-            <input
-              v-model="code"
-              class="md-input login-otp"
-              type="text"
-              name="one-time-code"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              maxlength="6"
-              pattern="\d{6}"
-              required
-              data-testid="login-otp"
-            />
+            <OtpCodeInput v-model="code" test-id="login-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
           <button type="submit" class="md-btn md-btn-filled" data-testid="login-verify" :disabled="submitting">
@@ -503,9 +671,22 @@ async function signInWithPassword() {
             </button>
           </div>
         </form>
-        <div v-if="mode === 'signin' && (method === 'password' || step === 'email')" class="login-form__links">
+        <div v-if="mode === 'signin' && method === 'password'" class="login-form__links">
+          <button type="button" class="md-btn md-btn-text" data-testid="login-show-reset" @click="showReset">
+            {{ t('login.forgotPassword') }}
+          </button>
           <button type="button" class="md-btn md-btn-text" data-testid="login-show-signup" @click="showSignUp">
             {{ t('login.createAccount') }}
+          </button>
+        </div>
+        <div v-else-if="mode === 'signin' && step === 'email'" class="login-form__links">
+          <button type="button" class="md-btn md-btn-text" data-testid="login-show-signup" @click="showSignUp">
+            {{ t('login.createAccount') }}
+          </button>
+        </div>
+        <div v-else-if="mode === 'reset' && step === 'email'" class="login-form__links">
+          <button type="button" class="md-btn md-btn-text" data-testid="login-reset-cancel" @click="showSignIn">
+            {{ t('login.haveAccount') }}
           </button>
         </div>
       </section>

@@ -85,6 +85,8 @@ async function renderApp(initialRoute = '/login') {
 
 afterEach(() => {
   resetSession();
+  sessionStorage.clear();
+  document.body.classList.remove('fn-bonus-open');
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
@@ -158,6 +160,22 @@ describe('customer-portal shell', () => {
     expect(document.querySelector('[data-testid="login-email"]')).toBeTruthy();
   });
 
+  it('tells the user about the 1500 FIBON bonus after sign-in', async () => {
+    vi.stubGlobal('fetch', otpFetchMock());
+    const { wrapper } = await renderApp('/login');
+    await submitEmailOtp(wrapper);
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="welcome-bonus"]').exists()).toBe(true);
+    });
+    expect(wrapper.get('#welcome-bonus-title').text()).toBe('We added 1,500 FIBON to your account');
+    expect(wrapper.text()).toContain('1,500');
+    expect(wrapper.text()).toContain('FIBON');
+    await wrapper.get('[data-testid="welcome-bonus-continue"]').trigger('click');
+    expect(wrapper.find('[data-testid="welcome-bonus"]').exists()).toBe(false);
+    expect(sessionStorage.getItem('edgemint.welcome-bonus')).toBe('seen');
+    expect(document.body.classList.contains('fn-bonus-open')).toBe(false);
+  });
+
   it('redirects authenticated users away from login after email OTP', async () => {
     vi.stubGlobal('fetch', otpFetchMock());
 
@@ -210,6 +228,11 @@ describe('customer-portal shell', () => {
       }),
     );
     const { wrapper } = await renderApp('/login');
+    expect(wrapper.get('[data-testid="login-email"]').element.value).toBe('');
+    expect(wrapper.find('[data-testid="login-dev-password"]').exists()).toBe(false);
+    expect(document.body.textContent).not.toContain('Development password');
+    expect(document.body.textContent).not.toContain('dev-user@edgemint.local');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
     await wrapper.get('[data-testid="login-password"]').setValue('edgemint-dev');
     await wrapper.get('[data-testid="login-password-form"]').trigger('submit');
     await vi.waitFor(() => {
@@ -250,6 +273,7 @@ describe('customer-portal shell', () => {
       }),
     );
     const { wrapper } = await renderApp('/login');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
     await wrapper.get('[data-testid="login-password"]').setValue('edgemint-dev');
     await wrapper.get('[data-testid="login-password-form"]').trigger('submit');
     await vi.waitFor(() => {
@@ -283,6 +307,7 @@ describe('customer-portal shell', () => {
       }),
     );
     const { wrapper } = await renderApp('/login');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
     await wrapper.get('[data-testid="login-password"]').setValue('wrong-password');
     await wrapper.get('[data-testid="login-password-form"]').trigger('submit');
     await vi.waitFor(() => {
@@ -290,6 +315,30 @@ describe('customer-portal shell', () => {
     });
     expect(session.authenticated).toBe(false);
     expect(wrapper.find('[data-testid="login-password"]').exists()).toBe(true);
+  });
+
+  it('splits the sign-in code into two blocks of three cells', async () => {
+    vi.stubGlobal('fetch', otpFetchMock());
+    const { wrapper } = await renderApp('/login');
+    await wrapper.get('[data-testid="login-method-otp"]').trigger('click');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
+    await wrapper.get('[data-testid="login-email-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);
+    });
+    const groups = wrapper.findAll('[data-testid="login-otp-group"]');
+    expect(groups).toHaveLength(2);
+    expect(groups[0].findAll('[data-testid="login-otp-cell"]')).toHaveLength(3);
+    expect(groups[1].findAll('[data-testid="login-otp-cell"]')).toHaveLength(3);
+    await wrapper.get('[data-testid="login-otp"]').setValue('123456');
+    expect(wrapper.findAll('[data-testid="login-otp-cell"]').map((cell) => cell.text())).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+    ]);
   });
 
   it('stays on login when the one-time code is rejected', async () => {
@@ -428,5 +477,98 @@ describe('customer-portal shell', () => {
     await vi.waitFor(() => {
       expect(document.body.textContent).toMatch(/overview/i);
     });
+  });
+
+  it('resets a password from the sign-in form without showing a default password', async () => {
+    const calls = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input, init) => {
+        const url = String(input);
+        if (url.endsWith('/auth/email-password/reset')) {
+          const body = JSON.parse(init?.body ?? '{}');
+          calls.push('reset');
+          expect(body).toEqual({ email: 'person@example.com' });
+          return new Response(
+            JSON.stringify({ challengeId: 'otp_reset', expiresInSeconds: 300, emailDispatched: true }),
+            { status: 202, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url.endsWith('/auth/email-password/reset/verify')) {
+          const body = JSON.parse(init?.body ?? '{}');
+          calls.push(`verify:${body.code}`);
+          expect(body.challengeId).toBe('otp_reset');
+          if (body.code !== '135790') {
+            return new Response(
+              JSON.stringify({
+                detail: {
+                  code: 'AUTH_INVALID_CREDENTIAL',
+                  title: 'Invalid credentials',
+                  detail: 'The code is invalid or expired.',
+                },
+              }),
+              { status: 401, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
+          return new Response(JSON.stringify({ resetToken: 'grant_token_reset_0001', expiresInSeconds: 900 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/auth/email-password/reset/complete')) {
+          const body = JSON.parse(init?.body ?? '{}');
+          calls.push(`complete:${body.password}`);
+          expect(body.resetToken).toBe('grant_token_reset_0001');
+          return new Response(
+            JSON.stringify({
+              sessionPublicId: 'ses_reset',
+              workspaceId: '00000000-0000-0000-0000-00000000000b',
+              authorizationGeneration: 1,
+              expiresAt: '2026-12-31T00:00:00Z',
+              role: 'customer',
+            }),
+            {
+              status: 200,
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'csrf-test' },
+            },
+          );
+        }
+        return new Response(JSON.stringify({ items: [], page: { hasMore: false, nextCursor: '' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+    const { wrapper } = await renderApp('/login');
+    expect(document.body.textContent).toContain('Forgot password?');
+    expect(document.body.textContent).not.toContain('Development password');
+    expect(document.body.textContent).not.toContain('edgemint-dev');
+    await wrapper.get('[data-testid="login-show-reset"]').trigger('click');
+    expect(document.body.textContent).toContain('Reset password');
+    expect(wrapper.get('[data-testid="login-email"]').element.value).toBe('');
+    expect(wrapper.find('[data-testid="login-password"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="login-dev-password"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="login-email"]').setValue('person@example.com');
+    await wrapper.get('[data-testid="login-reset-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="login-reset-otp"]').exists()).toBe(true);
+    });
+    expect(document.body.textContent).toContain('We sent a 6-digit code to person@example.com');
+    expect(wrapper.find('[data-testid="login-dev-code"]').exists()).toBe(false);
+    expect(session.authenticated).toBe(false);
+    await wrapper.get('[data-testid="login-reset-otp"]').setValue('135790');
+    await wrapper.get('[data-testid="login-reset-code-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="login-reset-password-form"]').exists()).toBe(true);
+    });
+    expect(document.body.textContent).toContain('person@example.com is confirmed');
+    expect(document.body.textContent).not.toContain('edgemint-dev');
+    await wrapper.get('[data-testid="login-password"]').setValue('fresh-password');
+    await wrapper.get('[data-testid="login-confirm-password"]').setValue('fresh-password');
+    await wrapper.get('[data-testid="login-reset-password-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(session.authenticated).toBe(true);
+    });
+    expect(calls).toEqual(['reset', 'verify:135790', 'complete:fresh-password']);
   });
 });

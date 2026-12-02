@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import BrandLockup from './BrandLockup.vue';
 import SkipToContent from './SkipToContent.vue';
 import StrokeIcon from './ui/StrokeIcon.vue';
+import WelcomeBonusDialog from './WelcomeBonusDialog.vue';
 
 const bottomNavItems = [
   { name: 'dashboard', labelKey: 'nav.dashboard', icon: 'grid' },
@@ -295,5 +296,7 @@ onMounted(() => {
         </div>
       </aside>
     </nav>
+
+    <WelcomeBonusDialog />
   </div>
 </template>

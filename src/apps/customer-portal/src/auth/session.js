@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 
 import { authApi, portalApi, setCsrfToken } from '../api/client';
+import { clearWelcomeBonus, markWelcomeBonusPending } from './welcomeBonus';
 
 const initialState = {
   authenticated: false,
@@ -38,6 +39,7 @@ async function adoptSession(created) {
     role: created.role ?? 'customer',
     operationsAdmin: Boolean(created.operationsAdmin),
   });
+  markWelcomeBonusPending();
 }
 
 export function operationsPortalLoginUrl() {
@@ -83,6 +85,16 @@ export const session = reactive({
   async completeSignUp({ email, signupToken, password }) {
     await adoptSession(await authApi.completeSignUp({ email, signupToken, password }));
   },
+  requestPasswordReset({ email }) {
+    return authApi.requestPasswordReset({ email });
+  },
+  confirmPasswordReset({ email, challengeId, code }) {
+    return authApi.verifyPasswordReset({ email, challengeId, code });
+  },
+  async completePasswordReset({ email, resetToken, password }) {
+    await adoptSession(await authApi.completePasswordReset({ email, resetToken, password }));
+    await openOperationsConsoleIfAdmin();
+  },
   openOperationsConsole,
   async loginDev(workspaceId) {
     const created = await authApi.login({
@@ -95,6 +107,7 @@ export const session = reactive({
   async logout() {
     await authApi.logout();
     setCsrfToken(null);
+    clearWelcomeBonus();
     Object.assign(session, initialState);
   },
   async switchWorkspace(workspaceId) {

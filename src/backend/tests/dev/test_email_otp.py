@@ -229,6 +229,11 @@ def test_email_otp_is_unavailable_outside_local_bff(monkeypatch: pytest.MonkeyPa
         json={"email": "new-user@example.com", "password": "new-password"},
     )
     assert signup.status_code == 503
+    reset = client.post(
+        "/auth/email-password/reset",
+        json={"email": email_otp.DEV_LOGIN_EMAIL},
+    )
+    assert reset.status_code == 503
 
 
 def test_new_challenge_invalidates_the_previous_code() -> None:
@@ -295,6 +300,87 @@ def _signup_over_http(client: TestClient, email: str, password: str, headers: di
         json={"email": email, "signupToken": confirmed.json()["signupToken"], "password": password},
         headers=headers or {},
     )
+
+
+def test_http_password_reset_signs_in_with_the_new_password_and_keeps_the_old_one_if_save_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    email_otp.register_local_account("reset-http@example.com", "old-password")
+    monkeypatch.setattr(api_gateway, "_try_send_otp", lambda recipient, code, purpose="login": False)
+    monkeypatch.setattr(
+        api_gateway,
+        "settings",
+        Settings(
+            _env_file=None,
+            environment="test",
+            jwt_signing_secret=TEST_SIGNING_SECRET,
+            database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
+            otp_expose_dev_code=True,
+        ),
+    )
+
+    async def hydrate() -> None:
+        return None
+
+    async def persist(email: str) -> None:
+        assert email == "reset-http@example.com"
+
+    async def issue(response, request, **kwargs):
+        assert kwargs["details"]["method"] == "email_password_reset"
+        return api_gateway.SessionResponse(
+            sessionPublicId="ses_reset",
+            workspaceId=kwargs["workspace_id"],
+            authorizationGeneration=1,
+            expiresAt=datetime(2026, 12, 31, tzinfo=UTC),
+            role=kwargs["role"],
+        )
+
+    monkeypatch.setattr(email_otp, "hydrate_local_accounts", hydrate)
+    monkeypatch.setattr(email_otp, "persist_local_password", persist)
+    monkeypatch.setattr(api_gateway, "_issue_browser_session", issue)
+    client = TestClient(api_gateway.app)
+    pending = client.post("/auth/email-password/reset", json={"email": "reset-http@example.com"})
+    assert pending.status_code == 202, pending.text
+    body = pending.json()
+    assert "edgemint-dev" not in pending.text
+    confirmed = client.post(
+        "/auth/email-password/reset/verify",
+        json={"challengeId": body["challengeId"], "email": "reset-http@example.com", "code": body["devCode"]},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    created = client.post(
+        "/auth/email-password/reset/complete",
+        json={
+            "email": "reset-http@example.com",
+            "resetToken": confirmed.json()["resetToken"],
+            "password": "new-password",
+        },
+    )
+    assert created.status_code == 200, created.text
+    email_otp.verify_email_password("reset-http@example.com", "new-password")
+
+    email_otp.register_local_account("reset-fail@example.com", "kept-password")
+
+    async def fail(email: str) -> None:
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(email_otp, "persist_local_password", fail)
+    pending = client.post("/auth/email-password/reset", json={"email": "reset-fail@example.com"})
+    body = pending.json()
+    confirmed = client.post(
+        "/auth/email-password/reset/verify",
+        json={"challengeId": body["challengeId"], "email": "reset-fail@example.com", "code": body["devCode"]},
+    )
+    failed = client.post(
+        "/auth/email-password/reset/complete",
+        json={
+            "email": "reset-fail@example.com",
+            "resetToken": confirmed.json()["resetToken"],
+            "password": "lost-password",
+        },
+    )
+    assert failed.status_code == 503, failed.text
+    email_otp.verify_email_password("reset-fail@example.com", "kept-password")
 
 
 def test_http_signup_opens_a_session_without_touching_the_database(
@@ -545,7 +631,9 @@ def test_deliver_otp_email_negotiates_tls_before_login(
     assert message["From"] == config.sender
     assert message["Date"]
     assert message["Message-ID"].endswith(f"@{config.sender.rsplit('@', 1)[1].rstrip('>')}>")
-    assert "123456" in message.get_content()
+    assert message.get_content_type() == "multipart/alternative"
+    assert "123456" in _message_part(message, "plain")
+    assert "123456" in _message_part(message, "html")
 
 
 def test_try_send_otp_reports_failure_instead_of_raising(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -678,6 +766,61 @@ def test_signup_request_rejects_a_registered_email_before_sending() -> None:
         email_otp.request_signup_otp(email_otp.DEV_LOGIN_EMAIL, send=send)
 
 
+def test_password_reset_replaces_only_the_confirmed_accounts_password() -> None:
+    identity = email_otp.register_local_account("reset@example.com", "old-password")
+    sent: list[tuple[str, str]] = []
+
+    def send(recipient: str, code: str) -> bool:
+        sent.append((recipient, code))
+        return True
+
+    issued = email_otp.request_password_reset_otp("Reset@Example.com", send=send)
+    assert sent == [("reset@example.com", issued.code)]
+    grant = email_otp.verify_password_reset_otp(issued.challenge_id, "reset@example.com", issued.code)
+    with pytest.raises(email_otp.EmailOtpError, match="at least 8") as short:
+        email_otp.complete_password_reset("reset@example.com", grant.token, "short")
+    assert short.value.status == 422
+    replaced = email_otp.complete_password_reset("reset@example.com", grant.token, "new-password")
+    assert replaced.principal_id == identity.principal_id
+    assert replaced.workspace_id == identity.workspace_id
+    with pytest.raises(email_otp.EmailOtpError, match="incorrect"):
+        email_otp.verify_email_password("reset@example.com", "old-password")
+    signed_in = email_otp.verify_email_password("reset@example.com", "new-password")
+    assert signed_in.principal_id == identity.principal_id
+    with pytest.raises(email_otp.EmailOtpError, match="expired"):
+        email_otp.complete_password_reset("reset@example.com", grant.token, "another-password-1")
+
+
+def test_password_reset_does_not_email_an_unknown_address() -> None:
+    def send(recipient: str, code: str) -> bool:
+        raise AssertionError("no code should be sent")
+
+    with pytest.raises(email_otp.EmailOtpError, match="not registered"):
+        email_otp.request_password_reset_otp("nobody@example.com", send=send)
+
+
+def test_password_reset_code_cannot_sign_in_or_create_an_account() -> None:
+    email_otp.register_local_account("owned@example.com", "old-password")
+    issued = email_otp.request_password_reset_otp("owned@example.com")
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_email_otp(issued.challenge_id, "owned@example.com", issued.code)
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_signup_otp(issued.challenge_id, "owned@example.com", issued.code)
+    email_otp.verify_email_password("owned@example.com", "old-password")
+
+
+def test_password_reset_stays_on_the_app_that_owns_the_account() -> None:
+    email_otp.register_local_account("phone-reset@example.com", "phone-password", audience="app")
+    with pytest.raises(email_otp.EmailOtpError) as mismatch:
+        email_otp.request_password_reset_otp("phone-reset@example.com", audience="portal")
+    assert mismatch.value.status == 403
+    issued = email_otp.request_password_reset_otp("phone-reset@example.com", audience="app")
+    with pytest.raises(email_otp.EmailOtpError, match="invalid or expired"):
+        email_otp.verify_password_reset_otp(
+            issued.challenge_id, "phone-reset@example.com", issued.code, audience="portal"
+        )
+
+
 def test_signup_is_rejected_if_the_email_was_registered_meanwhile() -> None:
     grant = _confirm_signup("race@example.com")
     email_otp.register_local_account("race@example.com", "other-password")
@@ -686,21 +829,67 @@ def test_signup_is_rejected_if_the_email_was_registered_meanwhile() -> None:
     email_otp.verify_email_password("race@example.com", "other-password")
 
 
+def _message_part(message, preference: str) -> str:
+    part = message.get_body(preferencelist=(preference,))
+    assert part is not None
+    return part.get_content()
+
+
 def test_signup_email_says_it_confirms_the_address() -> None:
     message = email_otp.build_otp_message(
-        "person@example.org", "654321", sender=email_otp.DEFAULT_OTP_SENDER, purpose="signup"
+        "person@example.org", "654321", sender="FibonAi <noreply@fibonai.app>", purpose="signup"
     )
+    plain = _message_part(message, "plain")
+    html = _message_part(message, "html")
     assert message["Subject"] == "Confirm your FibonAi email"
-    assert "654321" in message.get_content()
+    assert message.get_content_type() == "multipart/alternative"
+    assert "Your FibonAi email confirmation code is 654321." in plain
+    assert "If you did not create an account, ignore this email." in plain
+    assert "654321" in html
+    assert "Create account" in html
+    assert "#cdae6f" in html
+    assert "Your ideas. A connected world of intelligence." in html
+    assert "EdgeMint" not in message.as_string()
+
+
+def test_reset_email_says_it_resets_the_password() -> None:
+    message = email_otp.build_otp_message(
+        "person@example.org", "482913", sender="FibonAi <noreply@fibonai.app>", purpose="reset"
+    )
+    plain = _message_part(message, "plain")
+    html = _message_part(message, "html")
+    assert message["Subject"] == "Reset your FibonAi password"
+    assert "Your FibonAi password reset code is 482913." in plain
+    assert "If you did not ask to reset your password, ignore this email." in plain
+    assert "Reset password" in html
+    assert "someone asked to reset the password for this address" in html
+    assert "EdgeMint" not in message.as_string()
 
 
 def test_sign_in_email_names_fibonai_not_the_internal_codename() -> None:
     message = email_otp.build_otp_message(
         "person@example.org", "123456", sender="FibonAi <noreply@fibonai.app>"
     )
+    plain = _message_part(message, "plain")
+    html = _message_part(message, "html")
     assert message["Subject"] == "Your FibonAi sign-in code"
-    assert "Your FibonAi sign-in code is 123456." in message.get_content()
+    assert "Your FibonAi sign-in code is 123456." in plain
+    assert "If you did not try to sign in, ignore this email." in plain
+    assert "Your FibonAi sign-in code is 123456." in html
+    assert html.count(">1<") == 1
+    assert ">2<" in html and ">6<" in html
+    assert "#0b0c0f" in html
     assert "EdgeMint" not in message.as_string()
+
+
+def test_otp_html_escapes_a_code_that_is_not_digits() -> None:
+    message = email_otp.build_otp_message(
+        "person@example.org", "<script>", sender="FibonAi <noreply@fibonai.app>"
+    )
+    html = _message_part(message, "html")
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html
+    assert "Your FibonAi sign-in code is <script>." in _message_part(message, "plain")
 
 
 def test_http_signup_sets_the_password_after_the_code_and_then_allows_password_sign_in(

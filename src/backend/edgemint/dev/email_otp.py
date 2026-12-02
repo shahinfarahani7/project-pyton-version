@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
+from html import escape
 from uuid import UUID, uuid4
 
 from edgemint.building_blocks.ids import public_id
@@ -106,6 +107,7 @@ class EmailOtpError(Exception):
 
 LOGIN_PURPOSE = "login"
 SIGNUP_PURPOSE = "signup"
+RESET_PURPOSE = "reset"
 
 
 @dataclass(slots=True)
@@ -135,6 +137,7 @@ class _SignupGrant:
     email: str
     audience: str
     expires_at: datetime
+    purpose: str = SIGNUP_PURPOSE
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +170,13 @@ def reset_email_otp_challenges() -> None:
     _accounts_hydrated = False
     for email in [item for item in _ACCOUNTS if item != DEV_LOGIN_EMAIL]:
         del _ACCOUNTS[email]
+    _ACCOUNTS[DEV_LOGIN_EMAIL] = LocalAccount(
+        DEV_PRINCIPAL_ID,
+        DEV_WORKSPACE_PRIMARY,
+        "customer",
+        _password_hash(DEV_LOGIN_PASSWORD),
+        PORTAL_AUDIENCE,
+    )
 
 
 def normalize_email(value: str) -> str:
@@ -236,26 +246,131 @@ def smtp_config_from_env(environ: Mapping[str, str], *, environment: str) -> Smt
     )
 
 
+def _otp_email_copy(code: str, *, purpose: str) -> tuple[str, str, str, str]:
+    """Subject, plain body, short kicker, and the sentence shown above the code."""
+    expires = f"{int(OTP_TTL.total_seconds() // 60)} minutes"
+    product = OTP_PRODUCT_NAME
+    if purpose == SIGNUP_PURPOSE:
+        lead = f"Your {product} email confirmation code is {code}."
+        dismissal = "If you did not create an account, ignore this email."
+        subject = f"Confirm your {product} email"
+        kicker = "Create account"
+    elif purpose == RESET_PURPOSE:
+        lead = f"Your {product} password reset code is {code}."
+        dismissal = "If you did not ask to reset your password, ignore this email."
+        subject = f"Reset your {product} password"
+        kicker = "Reset password"
+    else:
+        lead = f"Your {product} sign-in code is {code}."
+        dismissal = "If you did not try to sign in, ignore this email."
+        subject = f"Your {product} sign-in code"
+        kicker = "Sign in"
+    plain = f"{lead}\nIt expires in {expires}.\n{dismissal}\n"
+    return subject, plain, kicker, lead
+
+
+def _otp_code_table(code: str) -> str:
+    """Dark digit cells for a numeric code; one cell when the code is not all digits."""
+    glyphs = tuple(code) if code.isdigit() else (code,)
+    cells: list[str] = []
+    for index, glyph in enumerate(glyphs):
+        if index:
+            cells.append('<td style="width:8px;font-size:0;line-height:0;">&nbsp;</td>')
+        cells.append(
+            '<td align="center" valign="middle" '
+            'style="width:46px;height:54px;background-color:#0b0c0f;color:#f1e6cf;'
+            "font-family:Consolas,'Courier New',Courier,monospace;font-size:24px;"
+            'font-weight:700;text-align:center;">'
+            f"{escape(glyph)}</td>"
+        )
+    return (
+        '<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;">'
+        f"<tr>{''.join(cells)}</tr></table>"
+    )
+
+
+def _otp_html(code: str, *, purpose: str, subject: str, kicker: str, lead: str) -> str:
+    """Transactional HTML that uses the FibonAi portal palette. No remote images."""
+    expires = f"{int(OTP_TTL.total_seconds() // 60)} minutes"
+    product = OTP_PRODUCT_NAME
+    if purpose == SIGNUP_PURPOSE:
+        dismissal = "If you did not create an account, ignore this email."
+        preheader = f"Your {product} confirmation code expires in {expires}."
+        reason = "someone started creating an account with this address"
+    elif purpose == RESET_PURPOSE:
+        dismissal = "If you did not ask to reset your password, ignore this email."
+        preheader = f"Your {product} password reset code expires in {expires}."
+        reason = "someone asked to reset the password for this address"
+    else:
+        dismissal = "If you did not try to sign in, ignore this email."
+        preheader = f"Your {product} sign-in code expires in {expires}."
+        reason = "someone tried to sign in with this address"
+    serif = "font-family:Georgia,'Times New Roman',serif;"
+    card = (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="max-width:560px;background-color:#ffffff;border:1px solid #e4dfd4;">'
+    )
+    wordmark = (
+        f'<div style="{serif}font-size:22px;line-height:1.2;letter-spacing:0.04em;'
+        f'color:#cdae6f;font-weight:700;">{product}</div>'
+    )
+    tagline = (
+        f'<div style="{serif}font-size:13px;line-height:1.45;color:#f1e6cf;padding-top:8px;">'
+        "Your ideas. A connected world of intelligence.</div>"
+    )
+    kicker_html = (
+        f'<p style="margin:0 0 8px;{serif}font-size:12px;line-height:1.4;letter-spacing:0.14em;'
+        f'text-transform:uppercase;color:#c0a064;">{escape(kicker)}</p>'
+    )
+    headline = (
+        f'<h1 style="margin:0 0 16px;{serif}font-size:24px;line-height:1.25;font-weight:600;'
+        f'color:#0b0c0f;">{escape(subject)}</h1>'
+    )
+    intro = (
+        f'<p style="margin:0 0 24px;{serif}font-size:16px;line-height:1.55;color:#262f38;">'
+        f"{escape(lead)} It expires in {escape(expires)}.</p>"
+    )
+    note = (
+        f'<p style="margin:24px 0 0;{serif}font-size:14px;line-height:1.55;color:#5c6370;">'
+        f"{escape(dismissal)} Nobody at {product} will ask you for this code.</p>"
+    )
+    footer = (
+        f'<tr><td style="padding:16px 32px 28px;border-top:1px solid #ece8df;{serif}'
+        'font-size:12px;line-height:1.5;color:#7a7c86;">'
+        f"{product} sent this message because {escape(reason)}. "
+        f"The code works once and expires in {escape(expires)}.</td></tr>"
+    )
+    return (
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{escape(subject)}</title></head>"
+        '<body style="margin:0;padding:0;background-color:#ece8df;">'
+        '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">'
+        f"{escape(preheader)}</div>"
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="background-color:#ece8df;"><tr><td align="center" style="padding:32px 16px;">'
+        f"{card}<tr><td style=\"background-color:#0b0c0f;padding:28px 32px;\">"
+        f"{wordmark}{tagline}</td></tr>"
+        f'<tr><td style="padding:32px;{serif}color:#0b0c0f;">'
+        f"{kicker_html}{headline}{intro}{_otp_code_table(code)}{note}</td></tr>"
+        f"{footer}</table></td></tr></table></body></html>"
+    )
+
+
 def build_otp_message(
     recipient: str, code: str, *, sender: str, purpose: str = LOGIN_PURPOSE
 ) -> EmailMessage:
+    subject, plain, kicker, lead = _otp_email_copy(code, purpose=purpose)
     message = EmailMessage()
     message["From"] = sender
     message["To"] = recipient
     message["Date"] = formatdate(localtime=False, usegmt=True)
     message["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rsplit("@", 1)[-1])
-    if purpose == SIGNUP_PURPOSE:
-        message["Subject"] = f"Confirm your {OTP_PRODUCT_NAME} email"
-        message.set_content(
-            f"Your {OTP_PRODUCT_NAME} email confirmation code is {code}.\nIt expires in 5 minutes.\n"
-            "If you did not create an account, ignore this email.\n"
-        )
-    else:
-        message["Subject"] = f"Your {OTP_PRODUCT_NAME} sign-in code"
-        message.set_content(
-            f"Your {OTP_PRODUCT_NAME} sign-in code is {code}.\nIt expires in 5 minutes.\n"
-            "If you did not try to sign in, ignore this email.\n"
-        )
+    message["Auto-Submitted"] = "auto-generated"
+    message["Subject"] = subject
+    message.set_content(plain)
+    html = _otp_html(code, purpose=purpose, subject=subject, kicker=kicker, lead=lead)
+    message.add_alternative(html, subtype="html")
     return message
 
 
@@ -455,7 +570,12 @@ def complete_signup(
     key = _hash_grant(signup_token)
     grant = _signup_grants.get(key)
     current = now or datetime.now(tz=UTC)
-    if grant is None or grant.email != normalized or grant.audience != audience:
+    if (
+        grant is None
+        or grant.email != normalized
+        or grant.audience != audience
+        or grant.purpose != SIGNUP_PURPOSE
+    ):
         raise EmailOtpError("Email confirmation expired. Request a new code.")
     if current >= grant.expires_at:
         del _signup_grants[key]
@@ -464,6 +584,126 @@ def complete_signup(
     del _signup_grants[key]
     _require_email_available(normalized, audience)
     return _create_account(normalized, _password_hash(password), audience)
+
+
+def request_password_reset_otp(
+    email: str,
+    *,
+    audience: str = PORTAL_AUDIENCE,
+    now: datetime | None = None,
+    send: Callable[[str, str], bool] | None = None,
+) -> IssuedChallenge:
+    """Email a code that can set a new password. No account is changed until the code is confirmed."""
+    normalized = normalize_email(email)
+    account = _ACCOUNTS.get(normalized)
+    if account is None:
+        raise EmailOtpError("This email is not registered.")
+    _require_audience(account, audience)
+    row = _Challenge(
+        email=normalized,
+        code_hash="",
+        expires_at=_expiry(now),
+        purpose=RESET_PURPOSE,
+        audience=audience,
+    )
+    return _issue_challenge(row, send)
+
+
+def verify_password_reset_otp(
+    challenge_id: str,
+    email: str,
+    code: str,
+    *,
+    audience: str = PORTAL_AUDIENCE,
+    now: datetime | None = None,
+) -> IssuedSignupGrant:
+    """The emailed code earns a one-time grant to replace the password."""
+    normalized = normalize_email(email)
+    row = _challenges.get(challenge_id)
+    if row is not None and row.purpose == RESET_PURPOSE and row.audience != audience:
+        raise EmailOtpError("The code is invalid or expired.")
+    _consume_challenge(challenge_id, normalized, code, purpose=RESET_PURPOSE, now=now)
+    account = _ACCOUNTS.get(normalized)
+    if account is None:
+        raise EmailOtpError("This email is not registered.")
+    _require_audience(account, audience)
+    current = now or datetime.now(tz=UTC)
+    for token_hash in [key for key, grant in _signup_grants.items() if grant.email == normalized]:
+        del _signup_grants[token_hash]
+    token = secrets.token_urlsafe(32)
+    _signup_grants[_hash_grant(token)] = _SignupGrant(
+        email=normalized,
+        audience=audience,
+        expires_at=current + SIGNUP_GRANT_TTL,
+        purpose=RESET_PURPOSE,
+    )
+    return IssuedSignupGrant(token=token, expires_in_seconds=int(SIGNUP_GRANT_TTL.total_seconds()))
+
+
+def complete_password_reset(
+    email: str,
+    reset_token: str,
+    password: str,
+    *,
+    audience: str = PORTAL_AUDIENCE,
+    now: datetime | None = None,
+) -> LoginIdentity:
+    """Replace the password for an account that proved it owns the email."""
+    normalized = normalize_email(email)
+    key = _hash_grant(reset_token)
+    grant = _signup_grants.get(key)
+    current = now or datetime.now(tz=UTC)
+    if (
+        grant is None
+        or grant.email != normalized
+        or grant.audience != audience
+        or grant.purpose != RESET_PURPOSE
+    ):
+        raise EmailOtpError("Email confirmation expired. Request a new code.")
+    if current >= grant.expires_at:
+        del _signup_grants[key]
+        raise EmailOtpError("Email confirmation expired. Request a new code.")
+    account = _ACCOUNTS.get(normalized)
+    if account is None:
+        del _signup_grants[key]
+        raise EmailOtpError("This email is not registered.")
+    _require_audience(account, audience)
+    _require_valid_password(password)
+    del _signup_grants[key]
+    return _store_password(normalized, _password_hash(password))
+
+
+def password_hash_of(email: str) -> bytes | None:
+    account = _ACCOUNTS.get(normalize_email(email))
+    if account is None:
+        return None
+    return account.password_hash
+
+
+def revert_local_password(email: str, password_hash: bytes) -> None:
+    """Put back the previous hash when the database write after a reset fails."""
+    normalized = normalize_email(email)
+    account = _ACCOUNTS[normalized]
+    _ACCOUNTS[normalized] = LocalAccount(
+        account.principal_id,
+        account.workspace_id,
+        account.role,
+        password_hash,
+        account.audience,
+    )
+
+
+def _store_password(normalized: str, password_hash: bytes) -> LoginIdentity:
+    account = _ACCOUNTS[normalized]
+    _ACCOUNTS[normalized] = LocalAccount(
+        account.principal_id,
+        account.workspace_id,
+        account.role,
+        password_hash,
+        account.audience,
+    )
+    _password_failures.pop(normalized, None)
+    return _identity_for(normalized)
 
 
 def is_registered_principal(principal_id: UUID) -> bool:
@@ -705,6 +945,26 @@ async def persist_local_account(identity: LoginIdentity, email: str) -> None:
                 "password_hash": account.password_hash,
                 "audience": account.audience,
             },
+        )
+
+
+async def persist_local_password(email: str) -> None:
+    """Write the in-memory hash. A missing row is fine for the seeded development account."""
+    from sqlalchemy import text
+
+    from edgemint.building_blocks.database import transaction
+
+    account = _ACCOUNTS[email]
+    async with transaction() as connection:
+        await connection.execute(
+            text(
+                """
+                UPDATE public.dev_local_accounts
+                SET password_hash = :password_hash
+                WHERE email = :email
+                """
+            ),
+            {"email": email, "password_hash": account.password_hash},
         )
 
 

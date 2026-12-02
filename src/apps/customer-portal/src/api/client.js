@@ -118,9 +118,20 @@ export async function fetchJson(path, options = {}) {
     });
   }
   if (!response.ok) {
-    throw new ApiClientError({ ...payload, status: response.status });
+    throw new ApiClientError(problemFromResponse(payload, raw, response.status));
   }
   return payload;
+}
+
+function problemFromResponse(payload, raw, status) {
+  if (!String(raw ?? '').trim() && status >= 502) {
+    return {
+      title: 'Server unavailable',
+      detail: 'The server is unavailable. Start the API and try again.',
+      status,
+    };
+  }
+  return { ...payload, status };
 }
 
 export async function fetchForm(path, formData) {
@@ -158,7 +169,7 @@ export async function fetchForm(path, formData) {
     });
   }
   if (!response.ok) {
-    throw new ApiClientError({ ...payload, status: response.status });
+    throw new ApiClientError(problemFromResponse(payload, raw, response.status));
   }
   return payload;
 }
@@ -172,6 +183,9 @@ export const authApi = {
   signUp: (body) => fetchJson('/auth/email-signup', { method: 'POST', body }),
   verifySignUp: (body) => fetchJson('/auth/email-signup/verify', { method: 'POST', body }),
   completeSignUp: (body) => fetchJson('/auth/email-signup/complete', { method: 'POST', body }),
+  requestPasswordReset: (body) => fetchJson('/auth/email-password/reset', { method: 'POST', body }),
+  verifyPasswordReset: (body) => fetchJson('/auth/email-password/reset/verify', { method: 'POST', body }),
+  completePasswordReset: (body) => fetchJson('/auth/email-password/reset/complete', { method: 'POST', body }),
   operationsHandoff: () => fetchJson('/auth/operations-handoff', { method: 'POST' }),
   logout: () => fetchJson('/auth/sessions/logout', { method: 'POST' }),
 };
