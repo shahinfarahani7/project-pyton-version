@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -348,6 +349,11 @@ def release_task_input(task_id: str) -> None:
     _delete_spooled_file(blob.get("path"))
 
 
+def release_task_result(task_id: str) -> None:
+    """Drop a stored result file. The portal library calls this on delete."""
+    _RESULT_BLOBS.pop(task_id, None)
+
+
 def _ensure_sample_image(task_id: str, task_type: str) -> None:
     if not image_blob_family(task_type):
         return
@@ -565,14 +571,26 @@ def record_output(
     if result_file_bytes:
         file_name = result_file_name or "result.png"
         mime = result_mime_type or "image/png"
+        library_workspace = workspace_id or fixtures.find_task_workspace(task_id)
+        if library_workspace is not None:
+            from edgemint.dev import portal_files
+
+            portal_files.remember_file(
+                library_workspace,
+                task_id=task_id,
+                role="result",
+                name=file_name,
+                size_bytes=len(result_file_bytes),
+                content_type=mime,
+                created_at=datetime.now(UTC).isoformat(),
+            )
+            result_artifact_url = f"/v1/workspaces/{library_workspace}/tasks/{task_id}/result-file"
         _RESULT_BLOBS[task_id] = {
             "bytes": result_file_bytes,
             "mimeType": mime,
             "fileName": file_name,
         }
         result_mime = mime
-        if workspace_id is not None:
-            result_artifact_url = f"/v1/workspaces/{workspace_id}/tasks/{task_id}/result-file"
 
     fixtures.update_dev_task_execution(
         task_id,

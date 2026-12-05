@@ -133,14 +133,19 @@ async def worker_task_output(task_id: str, payload: DevWorkerOutputRequest) -> d
             result_file_bytes = base64.b64decode(payload.resultFileBase64)
         except ValueError as exc:
             raise HTTPException(422, "RESULT_FILE_INVALID_BASE64") from exc
-    newly_succeeded = worker_task_inputs.record_output(
-        task_id=task_id,
-        result_text=payload.resultText,
-        metrics=payload.metrics,
-        result_file_bytes=result_file_bytes,
-        result_file_name=payload.resultFileName,
-        result_mime_type=payload.resultMimeType,
-    )
+    try:
+        newly_succeeded = worker_task_inputs.record_output(
+            task_id=task_id,
+            result_text=payload.resultText,
+            metrics=payload.metrics,
+            result_file_bytes=result_file_bytes,
+            result_file_name=payload.resultFileName,
+            result_mime_type=payload.resultMimeType,
+        )
+    except ValueError as exc:
+        if str(exc) == "STORAGE_LIMIT_EXCEEDED":
+            raise HTTPException(413, "STORAGE_LIMIT_EXCEEDED") from exc
+        raise
     fibonai = None
     raw_device_id = payload.metrics.get("deviceId")
     if newly_succeeded and isinstance(raw_device_id, str) and raw_device_id.strip():

@@ -3154,6 +3154,24 @@ html[lang="fa"] .em-drawer--open .em-drawer__panel {
   justify-content: flex-end;
 }
 
+.fn-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fn-file-actions__confirm {
+  color: #b3b5bd;
+  font-size: 0.82rem;
+}
+
+.fn-storage {
+  margin: 0 0 0.85rem;
+  color: #b3b5bd;
+  font-size: 0.82rem;
+}
+
 .fn-wallet-summary,
 .fn-split {
   display: grid;

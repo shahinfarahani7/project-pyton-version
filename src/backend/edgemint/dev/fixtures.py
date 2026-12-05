@@ -41,6 +41,9 @@ def forget_private_workspace(workspace_id: UUID) -> None:
     _private_workspace_ids.discard(workspace_id)
     memory_store.forget_workspace(workspace_id)
     _created_tasks.pop(workspace_id, None)
+    from edgemint.dev import portal_files
+
+    portal_files.forget_workspace(workspace_id)
 
 
 def is_private_workspace(workspace_id: UUID) -> bool:
@@ -369,6 +372,11 @@ def create_dev_task(
 ) -> dict[str, Any]:
     from edgemint.dev.assignment_bridge import enqueue_assignment_for_worker
 
+    if file_bytes:
+        from edgemint.dev import portal_files
+
+        portal_files.ensure_capacity(workspace_id, additional_bytes=len(file_bytes))
+
     task = _task_row(
         task_id=f"tsk_dev_{secrets.token_hex(4)}",
         task_type=task_type,
@@ -412,6 +420,18 @@ def create_dev_task(
         # The upload lives in the input spool. Do not keep a second copy on the task row.
         task.pop("inputSource", None)
         enqueue_assignment_for_worker(task_id=task["id"], task_type=task_type)
+        if file_bytes:
+            from edgemint.dev import portal_files
+
+            portal_files.remember_file(
+                workspace_id,
+                task_id=task["id"],
+                role="input",
+                name=file_name or "upload",
+                size_bytes=len(file_bytes),
+                content_type=file_mime or "application/octet-stream",
+                created_at=task["createdAt"],
+            )
     except Exception:
         worker_task_inputs.release_task_input(task["id"])
         _created_tasks[workspace_id].remove(task)
@@ -420,6 +440,15 @@ def create_dev_task(
     task["assignmentId"] = task["id"]
     _notify_task_event(workspace_id, task["id"], "task.created")
     return task
+
+
+def clear_task_result_artifact(task_id: str) -> None:
+    for tasks in _created_tasks.values():
+        for task in tasks:
+            if task["id"] == task_id:
+                task.pop("resultArtifactUrl", None)
+                task.pop("resultMimeType", None)
+                return
 
 
 def dev_task_by_id(task_id: str) -> dict[str, Any] | None:
