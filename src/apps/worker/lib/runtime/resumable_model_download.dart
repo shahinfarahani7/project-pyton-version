@@ -1,11 +1,88 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 
+import '../models/model_package_manifest.dart';
 import 'runtime_exceptions.dart';
 import 'worker_model_events.dart';
 import 'worker_pipeline_log.dart';
+
+/// How a [ResumableModelDownload] treats the server and failed bytes.
+///
+/// [legacy] is the single-file model download and must keep its behaviour.
+/// [packageChunk] is used for the chunks of a signed model package.
+class ResumableTransferPolicy {
+  const ResumableTransferPolicy({
+    this.requireHttps = false,
+    this.followRedirects = true,
+    this.restartIgnoredRange = false,
+    this.useStrongETag = false,
+    this.exponentialBackoff = false,
+    this.maxRetryDelay = const Duration(seconds: 60),
+    this.incrementalHash = false,
+    this.deleteInvalid = false,
+    this.lifecycleEvents = true,
+    this.typedFailures = false,
+  });
+
+  final bool requireHttps;
+  final bool followRedirects;
+
+  /// A 200 answer to a Range request restarts the file from byte 0 instead
+  /// of failing.
+  final bool restartIgnoredRange;
+
+  /// Resume with `If-Range` on a strong ETag and restart when it changes.
+  final bool useStrongETag;
+  final bool exponentialBackoff;
+  final Duration maxRetryDelay;
+
+  /// Hash while writing (re-hashing only a resumed prefix) instead of reading
+  /// the finished file again.
+  final bool incrementalHash;
+
+  /// Delete bytes that fail verification instead of keeping a quarantined
+  /// copy.
+  final bool deleteInvalid;
+
+  /// Emit the whole-model download events (started, completed, failed).
+  final bool lifecycleEvents;
+
+  /// Throw [ModelPackageException] for rejected responses and failed
+  /// integrity instead of [StateError].
+  final bool typedFailures;
+
+  static const legacy = ResumableTransferPolicy();
+
+  static const packageChunk = ResumableTransferPolicy(
+    requireHttps: true,
+    followRedirects: false,
+    restartIgnoredRange: true,
+    useStrongETag: true,
+    exponentialBackoff: true,
+    incrementalHash: true,
+    deleteInvalid: true,
+    lifecycleEvents: false,
+    typedFailures: true,
+  );
+
+  ResumableTransferPolicy copyWith({bool? requireHttps}) =>
+      ResumableTransferPolicy(
+        requireHttps: requireHttps ?? this.requireHttps,
+        followRedirects: followRedirects,
+        restartIgnoredRange: restartIgnoredRange,
+        useStrongETag: useStrongETag,
+        exponentialBackoff: exponentialBackoff,
+        maxRetryDelay: maxRetryDelay,
+        incrementalHash: incrementalHash,
+        deleteInvalid: deleteInvalid,
+        lifecycleEvents: lifecycleEvents,
+        typedFailures: typedFailures,
+      );
+}
 
 /// App-owned transfer state, independent of URL, signed redirects and plugin
 /// task lifetimes. Only a fully hashed artifact is handed to the installer.
@@ -19,6 +96,7 @@ class ResumableModelDownload {
     this.maxAttempts = 5,
     this.idleTimeout = const Duration(seconds: 60),
     this.retryDelay = const Duration(seconds: 3),
+    this.policy = ResumableTransferPolicy.legacy,
   });
 
   final Directory directory;
@@ -29,6 +107,7 @@ class ResumableModelDownload {
   final int maxAttempts;
   final Duration idleTimeout;
   final Duration retryDelay;
+  final ResumableTransferPolicy policy;
   static final Set<String> _active = {};
 
   Future<File> download({
@@ -36,6 +115,7 @@ class ResumableModelDownload {
     required void Function(int percent) onProgress,
     void Function(String message)? log,
     bool Function()? shouldAbort,
+    void Function(int bytesDone)? onBytes,
   }) async {
     void checkAbort() {
       if (shouldAbort?.call() ?? false) {
@@ -51,6 +131,13 @@ class ResumableModelDownload {
         'A pinned artifact identity and file name are required',
       );
     }
+    if (policy.requireHttps && url.scheme != 'https') {
+      _reject(
+        'PACKAGE_URL_INVALID',
+        'Model package downloads require https',
+        kind: ModelPackageFailureKind.configuration,
+      );
+    }
     final artifactDir = Directory('${directory.path}/$expectedSha256');
     final key = artifactDir.absolute.path;
     if (!_active.add(key)) {
@@ -59,18 +146,21 @@ class ResumableModelDownload {
     final started = Stopwatch()..start();
     final milestones = ModelDownloadProgressMilestones(bytesTotal: expectedBytes);
     void reportProgress(int percent) {
-      milestones.observe(percent);
+      if (policy.lifecycleEvents) milestones.observe(percent);
       onProgress(percent);
     }
 
     var bytesDone = 0;
+    final hash = policy.incrementalHash ? _IncrementalSha256() : null;
     try {
       await artifactDir.create(recursive: true);
       final ready = completedFile ?? File('${artifactDir.path}/$fileName');
       final partial = File('${artifactDir.path}/$fileName.part');
+      final etagFile = File('${partial.path}.etag');
       // An interrupted activation can reuse the completed transfer too.
       if (await ready.exists()) {
         await _verify(ready);
+        onBytes?.call(expectedBytes);
         onProgress(100);
         return ready;
       }
@@ -82,21 +172,28 @@ class ResumableModelDownload {
         bytesDone = offset;
         if (!announced) {
           announced = true;
-          _recordStart(offset);
+          if (policy.lifecycleEvents) _recordStart(offset);
         }
         reportProgress(_percent(offset));
+        onBytes?.call(offset);
         if (offset > expectedBytes) {
           throw StateError('Partial model is larger than the pinned artifact');
         }
         if (offset == expectedBytes) break;
         log?.call('Model transfer: continuing at $offset/$expectedBytes bytes');
         try {
+          if (hash != null && hash.bytes != offset) {
+            await hash.resetTo(partial, offset);
+          }
           await _transfer(
             url,
             partial,
             offset,
             reportProgress,
             shouldAbort: shouldAbort,
+            onBytes: onBytes,
+            hash: hash,
+            etagFile: etagFile,
           );
         } on Object catch (error) {
           if (error is ModelDownloadPausedException ||
@@ -119,12 +216,13 @@ class ResumableModelDownload {
             'Model connection interrupted; retrying with saved bytes',
             error: error,
             attributes: {
+              if (!policy.lifecycleEvents) 'artifactName': fileName,
               'attempt': failures,
               'bytesDone': await partial.exists() ? await partial.length() : 0,
               'bytesTotal': expectedBytes,
             },
           );
-          await _sleepUnlessAborted(retryDelay * failures, shouldAbort);
+          await _sleepUnlessAborted(_retryDelay(failures), shouldAbort);
         }
       }
       if (!await partial.exists() || await partial.length() != expectedBytes) {
@@ -132,20 +230,27 @@ class ResumableModelDownload {
           'Model transfer incomplete; retry to continue',
         );
       }
-      await _verify(partial);
+      if (hash != null && hash.bytes == expectedBytes) {
+        await _checkDigest(partial, hash.close(), Stopwatch()..start());
+      } else {
+        await _verify(partial);
+      }
       await ready.parent.create(recursive: true);
       final result = await partial.rename(ready.path);
+      if (await etagFile.exists()) await etagFile.delete();
       onProgress(100);
-      WorkerPipelineLog.success(
-        WorkerPipelineLog.model,
-        ModelEventCodes.downloadCompleted,
-        'Model download completed',
-        duration: started.elapsed,
-        attributes: {'artifactName': fileName, 'bytesTotal': expectedBytes},
-      );
+      if (policy.lifecycleEvents) {
+        WorkerPipelineLog.success(
+          WorkerPipelineLog.model,
+          ModelEventCodes.downloadCompleted,
+          'Model download completed',
+          duration: started.elapsed,
+          attributes: {'artifactName': fileName, 'bytesTotal': expectedBytes},
+        );
+      }
       return result;
     } on Object catch (error, stackTrace) {
-      if (error is! _VerifyFailure) {
+      if (error is! _VerifyFailure && policy.lifecycleEvents) {
         WorkerModelEvents.recordFailure(
           'Model download failed',
           error,
@@ -164,8 +269,26 @@ class ResumableModelDownload {
       }
       rethrow;
     } finally {
+      hash?.discard();
       _active.remove(key);
     }
+  }
+
+  Duration _retryDelay(int failures) {
+    if (!policy.exponentialBackoff) return retryDelay * failures;
+    final delay = retryDelay * (1 << (failures - 1).clamp(0, 16));
+    return delay > policy.maxRetryDelay ? policy.maxRetryDelay : delay;
+  }
+
+  Never _reject(
+    String code,
+    String legacyMessage, {
+    ModelPackageFailureKind kind = ModelPackageFailureKind.security,
+  }) {
+    if (policy.typedFailures) {
+      throw ModelPackageException(kind, code, legacyMessage);
+    }
+    throw StateError(legacyMessage);
   }
 
   void _recordStart(int offset) {
@@ -209,12 +332,23 @@ class ResumableModelDownload {
     }
   }
 
+  static String? _strongETag(HttpClientResponse response) {
+    final etag = response.headers.value(HttpHeaders.etagHeader);
+    if (etag == null || etag.startsWith('W/') || !etag.startsWith('"')) {
+      return null;
+    }
+    return etag;
+  }
+
   Future<void> _transfer(
     Uri url,
     File partial,
     int offset,
     void Function(int) onProgress, {
     bool Function()? shouldAbort,
+    void Function(int bytesDone)? onBytes,
+    _IncrementalSha256? hash,
+    required File etagFile,
   }) async {
     final client = HttpClient()..autoUncompress = false;
     var clientClosed = false;
@@ -246,11 +380,18 @@ class ResumableModelDownload {
       if (shouldAbort?.call() ?? false) {
         throw const ModelDownloadPausedException();
       }
+      final savedETag = policy.useStrongETag && offset > 0 && await etagFile.exists()
+          ? (await etagFile.readAsString()).trim()
+          : null;
       client.connectionTimeout = idleTimeout;
       final request = await client.getUrl(url).timeout(idleTimeout);
+      request.followRedirects = policy.followRedirects;
       request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (offset > 0) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
+        if (savedETag != null && savedETag.isNotEmpty) {
+          request.headers.set(HttpHeaders.ifRangeHeader, savedETag);
+        }
       }
       final response = await request.close().timeout(idleTimeout);
       final status = response.statusCode;
@@ -259,14 +400,28 @@ class ResumableModelDownload {
           'Model server temporarily unavailable: HTTP $status',
         );
       }
+      if (!policy.followRedirects && status >= 300 && status < 400) {
+        _reject('PACKAGE_REDIRECT_REFUSED', 'Model package server redirected');
+      }
+      if (policy.restartIgnoredRange && offset > 0 && status == 416) {
+        // The server's copy is shorter than the saved bytes: start over.
+        await partial.delete();
+        if (await etagFile.exists()) await etagFile.delete();
+        throw const HttpException('Saved bytes do not match the server; restarting');
+      }
+      var start = offset;
       if (offset > 0 && status == 200) {
-        throw StateError(
-          'Server did not accept resume. Saved model bytes kept; '
-          'use a download server that supports byte ranges.',
-        );
+        if (!policy.restartIgnoredRange) {
+          throw StateError(
+            'Server did not accept resume. Saved model bytes kept; '
+            'use a download server that supports byte ranges.',
+          );
+        }
+        start = 0;
       }
       if (status != 200 && status != 206) {
-        throw StateError(
+        _reject(
+          'PACKAGE_HTTP_STATUS',
           'Model download rejected: HTTP $status; saved bytes kept',
         );
       }
@@ -274,30 +429,64 @@ class ResumableModelDownload {
         HttpHeaders.contentEncodingHeader,
       );
       if (encoding != null && encoding != 'identity') {
-        throw StateError('Encoded model response cannot be safely resumed');
+        _reject(
+          'PACKAGE_CONTENT_ENCODING',
+          'Encoded model response cannot be safely resumed',
+        );
       }
       var end = expectedBytes - 1;
       if (status == 206) {
+        if (offset == 0 && policy.restartIgnoredRange) {
+          _reject('PACKAGE_CONTENT_RANGE', 'Unexpected partial model response');
+        }
         final range = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$').firstMatch(
           response.headers.value(HttpHeaders.contentRangeHeader) ?? '',
         );
         if (range == null ||
             int.parse(range[1]!) != offset ||
             int.parse(range[3]!) != expectedBytes) {
-          throw StateError('Invalid model Content-Range; saved bytes kept');
+          _reject(
+            'PACKAGE_CONTENT_RANGE',
+            'Invalid model Content-Range; saved bytes kept',
+          );
         }
         end = int.parse(range[2]!);
         if (end < offset || end >= expectedBytes) {
-          throw StateError('Invalid model range end; saved bytes kept');
+          _reject(
+            'PACKAGE_CONTENT_RANGE',
+            'Invalid model range end; saved bytes kept',
+          );
+        }
+        final etag = _strongETag(response);
+        if (savedETag != null && etag != null && etag != savedETag) {
+          await partial.delete();
+          await etagFile.delete();
+          throw const HttpException('Model file changed on the server; restarting');
         }
       }
-      final bodyLength = end - offset + 1;
+      final bodyLength = end - start + 1;
       if (response.contentLength >= 0 && response.contentLength != bodyLength) {
-        throw StateError('Model response size differs from pinned artifact');
+        _reject(
+          'PACKAGE_CONTENT_LENGTH',
+          'Model response size differs from pinned artifact',
+        );
       }
-      output = await partial.open(mode: FileMode.append);
-      var received = offset;
-      var lastPercent = _percent(offset);
+      if (start == 0 && offset > 0) {
+        hash?.reset();
+        output = await partial.open(mode: FileMode.write);
+      } else {
+        output = await partial.open(mode: FileMode.append);
+      }
+      if (policy.useStrongETag && start == 0) {
+        final etag = _strongETag(response);
+        if (etag != null) {
+          await etagFile.writeAsString(etag, flush: true);
+        } else if (await etagFile.exists()) {
+          await etagFile.delete();
+        }
+      }
+      var received = start;
+      var lastPercent = _percent(start);
       final iterator = StreamIterator<List<int>>(response.timeout(idleTimeout));
       body = iterator;
       while (await iterator.moveNext()) {
@@ -306,10 +495,15 @@ class ResumableModelDownload {
         }
         final bytes = iterator.current;
         if (received + bytes.length > end + 1) {
-          throw StateError('Model response exceeded declared range');
+          _reject(
+            'PACKAGE_CONTENT_LENGTH',
+            'Model response exceeded declared range',
+          );
         }
         await output.writeFrom(bytes);
+        hash?.add(bytes);
         received += bytes.length;
+        onBytes?.call(received);
         final percent = _percent(received);
         if (percent != lastPercent) {
           onProgress(percent);
@@ -357,19 +551,40 @@ class ResumableModelDownload {
     final digest = length == expectedBytes
         ? (await sha256.bind(file.openRead()).first).toString()
         : null;
+    await _checkDigest(file, digest, started, length: length);
+  }
+
+  Future<void> _checkDigest(
+    File file,
+    String? digest,
+    Stopwatch started, {
+    int? length,
+  }) async {
+    final actualBytes = length ?? await file.length();
     if (digest != expectedSha256) {
       // Never activate corrupt bytes or silently splice a changed remote file.
-      await file.rename(
-        '${file.path}.invalid-${DateTime.now().microsecondsSinceEpoch}',
-      );
-      final cause = StateError(
-        'Model integrity check failed. Invalid file quarantined; '
-        'a fresh download is required.',
-      );
+      if (policy.deleteInvalid) {
+        await file.delete();
+        final etagFile = File('${file.path}.etag');
+        if (await etagFile.exists()) await etagFile.delete();
+      } else {
+        await file.rename(
+          '${file.path}.invalid-${DateTime.now().microsecondsSinceEpoch}',
+        );
+      }
+      final Object cause = policy.typedFailures
+          ? ModelPackageException(
+              ModelPackageFailureKind.integrity,
+              digest == null ? 'CHUNK_SIZE_MISMATCH' : 'CHUNK_SHA256_MISMATCH',
+              '$fileName failed verification and was deleted',
+            )
+          : _LegacyIntegrityError();
       WorkerPipelineLog.failure(
         WorkerPipelineLog.model,
         ModelEventCodes.verifyFailed,
-        'Model artifact failed verification and was quarantined',
+        policy.deleteInvalid
+            ? 'Model package chunk failed verification and was deleted'
+            : 'Model artifact failed verification and was quarantined',
         errorCode: digest == null
             ? 'MODEL_INTEGRITY_SIZE_MISMATCH'
             : 'MODEL_INTEGRITY_SHA_MISMATCH',
@@ -377,7 +592,7 @@ class ResumableModelDownload {
         attributes: {
           'artifactName': fileName,
           'expectedBytes': expectedBytes,
-          'actualBytes': length,
+          'actualBytes': actualBytes,
           if (digest != null) 'hashPrefix': digest.substring(0, 8),
         },
       );
@@ -388,8 +603,66 @@ class ResumableModelDownload {
       ModelEventCodes.verifyPassed,
       'Model artifact verified',
       duration: started.elapsed,
-      attributes: {'artifactName': fileName, 'bytesTotal': length},
+      attributes: {'artifactName': fileName, 'bytesTotal': actualBytes},
     );
+  }
+}
+
+class _LegacyIntegrityError extends StateError {
+  _LegacyIntegrityError()
+      : super(
+          'Model integrity check failed. Invalid file quarantined; '
+          'a fresh download is required.',
+        );
+}
+
+/// SHA-256 of the bytes written so far; a resumed prefix is hashed once from
+/// disk with a bounded stream.
+class _IncrementalSha256 {
+  AccumulatorSink<Digest>? _out;
+  ByteConversionSink? _sink;
+  int bytes = 0;
+
+  void reset() {
+    discard();
+    final out = AccumulatorSink<Digest>();
+    _out = out;
+    _sink = sha256.startChunkedConversion(out);
+    bytes = 0;
+  }
+
+  Future<void> resetTo(File partial, int length) async {
+    reset();
+    if (length == 0) return;
+    await for (final block in partial.openRead(0, length)) {
+      add(block);
+    }
+  }
+
+  void add(List<int> block) {
+    final sink = _sink;
+    if (sink == null) reset();
+    _sink!.add(block);
+    bytes += block.length;
+  }
+
+  String close() {
+    final sink = _sink!;
+    sink.close();
+    final digest = _out!.events.single.toString();
+    _sink = null;
+    _out = null;
+    return digest;
+  }
+
+  void discard() {
+    try {
+      _sink?.close();
+    } catch (_) {
+      // Abandoned hash state.
+    }
+    _sink = null;
+    _out = null;
   }
 }
 
@@ -398,5 +671,5 @@ class ResumableModelDownload {
 class _VerifyFailure implements Exception {
   const _VerifyFailure(this.cause);
 
-  final StateError cause;
+  final Object cause;
 }

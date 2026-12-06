@@ -1,7 +1,7 @@
 # EdgeMint Architecture Implementation TODO
 
 > **Authority:** [docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md) (supersedes v1)
-> **Last updated:** 2026-12-01
+> **Last updated:** 2026-12-05
 > **Rule:** After completing any task, update this file and the matching phase file in the same session (see .cursor/rules/architecture-plan-todo.mdc).
 
 ## Summary
@@ -17,9 +17,9 @@
 | 6 — Adaptive Execution | 14 | 14 | 0 | 0 |
 | 7 — Production Proof | 28 | 28 | 0 | 0 |
 | 8 — v2 Audit Integration | 31 | 31 | 0 | 0 |
-| 9 — Audit Remediation | 14 | 14 | 0 | 0 |
+| 9 — Audit Remediation | 22 | 21 | 0 | 1 |
 | **Total (Phase 0–7)** | **187** | **187** | **0** | **0** |
-| **Total (incl. Phase 8–9)** | **232** | **232** | **0** | **0** |
+| **Total (incl. Phase 8–9)** | **240** | **239** | **0** | **1** |
 
 ## Dependency notes
 
@@ -283,3 +283,11 @@
 - [x] **P9-AUDIT-12** — Email-verified 3-step sign-up (code → grant → password), SMTP delivery config, opt-in dev code (commits `08a6125`, `8d4bb96`) — evidence: `src/backend/tests/dev/test_email_otp.py`, `src/apps/worker/test/ui/worker_email_login_test.dart`, `src/apps/customer-portal/src/App.test.js`, `docs/modules/auth-and-accounts.md` (IMPLEMENTED_DEV_ONLY; live SMTP delivery NOT_RUN; no OpenAPI contract — `docs/modules/CONFLICTS.md` C-04)
 - [x] **P9-AUDIT-13** — Background removal withdrawn end to end: worker stops registering `RemoveBackgroundHandler` (`17ee4d7`); catalog and retry matrix mark `image.remove_background` non-executable so task creation rejects it with `TASK_TYPE_NOT_EXECUTABLE` — evidence: `src/backend/tests/tasks/test_catalog_closure.py`, `src/apps/worker/test/tasks/task_type_route_regression_test.dart`, `src/apps/customer-portal/src/config/taskTypeCatalog.test.js` (IMPLEMENTED_DEV_ONLY; live portal/API rejection NOT_RUN)
 - [x] **P9-AUDIT-14** — Customer and operations portals on their own domains; operations nginx proxies `/auth/` (commit `92f0c50`) — evidence: `src/apps/customer-portal/nginx.conf`, `src/apps/operations-portal/nginx.conf`, `docs/modules/portals-and-domains.md` (IMPLEMENTED_DEV_ONLY; no automated test; live domains not verified)
+- [x] **P9-PKG-A** — Signed chunked ZSTD model package: baseline and manifest parser bound to `WorkerModelCatalog` — evidence: `src/apps/worker/lib/models/model_package_manifest.dart`, `src/apps/worker/test/models/model_package_manifest_test.dart` (26 passed, incl. duplicate-key rejection), fixture `src/apps/worker/test/fixtures/model_package/gemma-4-e4b-it-v1.manifest.json` (IMPLEMENTED_DEV_ONLY; no runtime caller yet)
+- [x] **P9-PKG-B** — Model package: Ed25519 manifest authentication, trust configuration, anti-rollback policy — evidence: `src/apps/worker/lib/runtime/model_package_signature.dart`, `src/apps/worker/lib/runtime/model_package_state.dart`, `src/apps/worker/lib/config/model_package_config.dart`, `src/apps/worker/test/runtime/model_package_signature_test.dart` (OpenSSL fixtures, RFC 8032, Wycheproof), `src/apps/worker/test/runtime/model_package_state_test.dart`, `src/apps/worker/test/config/model_package_config_test.dart` (IMPLEMENTED_DEV_ONLY; no production key; durable state storage deferred to P9-PKG-E/F)
+- [x] **P9-PKG-C** — Model package: opt-in `ResumableModelDownload` chunk transfer policy — evidence: `src/apps/worker/lib/runtime/resumable_model_download.dart`, `src/apps/worker/test/runtime/resumable_package_chunk_test.dart` (21 passed; legacy downloader tests unchanged and passing) (IMPLEMENTED_DEV_ONLY)
+- [x] **P9-PKG-D** — Model package: native streaming zstd decoder (vendored libzstd 1.6.0 + JNI, not zstd-jni) and durable file operations — evidence: `src/apps/worker/android/app/src/main/cpp/`, `src/apps/worker/android/app/src/test/kotlin/io/edgemint/edgemint_worker/ZstdChunkDecoderTest.kt` (Gradle 32 passed incl. full reference rebuild on host), APK 16 KB check (IMPLEMENTED_DEV_ONLY; no device run)
+- [x] **P9-PKG-E** — Model package: durable checkpoint, version state store, recovery and reconciliation — evidence: `src/apps/worker/lib/runtime/model_package_checkpoint.dart`, `src/apps/worker/lib/runtime/model_package_state.dart`, `src/apps/worker/test/runtime/model_package_installer_test.dart` (IMPLEMENTED_DEV_ONLY; crashes simulated by on-disk state)
+- [x] **P9-PKG-F** — Model package: installer, controller branch (no task trigger, no fallback), atomic activation, readiness integration — evidence: `src/apps/worker/lib/runtime/model_package_installer.dart`, `src/apps/worker/lib/runtime/worker_model_installer.dart`, `src/apps/worker/test/runtime/model_package_controller_test.dart` (2 passed with the package flag) (IMPLEMENTED_DEV_ONLY)
+- [x] **P9-PKG-G** — Model package: progress card stages, bytes, speed, time left; package events; backup exclusions — evidence: `src/apps/worker/lib/ui/tabs/worker_models_tab.dart`, `src/apps/worker/test/ui/model_package_progress_card_test.dart` (5 passed), `src/apps/worker/android/app/src/main/res/xml/data_extraction_rules.xml` (IMPLEMENTED_DEV_ONLY)
+- [ ] **P9-PKG-H** — Model package: physical-device acceptance with the 55-chunk reference package — BLOCKED: no device connected; runbook and prepared test `src/apps/worker/integration_test/model_package_device_test.dart` (NOT RUN), `docs/modules/model-package-delivery.md`

@@ -1,7 +1,7 @@
 # Phase 9 — Audit Remediation (F01–F19)
 
 > **Authority:** [docs/EdgeMint-Repository-Audit-47608d5.md](../../docs/EdgeMint-Repository-Audit-47608d5.md)
-> **Last updated:** 2026-12-01
+> **Last updated:** 2026-12-05
 
 ## Summary
 
@@ -21,6 +21,14 @@
 | P9-AUDIT-12 Email-verified sign-up | done | `src/backend/tests/dev/test_email_otp.py`, `docs/modules/auth-and-accounts.md` (IMPLEMENTED_DEV_ONLY) |
 | P9-AUDIT-13 Background removal withdrawn | done | `src/backend/tests/tasks/test_catalog_closure.py`, worker route regression test (IMPLEMENTED_DEV_ONLY) |
 | P9-AUDIT-14 Portals on own domains | done | nginx configs, `docs/modules/portals-and-domains.md` (IMPLEMENTED_DEV_ONLY; no automated test) |
+| P9-PKG-A Model package manifest | done | `src/apps/worker/test/models/model_package_manifest_test.dart` (IMPLEMENTED_DEV_ONLY; no runtime caller) |
+| P9-PKG-B Manifest authentication | done | `src/apps/worker/test/runtime/model_package_signature_test.dart` (IMPLEMENTED_DEV_ONLY; no production key) |
+| P9-PKG-C Chunk downloader | done | `src/apps/worker/test/runtime/resumable_package_chunk_test.dart` (IMPLEMENTED_DEV_ONLY) |
+| P9-PKG-D Native zstd decoder | done | `src/apps/worker/android/app/src/test/kotlin/io/edgemint/edgemint_worker/ZstdChunkDecoderTest.kt` (IMPLEMENTED_DEV_ONLY; no device run) |
+| P9-PKG-E Checkpoint and recovery | done | `src/apps/worker/test/runtime/model_package_installer_test.dart` (IMPLEMENTED_DEV_ONLY) |
+| P9-PKG-F Installer and activation | done | `src/apps/worker/test/runtime/model_package_controller_test.dart` (IMPLEMENTED_DEV_ONLY) |
+| P9-PKG-G Progress UI | done | `src/apps/worker/test/ui/model_package_progress_card_test.dart` (IMPLEMENTED_DEV_ONLY) |
+| P9-PKG-H Device acceptance | blocked | no device connected; `docs/modules/model-package-delivery.md` runbook |
 
 ### P9-AUDIT-01 — Baseline (F04,F05,F06,F07,F02,F16)
 
@@ -172,3 +180,116 @@
 - Source: `src/apps/customer-portal/nginx.conf`, `src/apps/operations-portal/nginx.conf`, `src/apps/marketing-site/src/config/env.js`, `src/apps/marketing-site/.env.example`
 - Docs: `docs/modules/portals-and-domains.md`
 - Tests: none (gap)
+
+### P9-PKG-A — Signed chunked ZSTD model package: baseline and manifest
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — deterministic tests pass; nothing calls the parser yet (the package path is wired in P9-PKG-F behind a flag that is off by default).
+
+**Scope:** Deliver the same Gemma 4 E4B model (`gemma-4-E4B-it.litertlm`, 3,659,530,240 bytes, SHA-256 `0b2a8980…52e0`) as 55 independent zstd frames from a static HTTPS origin. This task parses and validates the schema 1 package manifest and binds it to `WorkerModelCatalog`. Strict schema (unknown or missing fields rejected), canonical numeric `packageVersion`, zstd only with `windowLog <= 24`, contiguous chunk indices and offsets, chunk file names derived from the index, size sums, 64-bit bounds and a 512 KiB manifest cap. `level` is informational and not enforced. The manifest's model ID, variant `full`, file name, size and SHA-256 must equal the catalog's general model; a higher package version cannot authorize different weights.
+
+**Baseline:** branch `feature/model-package-zstd` from `master` `b0a48ac` (2026-12-02). `gemma` (`d332c1e`) is a strict ancestor 71 commits behind and lacks `ResumableModelDownload`, so it is not the baseline (`docs/modules/CONFLICTS.md` C-14). `git ls-remote origin` matched the local remote-tracking refs.
+
+**Evidence:**
+- Source: `src/apps/worker/lib/models/model_package_manifest.dart`
+- Tests: `src/apps/worker/test/models/model_package_manifest_test.dart` (MDL-001, MDL-005 to MDL-009, identity binding)
+- Fixture: `src/apps/worker/test/fixtures/model_package/gemma-4-e4b-it-v1.manifest.json`, a byte-exact copy of the research package manifest (19,690 bytes, SHA-256 `bd92fdde05b2972ea63a1e944ea5e68f6d515c09666e48cb23872c32e1e7c879`, asserted by the test)
+- Commands (2026-12-05, Flutter in `src/apps/worker`): baseline before the change `flutter test` → 778 passed, 3 failed (pre-existing: summarize progress events, summarize key-point trim, sign-out widget test); `flutter analyze` → 0 errors, 80 warnings, 46 infos. After the change `flutter test test/models/model_package_manifest_test.dart` → 17 passed; `flutter analyze` on the new files → no issues. `tools/validate_all.sh` scripts run one by one: 11 fail, the same set as before the change, and none mention the new files.
+
+**Correction (2026-12-05, review of P9-PKG-A):** `jsonDecode` collapsed duplicate member names, so the manifest now goes through a private strict RFC 8259 parser in the same file. It rejects duplicate names at every level (compared after escape decoding, so `"\u006dodelId"` collides with `"modelId"`, and identical values are no exception), a leading byte order mark, nesting deeper than 16, number literals longer than 32 characters and integers outside 64 bits. The practical size ceiling was lowered from 64 GiB to 16 GiB. The manifest test file now has 26 tests.
+
+**Known gaps:** running `tools/regenerate_package_metadata.py` deletes tracked `src/apps/*/dist` files and rewrites checksum files (`docs/modules/CONFLICTS.md` C-21); those side effects were reverted and are not part of this task.
+
+### P9-PKG-B — Model package: manifest authentication, trust configuration, anti-rollback policy
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — deterministic tests pass; no production signing key or package URL exists, so an enabled build fails with `PACKAGE_TRUST_MISSING`; the version state is a tested policy, not yet stored durably.
+
+**Scope:** `ModelPackageAuthenticator.authenticate` checks in this order: manifest size (512 KiB), signature exactly 64 bytes, a non-empty trust list, pure Ed25519 (RFC 8032) over the exact manifest bytes under any trusted key, then strict parse, catalog identity and version policy. Verification uses `DartEd25519(sha512: DartSha512())` from `cryptography` 2.9.0 (exact pin) so no plugin or global override can swap it; any library error counts as a failed verification. `ModelPackageTrust` accepts 1 to 3 raw 32-byte keys in lowercase hex. `ModelPackageConfig` is off unless `WORKER_MODEL_PACKAGE_ENABLED=true`; when on it needs an https `WORKER_MODEL_PACKAGE_BASE_URL` without credentials, query or fragment, and uses only the compiled `productionTrustedKeys` list, which is empty and has no build-time or runtime override. `ModelPackageVersionState` rejects versions below the compiled minimum (1) or the highest activated version, and an activated version with a different manifest SHA-256; only `recordActivation` advances it, so fetching, authenticating or a failed install never does. Failure kinds: configuration, transport, cancelled, security, integrity, storage, activation, each with a specific code.
+
+**Dependency review (`cryptography` 2.9.0):** publisher `dint.dev`, Apache-2.0, archive SHA-256 `3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0` (matches pub.dev and `pubspec.lock`); resolution adds only this package. OSV, GitHub advisories and pub.dev advisories list nothing. Upstream issue dint-dev/cryptography#224 and the reports it links (emz-hanauer/dart-cryptography #12 AES-GCM counter overflow, #13 and #14 AES-CBC/CTR with HMAC not covering the IV) and #214 (`decryptStream` MAC check) concern encryption only, which this app does not use. `DartEd25519.verify` rejects non-canonical point encodings (y ≥ p) and S ≥ L and verifies cofactorless; it accepts small-order and mixed-order public keys, which Wycheproof marks "acceptable" and which matters only for keys an attacker chooses, not for our trusted keys.
+
+**Evidence:**
+- Source: `src/apps/worker/lib/runtime/model_package_signature.dart`, `src/apps/worker/lib/runtime/model_package_state.dart`, `src/apps/worker/lib/config/model_package_config.dart`, `src/apps/worker/lib/models/model_package_manifest.dart`, `src/apps/worker/pubspec.yaml`, `src/apps/worker/pubspec.lock`
+- Fixtures: `src/apps/worker/test/fixtures/model_package/signed/` made by `src/apps/worker/test/fixtures/model_package/generate_signed_fixtures.sh` with OpenSSL 3.0.13 and throwaway keys (private keys deleted; every signature also verified by OpenSSL); `src/apps/worker/test/fixtures/model_package/vectors/rfc8032_ed25519.json` (RFC 8032 section 7.1, the 5 pure Ed25519 vectors; 4 cross-checked with OpenSSL, TEST 1 has an empty message the OpenSSL 3.0 CLI cannot process); `src/apps/worker/test/fixtures/model_package/vectors/wycheproof_ed25519_test.json` (C2SP/wycheproof `testvectors_v1/ed25519_test.json` at `a3d5d1423f2592d6646836a45a21a1b209da9f4d`, SHA-256 `ea80ffebac085e21cb9d3e903e7fa2b448d96702da5b31f061d0b83b430b74b3`)
+- Tests: `src/apps/worker/test/runtime/model_package_signature_test.dart` (25), `src/apps/worker/test/runtime/model_package_state_test.dart` (9), `src/apps/worker/test/config/model_package_config_test.dart` (6), `src/apps/worker/test/models/model_package_manifest_test.dart` (26)
+- Commands (2026-12-05, Flutter 3.44.0 / Dart 3.12.0 in `src/apps/worker`): the four files → 66 passed. Wycheproof: 117 valid all verify, 64 invalid all rejected, 29 acceptable all accepted. Full `flutter test` → 844 passed, 3 failed (the same pre-existing three as P9-PKG-A). `flutter analyze` → 0 errors, 80 warnings, 46 infos (unchanged). `tools/validate_all.sh` scripts run one by one in an isolated copy of the working tree (`git ls-files -co --exclude-standard`): the same 11 fail as before; `tools/verify_vectors.py` timed out in the copy (it needs about 335 s) and was rerun in the checkout, where it is read-only and its errors match the baseline.
+
+**Known gaps:** the version state is not yet persisted; its durable location (outside temporary package directories) and the activation transaction belong to P9-PKG-E/F, as does the policy for an unreadable state file. The verifier runs in pure Dart on the host VM in these tests; the same code on the phone is not yet exercised. Production deployment is BLOCKED until a production public key and package URL are supplied. (Closed in P9-PKG-E/F: durable state store, pre-activation version binding, unreadable-state policy.)
+
+### P9-PKG-C — Model package: chunk transfer policy
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — loopback HTTP tests; https requirement and certificate validation tested separately.
+
+**Scope:** `ResumableTransferPolicy.packageChunk` (opt-in; `legacy` is the default and keeps every message, event and behaviour): https only, redirects refused, 200 to a Range request restarts the chunk, 416 discards saved bytes and restarts, `If-Range` with a stored strong ETag (weak ETags ignored, a changed ETag restarts), exponential backoff capped at 60 s, incremental SHA-256 with a single re-hash of a resumed prefix, invalid chunks deleted instead of quarantined, byte progress, typed `ModelPackageException` failures.
+
+**Evidence:**
+- Source: `src/apps/worker/lib/runtime/resumable_model_download.dart`
+- Tests: `src/apps/worker/test/runtime/resumable_package_chunk_test.dart` (21 passed); `src/apps/worker/test/runtime/resumable_model_download_test.dart` and `src/apps/worker/test/runtime/worker_model_lifecycle_events_test.dart` unchanged and passing (26)
+
+### P9-PKG-D — Model package: native streaming zstd decoder and durable files
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — JVM tests against a host build of the same JNI binding; Android packaging checked; no device execution.
+
+**Scope:** zstd-jni was dropped because every patched release (1.5.7-14 to 1.6.0-1) requires `compileSdk` 37 (project: 36, AGP 9.0.1); decision 2026-12-06 (project owner): vendor the official libzstd 1.6.0 decompressor (`zstd-1.6.0.tar.gz`, SHA-256 `2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8`, equal to the published checksum) with CMake and a JNI shim that bounds-checks all buffer positions. `ZstdChunkDecoder` uses fixed direct buffers (128 KiB in, 1 MiB out), re-applies window log 24 after every reset, requires frame completion with all input consumed, rejects trailing, skippable and extra frames, writes positionally with partial-write handling and never past the expected size, hashes incrementally, detects no progress and checks cancellation every iteration. `ModelPackagePlugin` (channel `io.edgemint/model_package`) runs every call on its own pooled thread and confines paths to app storage. `DurableFiles` provides synced writes, atomic renames with directory sync, truncation and range hashing.
+
+**Evidence:**
+- Source: `src/apps/worker/android/app/src/main/cpp/CMakeLists.txt`, `src/apps/worker/android/app/src/main/cpp/edgemint_zstd_jni.c`, `src/apps/worker/android/app/src/main/kotlin/io/edgemint/edgemint_worker/ZstdChunkDecoder.kt`, `src/apps/worker/android/app/src/main/kotlin/io/edgemint/edgemint_worker/NativeZstd.kt`, `src/apps/worker/android/app/src/main/kotlin/io/edgemint/edgemint_worker/DurableFiles.kt`, `src/apps/worker/android/app/src/main/kotlin/io/edgemint/edgemint_worker/ModelPackagePlugin.kt`, `src/apps/worker/lib/platform/model_package_native.dart`
+- Tests: `src/apps/worker/android/app/src/test/kotlin/io/edgemint/edgemint_worker/ZstdChunkDecoderTest.kt` (22), `src/apps/worker/android/app/src/test/kotlin/io/edgemint/edgemint_worker/DurableFilesTest.kt` (4), `src/apps/worker/android/app/src/test/kotlin/io/edgemint/edgemint_worker/ReferencePackageReconstructionTest.kt` (1, opt-in)
+- Commands (2026-12-06): `EDGEMINT_FULL_PACKAGE=1 ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --no-daemon` → 32 passed, 0 skipped; the full 55-chunk reference package rebuilt byte-exact on the Linux x86-64 host (decode with sync 6.06 s, compressed hashing 3.06 s, final hash 4.93 s). `flutter build apk --debug` and `flutter build apk --release` passed; in both, `libedgemint_zstd.so` (80 KB, stored) has LOAD alignment 16384, exports only the six JNI functions, and `zipalign -c -P 16 -v 4` succeeds; R8 kept `NativeZstd`, its native methods and the `loadLibrary` initializer.
+
+**Known gaps:** no Android device execution, so decoder memory and speed on ARM64 are not measured. `libonnxruntime.so` is 4 KB aligned (C-23, pre-existing).
+
+### P9-PKG-E — Model package: checkpoint, state store and recovery
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — crash points simulated by the on-disk state they leave; real kills are in the P9-PKG-H runbook.
+
+**Scope:** `ModelPackageCheckpoint` (next chunk, committed offset, bound to the manifest digest) is written durably after each decoded chunk is synced and before the compressed chunk is deleted. Recovery validates identity and bounds, re-hashes the last committed region, truncates uncommitted output and restarts cleanly on an unreadable, foreign or inconsistent checkpoint; partial installs of other versions are removed. `ModelPackageStateStore` keeps anti-rollback state and the activation record in `files/model-package-state/`, outside package directories. Versions bind their first authenticated manifest before downloading (closing the pre-activation gap from P9-PKG-B); an unreadable state file is set aside and the compiled minimum applies.
+
+**Evidence:**
+- Source: `src/apps/worker/lib/runtime/model_package_checkpoint.dart`, `src/apps/worker/lib/runtime/model_package_state.dart`, `src/apps/worker/lib/runtime/model_package_installer.dart`
+- Tests: `src/apps/worker/test/runtime/model_package_installer_test.dart` (33), `src/apps/worker/test/runtime/model_package_state_test.dart` (11)
+
+### P9-PKG-F — Model package: installer and runtime integration
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — integration through the controller tested with the package flag; FlutterGemma registration and LiteRT-LM load on a device are NOT RUN.
+
+**Scope:** `WorkerModelInstaller.installFromPackage` reuses `ArtifactInstallCoordinator`, the `model.download` foreground service and the existing activation path (moved unchanged into `_activateDownloadedFile`). `downloadGemmaModel` resolves the package configuration first; disabled keeps the single-file path unchanged, enabled bypasses URL resolution, the Hugging Face fallback and the legacy storage-pressure check, and failures surface as typed errors. A task never starts a package install. A verified installed model is reused without download; activation refuses while the runtime holds a model and is recoverable from the durable activation record; readiness and lazy loading are unchanged.
+
+**Evidence:**
+- Source: `src/apps/worker/lib/runtime/worker_model_installer.dart`, `src/apps/worker/lib/worker_app_controller.dart`, `src/apps/worker/lib/runtime/model_package_installer.dart`
+- Tests: `src/apps/worker/test/runtime/model_package_controller_test.dart` (2 passed with `--dart-define=WORKER_MODEL_PACKAGE_ENABLED=true --dart-define=WORKER_MODEL_PACKAGE_BASE_URL=https://cdn.example.test/gemma-4-e4b-it/v1/`; skipped without them)
+
+### P9-PKG-G — Model package: progress UI, diagnostics and backup
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — widget tests; not seen on a device.
+
+**Scope:** `WorkerModelDownloadProgressCard` keeps one bar; on the package path the title names the stage (Checking model, Downloading N%, Installing, Verifying model, Activating), a line shows MB done of total with speed and time left, and progress after the last byte is not shown as 99%. Legacy rendering is unchanged. Package events: `model.package.authenticated`, `resumed`, `reconciled`, `chunk_retry`, `repairing`, `verified`, `activated`, `recovered`, `already_installed`, `installed`, `state_unreadable`. Backup rules exclude only model files, package work files and package state.
+
+**Evidence:**
+- Source: `src/apps/worker/lib/ui/tabs/worker_models_tab.dart`, `src/apps/worker/android/app/src/main/res/xml/data_extraction_rules.xml`, `src/apps/worker/android/app/src/main/res/xml/backup_rules.xml`, `src/apps/worker/android/app/src/main/AndroidManifest.xml`
+- Tests: `src/apps/worker/test/ui/model_package_progress_card_test.dart` (5)
+
+### P9-PKG-H — Model package: acceptance
+
+**Status:** blocked
+
+**Classification:** host acceptance done; physical-device acceptance BLOCKED (no device connected).
+
+**Evidence:**
+- Commands (2026-12-06, `src/apps/worker`): `flutter test` → 905 passed, 2 skipped (flag-gated), 3 failed (the pre-existing three); package files with the package flag → 141 passed; `AGENTS.md` task/runtime gate → only the pre-existing summarize progress failure; `flutter analyze` → 126 issues, the same set as before the work (0 errors). Validators in an isolated copy: see `docs/modules/model-package-delivery.md` sync log.
+- Prepared, NOT RUN: `src/apps/worker/integration_test/model_package_device_test.dart`, `src/apps/worker/integration_test/support/serve_model_package.py`, runbook in `docs/modules/model-package-delivery.md`.
+
+**Known gaps:** MDL-017 to MDL-021 with real kills and reboot, MDL-030 to MDL-032, MDL-041, MDL-042 on a device, decoder and process memory on the reference phone, storage use, production key and origin.

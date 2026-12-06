@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../runtime/model_package_installer.dart' show ModelPackageStage;
 import '../../worker_app_controller.dart';
 import '../worker_theme.dart';
 
@@ -58,15 +59,22 @@ class WorkerModelDownloadProgressCard extends StatelessWidget {
     final paused = controller.isGemmaDownloadPaused;
     final pausing = controller.isGemmaDownloadPausePending;
     final progress = controller.modelProgress.clamp(0.0, 1.0);
-    final installing =
-        !paused && !pausing && controller.isGemmaDownloading && progress >= 1.0;
+    final stage = controller.modelPackageStage;
+    // Package path: the bar is download progress only; the steps after the
+    // last byte (verify, activate) are named instead of shown as 99-100%.
+    final installing = stage != null
+        ? !paused && !pausing && stage != ModelPackageStage.downloading
+        : !paused && !pausing && controller.isGemmaDownloading && progress >= 1.0;
     final title = paused
         ? 'Paused at ${(progress * 100).toStringAsFixed(0)}%'
         : pausing
         ? 'Pausing…'
+        : stage != null
+        ? _packageStageTitle(stage, progress)
         : installing
         ? 'Installing…'
         : 'Downloading ${(progress * 100).toStringAsFixed(0)}%';
+    final detail = stage == null ? null : _packageDetail(controller, stage, paused);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -100,9 +108,18 @@ class WorkerModelDownloadProgressCard extends StatelessWidget {
               ),
             ),
           ),
+          if (detail != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                detail,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           if (paused ||
               pausing ||
-              (!installing && controller.isGemmaDownloading))
+              (!installing && controller.isGemmaDownloading) ||
+              (stage == ModelPackageStage.verifying && controller.isGemmaDownloading))
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Align(
@@ -128,6 +145,43 @@ class WorkerModelDownloadProgressCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _packageStageTitle(ModelPackageStage stage, double progress) => switch (stage) {
+      ModelPackageStage.checking => 'Checking model…',
+      ModelPackageStage.downloading => 'Downloading ${(progress * 100).toStringAsFixed(0)}%',
+      ModelPackageStage.installing => 'Installing…',
+      ModelPackageStage.verifying => 'Verifying model…',
+      ModelPackageStage.activating => 'Activating…',
+    };
+
+String? _packageDetail(
+  WorkerAppController controller,
+  ModelPackageStage stage,
+  bool paused,
+) {
+  final total = controller.modelBytesTotal;
+  if (total <= 0) return null;
+  final done = controller.modelBytesDone.clamp(0, total);
+  final amount = '${_megabytes(done)} of ${_megabytes(total)} MB';
+  if (stage != ModelPackageStage.downloading) {
+    return done >= total ? 'Download complete · $amount' : amount;
+  }
+  final rate = controller.modelBytesPerSecond;
+  if (paused || rate == null || rate <= 0) return amount;
+  final speed = '${(rate / 1000000).toStringAsFixed(1)} MB/s';
+  final seconds = (total - done) / rate;
+  return '$amount · $speed · ${_remaining(seconds)}';
+}
+
+String _megabytes(int bytes) => (bytes / 1000000).round().toString();
+
+String _remaining(double seconds) {
+  if (seconds < 60) return 'less than a minute left';
+  final minutes = (seconds / 60).round();
+  if (minutes < 60) return 'about $minutes min left';
+  final hours = minutes ~/ 60;
+  return 'about $hours h ${minutes % 60} min left';
 }
 
 class WorkerModelCard extends StatelessWidget {

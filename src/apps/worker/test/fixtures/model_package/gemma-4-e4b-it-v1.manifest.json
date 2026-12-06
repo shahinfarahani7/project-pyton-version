@@ -1,0 +1,515 @@
+{
+  "schemaVersion": 1,
+  "modelId": "gemma-4-e4b-it",
+  "packageVersion": "1",
+  "modelVariant": "full",
+  "modelFilename": "gemma-4-E4B-it.litertlm",
+  "compression": {
+    "algorithm": "zstd",
+    "level": 22,
+    "windowLog": 24,
+    "maxWindowBytes": 16777216
+  },
+  "originalSize": 3659530240,
+  "downloadSize": 3076471470,
+  "chunkSize": 67108864,
+  "chunkCount": 55,
+  "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+  "chunks": [
+    {
+      "index": 0,
+      "file": "chunk-000.zst",
+      "offset": 0,
+      "compressedSize": 59299352,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "3029727f3317472b38f15388eba92604a915dbf36776344100817b3b14515cc8",
+      "uncompressedSha256": "287dbc6e36a94b038b6c0aaec70c634ad1e9f607825ec37302d787457ef16bf4"
+    },
+    {
+      "index": 1,
+      "file": "chunk-001.zst",
+      "offset": 67108864,
+      "compressedSize": 61925619,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "1e0d03a40851378fb2f21b269dd8097e34fab5ef5786423774c579acbeffaacf",
+      "uncompressedSha256": "90911285d9db1ce4d5fd632fb60110de5d0a029ed218b8adb89dd21e04e34c08"
+    },
+    {
+      "index": 2,
+      "file": "chunk-002.zst",
+      "offset": 134217728,
+      "compressedSize": 56195111,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "0eab0a1dd9f93a616d42c967f51e11413fdbdf142d0707c42d7a895bc17633fc",
+      "uncompressedSha256": "fc25feb70413cde8cc62e71e2c86a911a9e71b86b86ff7549c4b1023b391e54a"
+    },
+    {
+      "index": 3,
+      "file": "chunk-003.zst",
+      "offset": 201326592,
+      "compressedSize": 59730087,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "3021e562bc67f4e1eb0c21e3c8de9a0ba4074dd2822596ec8a7d784382f7b13f",
+      "uncompressedSha256": "7c6d2f4d7e8db4d6390240cc0c5909911d7cc8175b549966a7b16812f1869964"
+    },
+    {
+      "index": 4,
+      "file": "chunk-004.zst",
+      "offset": 268435456,
+      "compressedSize": 60079212,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "2ea5ad408e54247c0908399dc143a572c5719cdafb488bb80c504686cf0d843d",
+      "uncompressedSha256": "746f3fb0b22cacbdb257e7bbfa08d5ac60369cc242802d17437fee6214552681"
+    },
+    {
+      "index": 5,
+      "file": "chunk-005.zst",
+      "offset": 335544320,
+      "compressedSize": 59877608,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "152213ac4a8dbb1a0f052b856fc48618af87556f0583799ea7532a738b84a1de",
+      "uncompressedSha256": "ae503bf38fb624934883653693a922e59f4372739b5d131a247886603c007c88"
+    },
+    {
+      "index": 6,
+      "file": "chunk-006.zst",
+      "offset": 402653184,
+      "compressedSize": 59591461,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "f41458af92610e155ba041a0b1d112f56b15e4159dded2fc53f2079b14925499",
+      "uncompressedSha256": "1862d8afe585fb93c98d197aab301da0391fceea2a2c0641d7ce320591f1cf47"
+    },
+    {
+      "index": 7,
+      "file": "chunk-007.zst",
+      "offset": 469762048,
+      "compressedSize": 60074952,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "2e280df7f1f0a398f889f20242b0cb3136f45206d5cbc8ea75a0b01798c20373",
+      "uncompressedSha256": "a4cf64e7c58b626821aea092e5c9e200ef97ea29f648b66771a2def55449ae99"
+    },
+    {
+      "index": 8,
+      "file": "chunk-008.zst",
+      "offset": 536870912,
+      "compressedSize": 60233643,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "20849c215fece1108c3476e8386138de761fbc9961e8352cc7aea65138543a05",
+      "uncompressedSha256": "7e2170dba8cea1ebe8721810c622d0b54b5a475ab4e94272e67f8fade97002e1"
+    },
+    {
+      "index": 9,
+      "file": "chunk-009.zst",
+      "offset": 603979776,
+      "compressedSize": 59856915,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "545158bc834de12a1f2193dc0efdf94abb37d0cca830f3e53942dd1f14a58057",
+      "uncompressedSha256": "ea9a03f87a8d50316d5f28c4dbdce6c0a68ad48be2e54dabb0cabeaad07197f7"
+    },
+    {
+      "index": 10,
+      "file": "chunk-010.zst",
+      "offset": 671088640,
+      "compressedSize": 60203426,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "345692e84599f41a0e1f05be278586e6b3340926a2bf2e0287d38c42355bea84",
+      "uncompressedSha256": "5c82c9b5720adeb63d3a375412f94443c4e1ee43bbbf01705644898bbf8261bf"
+    },
+    {
+      "index": 11,
+      "file": "chunk-011.zst",
+      "offset": 738197504,
+      "compressedSize": 60414680,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "15e13a6e93eb40e8ef398e1885086a5cbf747656f56e5482f5c4ec97637e5367",
+      "uncompressedSha256": "44a261c85a398ccd5d35d5286589125f390a9fa5d7ed1ab6af7df4db33495785"
+    },
+    {
+      "index": 12,
+      "file": "chunk-012.zst",
+      "offset": 805306368,
+      "compressedSize": 60468790,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "c6b95efc6a7ac2b5dc58aa95000b22a903281f7ebab100c62233d04606e2f7c0",
+      "uncompressedSha256": "88429365b4531baddb985a2abac83a79efff9052e962ea4ecf143618b4e27ad2"
+    },
+    {
+      "index": 13,
+      "file": "chunk-013.zst",
+      "offset": 872415232,
+      "compressedSize": 22847539,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "e844ffbcdbe4f283568b976b7bd82d5980f406a85dbbe32098c21940f41d5744",
+      "uncompressedSha256": "dfe6d2ce93c79b4fcb8cd694a65896be88da14e9bd499008315e795ca84ac926"
+    },
+    {
+      "index": 14,
+      "file": "chunk-014.zst",
+      "offset": 939524096,
+      "compressedSize": 18333850,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "7894182dec17500065061fe7c47f6c01fdb898747da0dfbd9eb49172540f118c",
+      "uncompressedSha256": "de9741e0948565451365a8ce511e14dc78ee9de7b3dfb4fd6a259a1966cd3cae"
+    },
+    {
+      "index": 15,
+      "file": "chunk-015.zst",
+      "offset": 1006632960,
+      "compressedSize": 57540536,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "2b4ee3d1af3c850adf0bedfd24ac7f711d2bb63a4eb2ff68f4ce7a7e0dc26878",
+      "uncompressedSha256": "d18c18ab38124272d7707caabce7763fcd04b465a2d1c9d1d7588be8b2e29e97"
+    },
+    {
+      "index": 16,
+      "file": "chunk-016.zst",
+      "offset": 1073741824,
+      "compressedSize": 50698733,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "6836f2ca8c580faa6403e3da9ebabb1309b7b0ddd0b6a26511e868343fea1806",
+      "uncompressedSha256": "f5e22fe843641d97b90fcfc46926789d8bc3b8529c0c20340209222a88e38885"
+    },
+    {
+      "index": 17,
+      "file": "chunk-017.zst",
+      "offset": 1140850688,
+      "compressedSize": 53112958,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "4e43d0bb04a1d2a9efd751694bca401a9e066b4eab05135c7292bf3642aa99c6",
+      "uncompressedSha256": "64c55b1c3834d7ac5445b522394befacdfd9e07d4ec503d4430dd243ee9b2f02"
+    },
+    {
+      "index": 18,
+      "file": "chunk-018.zst",
+      "offset": 1207959552,
+      "compressedSize": 53407183,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "d7b6cbfcdab00838e7c46c7180e830bbce3274f809a676cf73bb8f192d16128d",
+      "uncompressedSha256": "3a7b15c06315a286792a7c9820b5cca5dffc129f12f05d507f5a78d822989170"
+    },
+    {
+      "index": 19,
+      "file": "chunk-019.zst",
+      "offset": 1275068416,
+      "compressedSize": 57989319,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "b6bfdb10bf1b92a5fe7461e4456f2a9abfae0d26f68ced255bfe03be8d8d8ca0",
+      "uncompressedSha256": "6695f9136fe95bd91d5c5cf92603414f326a228adfc0ffc12913d1b6da85bf05"
+    },
+    {
+      "index": 20,
+      "file": "chunk-020.zst",
+      "offset": 1342177280,
+      "compressedSize": 17515900,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "65795082bde1bdb59129e638e164607cd7eaa664c3336a6215a42eb5058917b5",
+      "uncompressedSha256": "a0e167c069c32cffc37f5bc498f4f125fffa5d8156d9cdbe6563bdbda18ac069"
+    },
+    {
+      "index": 21,
+      "file": "chunk-021.zst",
+      "offset": 1409286144,
+      "compressedSize": 54652679,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "2a77d1ad53aeee7724672018e0e90fea3c551b6925e183eb8dcde20dfa931367",
+      "uncompressedSha256": "b416df0fbf0a0470ec6c0cf9935ec3f8abae1d903353e301935703db0964e10d"
+    },
+    {
+      "index": 22,
+      "file": "chunk-022.zst",
+      "offset": 1476395008,
+      "compressedSize": 58344086,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "dd05ecf772217d914fbea17d5aad73f40c0aa7ed0ed82934f1f8996e5adf48a5",
+      "uncompressedSha256": "152a702c1e761a042e8ef952d8f46701eb6ce1379dd40ddfecfd0ba85b6e8cdd"
+    },
+    {
+      "index": 23,
+      "file": "chunk-023.zst",
+      "offset": 1543503872,
+      "compressedSize": 59368447,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "f3645d81b23ac4275f829df50caeb805053061f9d5ff1d096ccf49f1f41d6f96",
+      "uncompressedSha256": "7386e2ca4e46b0ded3e93b8e2036f784284c9dad645efe5a322299ab4585d198"
+    },
+    {
+      "index": 24,
+      "file": "chunk-024.zst",
+      "offset": 1610612736,
+      "compressedSize": 56898223,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "71219d474475a3a9bb2f950fa8dc79a3367011eee3dcdc657a8cc27557ee011a",
+      "uncompressedSha256": "82349fcdba5845b6b8e35bd8e5f9cae86054d58eca530047d8f7c5cb6d6ed3b3"
+    },
+    {
+      "index": 25,
+      "file": "chunk-025.zst",
+      "offset": 1677721600,
+      "compressedSize": 58695043,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "9d9cc68b04a0202e080eb85ea89c7c9a2b089812f2248bc2246dd3c26ab909fd",
+      "uncompressedSha256": "cc009e96b8c53a2e20a930feecebe4f5e4234902e66aa3df72abd575b2ec071a"
+    },
+    {
+      "index": 26,
+      "file": "chunk-026.zst",
+      "offset": 1744830464,
+      "compressedSize": 58930267,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "71b0086d9ce286a8f20cce1b888308083a95bd7ce9ab1e3f48e29f9513522f9a",
+      "uncompressedSha256": "ff958042e7f3508c4d4c5b90fa9a803bac28c20e7c1ae2ad5a6975ef9f91b73d"
+    },
+    {
+      "index": 27,
+      "file": "chunk-027.zst",
+      "offset": 1811939328,
+      "compressedSize": 58972557,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "1592fb68118e7414f3d4e8df4ad116f70ddb08ef1fbdc166821d35139fe87392",
+      "uncompressedSha256": "1acacfefeb260a1f3be8d2f8e64a68748e380953456c9796ffb4c192a51c0721"
+    },
+    {
+      "index": 28,
+      "file": "chunk-028.zst",
+      "offset": 1879048192,
+      "compressedSize": 58092846,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "a90afa523614521c624146c133b902bca903feb807017a6cc597e46c3ee3a0d7",
+      "uncompressedSha256": "aa566d7c659bb257f148a8b3362e5988c0fa9ab03c63e36158c36143a047ed99"
+    },
+    {
+      "index": 29,
+      "file": "chunk-029.zst",
+      "offset": 1946157056,
+      "compressedSize": 58333183,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "0aef670fd30cea786779f1958f71b06469e024ab51fe59411ef725ce0a749d18",
+      "uncompressedSha256": "007e8a49bdfee2abe5bbc7acd5deb5313d81ef44f325a291e5bd43e628ef6f22"
+    },
+    {
+      "index": 30,
+      "file": "chunk-030.zst",
+      "offset": 2013265920,
+      "compressedSize": 59067327,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "c2f04cfafdc845c83bcff13fb52d719aba35a42c7c35bddd8d7ed3f3005543f5",
+      "uncompressedSha256": "6d930746e3467427fbaf8e30d009d16a3c2c4d6fd1fc62a3d99673de98127b18"
+    },
+    {
+      "index": 31,
+      "file": "chunk-031.zst",
+      "offset": 2080374784,
+      "compressedSize": 58737344,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "69bb3085fa358612f1424c7af79194335d7b0cb4942a848f1a6ee3b6a260469b",
+      "uncompressedSha256": "29e94cd6a27b1de05166a21ca64ee3f1d561e1c0c9423bb6d469a9157bddadb7"
+    },
+    {
+      "index": 32,
+      "file": "chunk-032.zst",
+      "offset": 2147483648,
+      "compressedSize": 58848544,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "86a97cf5b8bc2b559e3be30d931135a7a6a10e1d7f7591a663d43d6b4b6a2b0d",
+      "uncompressedSha256": "c018b80b171f50bc672cb9ae132829d8d11f65dfb20fbcae564456316d63bc62"
+    },
+    {
+      "index": 33,
+      "file": "chunk-033.zst",
+      "offset": 2214592512,
+      "compressedSize": 58490552,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "69f01c3f4c34529aeda4f7fa4f05b632403eeb39394bcc036090e7227fd03236",
+      "uncompressedSha256": "170fe8898e60e589dc00dd16934fd31a03ca4459d50a8ee577743e15381d94d3"
+    },
+    {
+      "index": 34,
+      "file": "chunk-034.zst",
+      "offset": 2281701376,
+      "compressedSize": 58834379,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "55e0ea96f0db73a0f33a41f8a2c55e2f2635529c83181750f8ea28d558bf2136",
+      "uncompressedSha256": "8e1e332f4a4ec78858da38c6e90cf5aa978ade0abac2cac4daf77bb5712bc1bd"
+    },
+    {
+      "index": 35,
+      "file": "chunk-035.zst",
+      "offset": 2348810240,
+      "compressedSize": 58891371,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "9d018cc09a5bb350931bbfb538e626cfe45eca700bceb98be8fbcfd84e1d7a74",
+      "uncompressedSha256": "64b763de2ae580682afa4a3719b55b421967151474c7c34d0bf5ebd69628bf16"
+    },
+    {
+      "index": 36,
+      "file": "chunk-036.zst",
+      "offset": 2415919104,
+      "compressedSize": 58631881,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "be95fcb5f143801fca48eed6f977d9bd080aa71b269f81d58a19d9343c1812b0",
+      "uncompressedSha256": "b6a9e54d67dc3aa9f48534e829085dee476bedd44cf26f6a3017d3f436f3e6c6"
+    },
+    {
+      "index": 37,
+      "file": "chunk-037.zst",
+      "offset": 2483027968,
+      "compressedSize": 58894510,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "f69f19ead6be879a95bb51e0cd4e7089f6ab6fcabf366f9973b05abfcabc5813",
+      "uncompressedSha256": "00313f5262a81932e75fa041c08ed21b6c96811db42751be26937b3b572e0830"
+    },
+    {
+      "index": 38,
+      "file": "chunk-038.zst",
+      "offset": 2550136832,
+      "compressedSize": 59210300,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "fb6e5c665178bccaff6bbd05f7471c68b86d4e9532060d9ac1512babc1512f33",
+      "uncompressedSha256": "9756bd383fc675a3378124e4b61af0f63502bf5bbab10601d20957c8e3ee70b4"
+    },
+    {
+      "index": 39,
+      "file": "chunk-039.zst",
+      "offset": 2617245696,
+      "compressedSize": 58664420,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "dd7a3b00da95879cb06943728a29af99ce1f00399caadcf70b650da9ed7b03cc",
+      "uncompressedSha256": "04b0ff0335c1d0e6d6af7f703c19cc7af53bf5af8281fa98add9f87b6eea3dec"
+    },
+    {
+      "index": 40,
+      "file": "chunk-040.zst",
+      "offset": 2684354560,
+      "compressedSize": 58628283,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "e688924748d3d6dde14ae5bb7ad2fbfd459e210e5a834f299321e9ea155a1614",
+      "uncompressedSha256": "b42f965eff6bcb431fbaf6a0c76afba69e0bb7aab668e68962b24ede6b27c0ad"
+    },
+    {
+      "index": 41,
+      "file": "chunk-041.zst",
+      "offset": 2751463424,
+      "compressedSize": 58519752,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "6a62e431e515498da21eae0a67b188501ae1cfb48037e0d1aab6e2648d87038b",
+      "uncompressedSha256": "b241a1716c19da524ec873347c6f063c5f482cdc68a08c07ccd79df6e7b9a924"
+    },
+    {
+      "index": 42,
+      "file": "chunk-042.zst",
+      "offset": 2818572288,
+      "compressedSize": 61316592,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "dc5c8861c52d156e9d286d8824d5159001e13ea426ba84e677de85ea46a94d6e",
+      "uncompressedSha256": "8dd6bd469080132296f8a199ee12ec8310a669e3b9d5bc191bf61a6791a1dcff"
+    },
+    {
+      "index": 43,
+      "file": "chunk-043.zst",
+      "offset": 2885681152,
+      "compressedSize": 61942036,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "b2172165231821ee369f5163052a70613021f0d0216bcc07caea45ddbba4d9ef",
+      "uncompressedSha256": "1c38c1e38c54197b580692dca74bf75487706b27d9fb60052af42aa07ac2f99a"
+    },
+    {
+      "index": 44,
+      "file": "chunk-044.zst",
+      "offset": 2952790016,
+      "compressedSize": 58046396,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "259f167b449bc68edee2af53f892ced9e17a27e595a12a38572abb2cc97ffd2f",
+      "uncompressedSha256": "9e55fa7e70d6ee85b5800bcb4a5c8685c329e0e24ce05ae976094f4bfecf806b"
+    },
+    {
+      "index": 45,
+      "file": "chunk-045.zst",
+      "offset": 3019898880,
+      "compressedSize": 58890850,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "d00de55a8fcf5182e08c603e9a1b01445d5df9e608eef4304fc1a29e7b3047eb",
+      "uncompressedSha256": "e4f137d7d23b4054c7a7553233a24834d912dd28602b818ffe10c9067c2802de"
+    },
+    {
+      "index": 46,
+      "file": "chunk-046.zst",
+      "offset": 3087007744,
+      "compressedSize": 58807486,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "58b2974d2733a44d9d530af4e1d7ffea75e779645a7bd9007cd38527208f429b",
+      "uncompressedSha256": "3255c98289bd45445a7cdd56c1fcbe530b894958aa40fbb95195c3809fee440b"
+    },
+    {
+      "index": 47,
+      "file": "chunk-047.zst",
+      "offset": 3154116608,
+      "compressedSize": 59377456,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "9ad01ed8c6f8c3d7cec141e663e19fdffda864c2b89dbeb20ee0ea0800de7e45",
+      "uncompressedSha256": "5879255729af1b4ce59802b28612c08ae063ed8ddb342eb86ce6c82237d88f99"
+    },
+    {
+      "index": 48,
+      "file": "chunk-048.zst",
+      "offset": 3221225472,
+      "compressedSize": 59107056,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "dafb0ab09d28dde670cc1856a539483aaaecbf6d9251dea4bbd295f9f4d017fa",
+      "uncompressedSha256": "b546563964d7dcdc3e3c03d2b8cddfa1d14cfb6a9a2bde46b16ad0e2a88ff7b0"
+    },
+    {
+      "index": 49,
+      "file": "chunk-049.zst",
+      "offset": 3288334336,
+      "compressedSize": 58207211,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "b3b766882396c541f21ba478eeca25cc8ade7444a91f4a30c288983eff7d4a4a",
+      "uncompressedSha256": "444554f513c68b8b7159232242c312fac8ef4689ea0b22518f766cf40cbc71ad"
+    },
+    {
+      "index": 50,
+      "file": "chunk-050.zst",
+      "offset": 3355443200,
+      "compressedSize": 59300415,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "5368a4d14681d5b2605f151f081da5ec0fd9326dba741bcd2e99b0c51f02855d",
+      "uncompressedSha256": "76a02944da24f8a7f4d8d1f3a86765968c50ee1c0c2366c209d9b360381083bf"
+    },
+    {
+      "index": 51,
+      "file": "chunk-051.zst",
+      "offset": 3422552064,
+      "compressedSize": 59262746,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "31e6c6c90d80d72a08175a84c0400190ca3af17e692f0f7fcd8a7c8eaa95a1b7",
+      "uncompressedSha256": "c147eb50618d948ab8c1a93f55000265aa99d3f51b246b4f75eba527ef8caa7f"
+    },
+    {
+      "index": 52,
+      "file": "chunk-052.zst",
+      "offset": 3489660928,
+      "compressedSize": 58625472,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "d62179b4d1f3269f55e90e3aa732b81c52ce906581530abdda37424c7b6c4447",
+      "uncompressedSha256": "b1e99cf96babba4c01c396080d6bb5a4c5458264076c0ebda49c8f74ec8d3a6a"
+    },
+    {
+      "index": 53,
+      "file": "chunk-053.zst",
+      "offset": 3556769792,
+      "compressedSize": 58259057,
+      "uncompressedSize": 67108864,
+      "compressedSha256": "56e1f02abcc6f9eb53fbc6341e7d5c7ae026b426c5485df1f9942d16c9550644",
+      "uncompressedSha256": "7f6a65e590eb1f4531812840fbfcf7313a28554b934e08007e3f49f454a084fa"
+    },
+    {
+      "index": 54,
+      "file": "chunk-054.zst",
+      "offset": 3623878656,
+      "compressedSize": 28225829,
+      "uncompressedSize": 35651584,
+      "compressedSha256": "43e3c4ffbee55ecf71ea52c773a01bdc51fd628a6c1b56400e620cf3a30d6628",
+      "uncompressedSha256": "1fc683089980a01846e2af06035badac673be824b9bc942f4352536a4d61c558"
+    }
+  ]
+}

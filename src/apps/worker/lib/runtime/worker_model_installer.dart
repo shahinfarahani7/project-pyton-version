@@ -5,8 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_gemma/core/di/service_registry.dart';
 import 'package:flutter_gemma/flutter_gemma.dart';
 
+import '../config/model_package_config.dart';
+import '../models/model_package_manifest.dart';
 import '../models/worker_model_catalog.dart';
+import '../platform/model_package_native.dart';
 import 'artifact_install_coordinator.dart';
+import 'model_package_installer.dart';
+import 'model_package_state.dart';
 import 'gemma_bootstrap.dart';
 import 'identity_lifecycle_tracer.dart';
 import 'model_download_verify_hook.dart';
@@ -816,38 +821,7 @@ abstract final class WorkerModelInstaller {
                 log: log,
                 shouldAbort: shouldAbortDownload,
               );
-          final activation = Stopwatch()..start();
-          WorkerPipelineLog.event(
-            WorkerPipelineLog.model,
-            ModelEventCodes.activateStarted,
-            'Model activation started after download',
-            attributes: {'artifactName': WorkerModelCatalog.fileName},
-          );
-          try {
-            await WorkerModelCatalog.installBuilder()
-                .fromFile(file.path)
-                .install();
-          } catch (error, stackTrace) {
-            WorkerPipelineLog.failure(
-              WorkerPipelineLog.model,
-              ModelEventCodes.activateFailed,
-              'Model activation failed in the native runtime',
-              error: error,
-              stackTrace: stackTrace,
-              errorCode: 'MODEL_ACTIVATION_NATIVE_ERROR',
-              duration: activation.elapsed,
-              attributes: {'artifactName': WorkerModelCatalog.fileName},
-            );
-            WorkerModelEvents.markRecorded(error);
-            rethrow;
-          }
-          WorkerPipelineLog.success(
-            WorkerPipelineLog.model,
-            ModelEventCodes.activateSucceeded,
-            'Model activated after download',
-            duration: activation.elapsed,
-            attributes: {'artifactName': WorkerModelCatalog.fileName},
-          );
+          await _activateDownloadedFile(file.path);
         } catch (error, stackTrace) {
           failure = error;
           failureStack = stackTrace;
@@ -913,6 +887,129 @@ abstract final class WorkerModelInstaller {
           '${WorkerModelCatalog.displayName} '
           'installed and active identity is ready',
         );
+      },
+    );
+  }
+
+  static Future<void> _activateDownloadedFile(String path) async {
+    final activation = Stopwatch()..start();
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.model,
+      ModelEventCodes.activateStarted,
+      'Model activation started after download',
+      attributes: {'artifactName': WorkerModelCatalog.fileName},
+    );
+    try {
+      await WorkerModelCatalog.installBuilder().fromFile(path).install();
+    } catch (error, stackTrace) {
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.activateFailed,
+        'Model activation failed in the native runtime',
+        error: error,
+        stackTrace: stackTrace,
+        errorCode: 'MODEL_ACTIVATION_NATIVE_ERROR',
+        duration: activation.elapsed,
+        attributes: {'artifactName': WorkerModelCatalog.fileName},
+      );
+      WorkerModelEvents.markRecorded(error);
+      rethrow;
+    }
+    WorkerPipelineLog.success(
+      WorkerPipelineLog.model,
+      ModelEventCodes.activateSucceeded,
+      'Model activated after download',
+      duration: activation.elapsed,
+      attributes: {'artifactName': WorkerModelCatalog.fileName},
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Signed chunked package install
+  // ---------------------------------------------------------------------------
+
+  /// Installs the catalog model from a signed zstd package. Failures are
+  /// [ModelPackageException]s (or a pause); there is no fallback to another
+  /// source.
+  static Future<ModelPackageOutcome> installFromPackage({
+    required ModelPackageSettings settings,
+    required bool Function() isRuntimeResident,
+    void Function(ModelPackageProgress progress)? onProgress,
+    bool Function()? shouldAbort,
+    void Function(String message)? log,
+    ModelPackageFileSystem? fileSystem,
+  }) {
+    return ArtifactInstallCoordinator.instance.runExclusiveInstall<ModelPackageOutcome>(
+      modelVersionId: WorkerModelCatalog.modelVersionId,
+      operation: (installGeneration) async {
+        await GemmaBootstrap.ensureInitialized();
+        final native = fileSystem ?? ChannelModelPackageFileSystem();
+        final modelFile = File(
+          await ServiceRegistry.instance.fileSystemService
+              .getWriteTargetPath(WorkerModelCatalog.fileName),
+        );
+        final filesDir = await _runtimeChannel.invokeMethod<String>('localStorePath');
+        if (filesDir == null || filesDir.isEmpty) {
+          throw const ModelPackageException(
+            ModelPackageFailureKind.storage,
+            'APP_STORAGE_UNAVAILABLE',
+            'App storage directory is not available',
+          );
+        }
+        final installer = ModelPackageInstaller(
+          settings: settings,
+          fileSystem: native,
+          stateStore: ModelPackageStateStore(
+            directory: Directory('$filesDir/model-package-state'),
+            modelId: WorkerModelCatalog.profileId,
+            fileSystem: native,
+          ),
+          modelFile: modelFile,
+          workDirectory: Directory(
+            '${modelFile.parent.path}/model-packages/${WorkerModelCatalog.profileId}',
+          ),
+          register: _activateDownloadedFile,
+          isRuntimeResident: isRuntimeResident,
+        );
+        log?.call('Starting model package install (generation=$installGeneration)');
+
+        var foregroundStarted = false;
+        try {
+          if (Platform.isAndroid) {
+            await _runtimeChannel.invokeMethod<void>('startForegroundService', {
+              'assignmentId': WorkerModelCatalog.modelVersionId,
+              'taskType': 'model.download',
+            });
+            foregroundStarted = true;
+          }
+          final outcome = await installer.install(
+            onProgress: onProgress,
+            shouldAbort: shouldAbort,
+          );
+          if (!await FlutterGemma.isModelInstalled(WorkerModelCatalog.fileName) ||
+              !FlutterGemma.hasActiveModel()) {
+            throw const ModelPackageException(
+              ModelPackageFailureKind.activation,
+              'REGISTRATION_MISSING',
+              'Model installed but the runtime registration is missing',
+            );
+          }
+          ArtifactInstallCoordinator.instance.markActivating();
+          log?.call(
+            outcome == ModelPackageOutcome.alreadyInstalled
+                ? 'Verified ${WorkerModelCatalog.displayName} already installed'
+                : '${WorkerModelCatalog.displayName} installed from package',
+          );
+          return outcome;
+        } finally {
+          if (foregroundStarted) {
+            try {
+              await _runtimeChannel.invokeMethod<void>('stopForegroundService');
+            } catch (error) {
+              log?.call('Could not stop model download foreground service: $error');
+            }
+          }
+        }
       },
     );
   }

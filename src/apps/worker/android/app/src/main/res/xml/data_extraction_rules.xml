@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ backup and device transfer. Only model files and model install
+  state are excluded; all other app data keeps the default behaviour. The
+  install state is excluded so a restore cannot bring back an older
+  anti-rollback floor or a verified-model record for a file that was not
+  restored.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_flutter/gemma-4-E4B-it.litertlm" />
+        <exclude domain="root" path="app_flutter/model-packages/" />
+        <exclude domain="root" path="app_flutter/resumable-models/" />
+        <exclude domain="file" path="model-package-state/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="app_flutter/gemma-4-E4B-it.litertlm" />
+        <exclude domain="root" path="app_flutter/model-packages/" />
+        <exclude domain="root" path="app_flutter/resumable-models/" />
+        <exclude domain="file" path="model-package-state/" />
+    </device-transfer>
+</data-extraction-rules>
