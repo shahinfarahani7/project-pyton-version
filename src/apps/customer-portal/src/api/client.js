@@ -269,6 +269,11 @@ export const portalApi = {
       body: { amountMicroUsd },
       idempotencyKey,
     }),
+  files: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/files`),
+  deleteFile: (workspaceId, fileId) =>
+    fetchJson(`/v1/workspaces/${workspaceId}/files/${encodeURIComponent(fileId)}`, {
+      method: 'DELETE',
+    }),
   invoices: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/invoices`),
   disputes: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/disputes`),
 };

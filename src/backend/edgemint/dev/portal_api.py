@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, StrictInt
 
 from edgemint.building_blocks.database import transaction
 from edgemint.building_blocks.settings import get_settings
-from edgemint.dev import email_otp, fixtures, task_events, task_type_catalog
+from edgemint.dev import email_otp, fixtures, portal_files, task_events, task_type_catalog
 from edgemint.security import api_key_store
 from edgemint.security.account_audience import (
     ACCOUNT_AUDIENCE_MISMATCH,
@@ -436,6 +436,8 @@ async def _create_task_body(request: Request, workspace_id: UUID) -> dict:
     except ValueError as exc:
         if str(exc) == "INPUT_FILE_TOO_LARGE":
             raise HTTPException(413, "INPUT_FILE_TOO_LARGE") from exc
+        if str(exc) == "STORAGE_LIMIT_EXCEEDED":
+            raise HTTPException(413, "STORAGE_LIMIT_EXCEEDED") from exc
         if str(exc) == "INSUFFICIENT_FIBONAI":
             raise HTTPException(409, "INSUFFICIENT_FIBONAI") from exc
         if str(exc) in {
@@ -601,6 +603,26 @@ async def revoke_api_key(
         )
     except ApiKeyError as exc:
         raise HTTPException(exc.status, exc.code) from exc
+
+
+@router.get("/v1/workspaces/{workspace_id}/files")
+async def list_workspace_files(workspace_id: UUID, request: Request, response: Response) -> dict:
+    await _authorize_task_workspace(request, response, workspace_id, write=False)
+    return portal_files.list_files(workspace_id)
+
+
+@router.delete("/v1/workspaces/{workspace_id}/files/{file_id}")
+async def delete_workspace_file(
+    workspace_id: UUID,
+    file_id: str,
+    request: Request,
+    response: Response,
+) -> dict:
+    await _authorize_task_workspace(request, response, workspace_id, write=True)
+    deleted = portal_files.delete_file(workspace_id, file_id)
+    if deleted is None:
+        raise HTTPException(404, "FILE_NOT_FOUND")
+    return {"id": file_id, "status": "deleted"}
 
 
 @router.get("/v1/workspaces/{workspace_id}/usage")

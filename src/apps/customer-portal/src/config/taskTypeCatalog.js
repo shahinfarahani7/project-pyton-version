@@ -184,6 +184,9 @@ export function mapTaskInputError(error) {
   if (haystack.includes('INPUT_FILE_TOO_LARGE')) {
     return 'tasks.inputFileTooLarge';
   }
+  if (haystack.includes('STORAGE_LIMIT_EXCEEDED')) {
+    return 'tasks.storageLimit';
+  }
   if (haystack.includes('INSUFFICIENT_FIBONAI')) {
     return 'tasks.insufficientFibonai';
   }
