@@ -1,0 +1,300 @@
+name: stage-release
+on:
+  push:
+    branches: [stage]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: stage-release, cancel-in-progress: false }
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44.0', channel: stable, cache: true }
+      - name: Analyze and test worker
+        working-directory: src/apps/worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+  apk:
+    needs: worker-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FIBONAI_CERT_SHA256: 83da58af77fd8b08bc59ce6f49f3547c64921ae4aef2e3eedda91718277247c5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44.0', channel: stable, cache: true }
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_HOME:-}" || ! -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            echo "Preinstalled sdkmanager was not found at \$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager." >&2
+            exit 1
+          fi
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          # `yes` dies with SIGPIPE after sdkmanager stops reading; pipefail would fail the step.
+          set +o pipefail
+          yes | "${sdkmanager}" --licenses
+          set -o pipefail
+          "${sdkmanager}" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+      - name: Restore signing keystore
+        shell: bash
+        env:
+          FIBONAI_APP_KEYSTORE_B64: ${{ secrets.FIBONAI_APP_KEYSTORE_B64 }}
+          FIBONAI_APP_KEYSTORE_SHA256: ${{ vars.FIBONAI_APP_KEYSTORE_SHA256 }}
+          STORE_PASSWORD: ${{ secrets.FIBONAI_APP_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FIBONAI_APP_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.FIBONAI_APP_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${FIBONAI_APP_KEYSTORE_B64:-}" ]]; then
+            echo "Secret FIBONAI_APP_KEYSTORE_B64 is empty. Refusing to build; a different certificate cannot update installed FibonAi apps." >&2
+            exit 1
+          fi
+          if [[ -z "${FIBONAI_APP_KEYSTORE_SHA256:-}" ]]; then
+            echo "Repository variable FIBONAI_APP_KEYSTORE_SHA256 is empty. Refusing to decode an unverified keystore." >&2
+            exit 1
+          fi
+          if [[ -z "${STORE_PASSWORD:-}" || -z "${KEY_ALIAS:-}" || -z "${KEY_PASSWORD:-}" ]]; then
+            echo "Secrets FIBONAI_APP_STORE_PASSWORD, FIBONAI_APP_KEY_ALIAS, and FIBONAI_APP_KEY_PASSWORD must all be non-empty." >&2
+            exit 1
+          fi
+          umask 077
+          keystore="${RUNNER_TEMP}/fibonai-app.keystore"
+          printf '%s' "${FIBONAI_APP_KEYSTORE_B64}" | base64 -d > "${keystore}"
+          actual="$(sha256sum "${keystore}" | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+          expected="$(printf '%s' "${FIBONAI_APP_KEYSTORE_SHA256}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ "${actual}" != "${expected}" ]]; then
+            echo "Keystore SHA-256 mismatch: file is ${actual}, FIBONAI_APP_KEYSTORE_SHA256 is ${expected}." >&2
+            exit 1
+          fi
+          keytool_out="${RUNNER_TEMP}/fibonai-keytool.txt"
+          keytool -list -v -keystore "${keystore}" -storepass "${STORE_PASSWORD}" -alias "${KEY_ALIAS}" > "${keytool_out}"
+          fingerprint="$(sed -n 's/.*SHA256: //p' "${keytool_out}" | head -n 1 | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]:')"
+          rm -f "${keytool_out}"
+          if [[ -z "${fingerprint}" ]]; then
+            echo "keytool did not report a SHA-256 certificate fingerprint for the signing alias." >&2
+            exit 1
+          fi
+          if [[ "${fingerprint}" != "${FIBONAI_CERT_SHA256}" ]]; then
+            echo "Signing certificate SHA-256 ${fingerprint} does not match FIBONAI_CERT_SHA256." >&2
+            exit 1
+          fi
+          KEYSTORE_PATH="${keystore}" python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def prop(value: str) -> str:
+              # Properties.load reads Latin-1 and treats '\' as an escape.
+              escaped = []
+              for index, char in enumerate(value):
+                  code = ord(char)
+                  if char == "\\":
+                      escaped.append("\\\\")
+                  elif char == "\n":
+                      escaped.append("\\n")
+                  elif char == "\r":
+                      escaped.append("\\r")
+                  elif char == "\t":
+                      escaped.append("\\t")
+                  elif index == 0 and char == " ":
+                      escaped.append("\\ ")
+                  elif code < 32 or code > 126:
+                      escaped.append("\\u%04x" % code)
+                  else:
+                      escaped.append(char)
+              return "".join(escaped)
+
+          lines = [
+              f"storeFile={prop(os.environ['KEYSTORE_PATH'])}",
+              f"storePassword={prop(os.environ['STORE_PASSWORD'])}",
+              f"keyAlias={prop(os.environ['KEY_ALIAS'])}",
+              f"keyPassword={prop(os.environ['KEY_PASSWORD'])}",
+          ]
+          path = Path("src/apps/worker/android/key.properties")
+          path.write_text("\n".join(lines) + "\n", encoding="ascii")
+          path.chmod(0o600)
+          PY
+      - name: Build APK
+        working-directory: src/apps/worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(awk '/^version:/{sub(/^version:[[:space:]]*/, ""); sub(/\+.*/, ""); sub(/\r$/, ""); print; exit}' pubspec.yaml)"
+          VERSION_NAME="${VERSION_NAME#\"}"
+          VERSION_NAME="${VERSION_NAME%\"}"
+          VERSION_NAME="${VERSION_NAME#\'}"
+          VERSION_NAME="${VERSION_NAME%\'}"
+          if [[ -z "${VERSION_NAME}" || "${VERSION_NAME}" =~ [[:space:]] ]]; then
+            echo "Could not parse a version name from pubspec.yaml." >&2
+            exit 1
+          fi
+          BUILD_NUMBER=$((40200 + GITHUB_RUN_NUMBER))
+          echo "VERSION_NAME=${VERSION_NAME}" >> "${GITHUB_ENV}"
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> "${GITHUB_ENV}"
+          echo "Building ${VERSION_NAME} (${BUILD_NUMBER})"
+          flutter build apk --release \
+            --build-name="${VERSION_NAME}" \
+            --build-number="${BUILD_NUMBER}" \
+            --dart-define=EDGEMINT_WORKER_BASE_URL=https://fibonai.app/worker \
+            --dart-define=EDGEMINT_API_BASE_URL=https://fibonai.app \
+            --dart-define=WORKER_MODEL_PACKAGE_ENABLED=true \
+            --dart-define=WORKER_MODEL_PACKAGE_BASE_URL=https://fibonai.app/model-packages/gemma-4-e4b-it/v1/
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=src/apps/worker/build/app/outputs/flutter-apk/app-release.apk
+          if [[ ! -f "${APK}" ]]; then
+            echo "Release APK not found at ${APK}." >&2
+            exit 1
+          fi
+          if [[ -z "${VERSION_NAME:-}" || -z "${BUILD_NUMBER:-}" ]]; then
+            echo "VERSION_NAME or BUILD_NUMBER was not exported by the build step." >&2
+            exit 1
+          fi
+          build_tools="${ANDROID_HOME}/build-tools/36.0.0"
+          certs="$("${build_tools}/apksigner" verify --print-certs "${APK}")"
+          signers="$(printf '%s\n' "${certs}" | grep -oE 'Signer #[0-9]+' | sort -u || true)"
+          if [[ "${signers}" != "Signer #1" ]]; then
+            echo "Expected exactly one APK signer (Signer #1); found: ${signers:-none}." >&2
+            exit 1
+          fi
+          digest="$(printf '%s\n' "${certs}" | sed -n 's/^Signer #1 certificate SHA-256 digest:[[:space:]]*//p' | head -n 1)"
+          digest="$(printf '%s' "${digest}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]:')"
+          if [[ -z "${digest}" || "${digest}" != "${FIBONAI_CERT_SHA256}" ]]; then
+            echo "APK Signer #1 certificate SHA-256 ${digest:-missing} does not match FIBONAI_CERT_SHA256." >&2
+            exit 1
+          fi
+          "${build_tools}/zipalign" -c -P 16 4 "${APK}"
+          badging="$("${build_tools}/aapt2" dump badging "${APK}")"
+          package_line="$(printf '%s\n' "${badging}" | grep '^package:' | head -n 1)"
+          package_name="$(printf '%s\n' "${package_line}" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          version_code="$(printf '%s\n' "${package_line}" | sed -n "s/^package: name='[^']*' versionCode='\([^']*\)'.*/\1/p")"
+          if [[ "${package_name}" != "io.edgemint.edgemint_worker" ]]; then
+            echo "APK package is '${package_name:-missing}', expected io.edgemint.edgemint_worker." >&2
+            exit 1
+          fi
+          if [[ "${version_code}" != "${BUILD_NUMBER}" ]]; then
+            echo "APK versionCode is '${version_code:-missing}', expected ${BUILD_NUMBER}." >&2
+            exit 1
+          fi
+          mkdir -p dist
+          apk_file="FibonAi-${VERSION_NAME}-${BUILD_NUMBER}.apk"
+          cp "${APK}" "dist/${apk_file}"
+          APK_FILE="${apk_file}" python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+
+          apk_file = os.environ["APK_FILE"]
+          apk_path = os.path.join("dist", apk_file)
+          with open(apk_path, "rb") as handle:
+              data = handle.read()
+          if not data:
+              raise SystemExit("APK is empty")
+          document = {
+              "commit": os.environ["GITHUB_SHA"],
+              "versionName": os.environ["VERSION_NAME"],
+              "versionCode": int(os.environ["BUILD_NUMBER"]),
+              "apkFile": apk_file,
+              "apkSha256": hashlib.sha256(data).hexdigest(),
+              "apkSize": len(data),
+              "certSha256": os.environ["FIBONAI_CERT_SHA256"],
+              "runId": os.environ["GITHUB_RUN_ID"],
+              "builtAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          with open("dist/stage-release.json", "w", encoding="utf-8") as handle:
+              json.dump(document, handle, indent=2)
+              handle.write("\n")
+          PY
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f "${RUNNER_TEMP}/fibonai-app.keystore" "${RUNNER_TEMP}/fibonai-keytool.txt" src/apps/worker/android/key.properties
+      - name: Upload stage APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-apk
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+  release:
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - name: Download stage APK
+        uses: actions/download-artifact@v4
+        with:
+          name: stage-apk
+          path: dist
+      - name: Publish prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t fields < <(python3 - <<'PY'
+          import json
+          with open("dist/stage-release.json", encoding="utf-8") as handle:
+              doc = json.load(handle)
+          for key in ("commit", "versionName", "versionCode", "apkSha256", "apkFile"):
+              print(doc[key])
+          PY
+          )
+          if [[ "${#fields[@]}" -ne 5 ]]; then
+            echo "stage-release.json is missing release fields." >&2
+            exit 1
+          fi
+          commit="${fields[0]}"
+          version_name="${fields[1]}"
+          version_code="${fields[2]}"
+          apk_sha256="${fields[3]}"
+          apk_file="${fields[4]}"
+          if [[ "${commit}" != "${GITHUB_SHA}" ]]; then
+            echo "stage-release.json commit does not match GITHUB_SHA." >&2
+            exit 1
+          fi
+          if [[ ! -f "dist/${apk_file}" ]]; then
+            echo "Artifact is missing ${apk_file}." >&2
+            exit 1
+          fi
+          actual_sha="$(sha256sum "dist/${apk_file}" | awk '{print $1}')"
+          if [[ "${actual_sha}" != "${apk_sha256}" ]]; then
+            echo "Downloaded APK SHA-256 does not match stage-release.json." >&2
+            exit 1
+          fi
+          tag="stage-${GITHUB_SHA::12}"
+          title="Stage ${version_name} (${version_code})"
+          notes="$(printf 'commit: %s\napk sha256: %s\n' "${GITHUB_SHA}" "${apk_sha256}")"
+          if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${tag}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --clobber \
+              "dist/${apk_file}" \
+              dist/stage-release.json
+          else
+            gh release create "${tag}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --prerelease \
+              --title "${title}" \
+              --notes "${notes}" \
+              "dist/${apk_file}" \
+              dist/stage-release.json
+          fi

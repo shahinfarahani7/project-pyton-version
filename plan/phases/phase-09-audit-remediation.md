@@ -310,3 +310,18 @@
 - Origin (via the office proxy): `manifest.json` byte-exact, no `Content-Encoding` with `Accept-Encoding: gzip, br`, strong `ETag`, `Content-Length`, 206 with matching bytes, 304 on `If-None-Match`, 416 past the end, 404 for the directory and a missing chunk; all 55 chunks re-hashed on the server against the manifest.
 
 **Known gaps:** on-device package install, kill/reboot recovery and memory (P9-PKG-H). The Docker APK build does not pass the package defines.
+
+### P9-CICD-A — Stage CI/CD
+
+**Status:** in_progress
+
+**Classification:** IMPLEMENTED_DEV_ONLY — workflow and agent written and statically checked; no GitHub run and no server deployment through them yet.
+
+**Scope:** `stage-release` workflow on push to `stage` (worker analyze and tests, signed APK, prerelease `stage-<sha>` with `stage-release.json`); systemd pull agent on the server that fast-forwards `/opt/edgemint`, rebuilds app services, publishes the APK and records the deployed commit. APK certificate `83da58af…47c5` checked in the workflow (keystore hash and `keytool`), in Gradle, with `apksigner`, and again by the agent. Fixed the `startup_failure` of every CI run: reusable `supply-chain.yml` requested `packages: write`, which `ci.yml` does not grant.
+
+**Evidence:**
+- `python3 tools/validate_ci_policy.py` → passed; YAML parse of `stage.yml` and `supply-chain.yml` → passed; `actionlint` NOT RUN (not installed).
+- `bash -n` and ShellCheck 0.10.0 on `deploy/stage/edgemint-stage-agent.sh` → passed; `--print-apk-cert /tmp/FibonAi-5.0.15-40115.apk` → `83da58af…47c5`; corrupted copy → exit 1.
+- Runbook: `docs/modules/stage-cicd.md`.
+
+**Known gaps:** GitHub secrets and branch protection are set by the repository owner; first promotion, agent run on the server and phone update over 5.0.15 NOT RUN.

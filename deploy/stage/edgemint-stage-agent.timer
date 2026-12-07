@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the EdgeMint stage release agent
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

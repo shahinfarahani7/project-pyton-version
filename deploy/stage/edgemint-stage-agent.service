@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy the newest EdgeMint stage release
+
+[Service]
+Type=oneshot
+ExecStart=/opt/edgemint-deploy/edgemint-stage-agent.sh
+EnvironmentFile=-/etc/edgemint/stage-agent.env
+TimeoutStartSec=3600
+Nice=10
