@@ -4,13 +4,15 @@
 | --- | --- |
 | **Document type** | Portable business explanation (decks, briefs, partner calls, onboarding, social content) |
 | **Status** | **Proposed business model.** Engineering has not adopted it yet — see [§12](#12-conflicts-with-the-frozen-engineering-documents) |
-| **Version** | 1.0 |
-| **Date** | 2026-11-17 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-07 |
 | **Primary source** | FibonAI White Paper (Persian, 21 pages: Abstract, Introduction, How FibonAI works, Economy, Governance, Disclaimer) |
 | **Secondary source** | Product owner's corrected task flow (5 steps) and growth notes, 2026-11 |
 | **Persian (فارسی)** | [FibonAI-Business-Model.fa.md](FibonAI-Business-Model.fa.md) |
 
-> **Customer-facing rule:** FibonAI never shows prices to customers. Customers see **task credits** — how many free requests are left this month and how many credits a request will use. No euro, dollar or token price appears on the website, in the portal, or in marketing.
+> **Customer-facing rule:** FibonAI never shows prices to customers. Customers see **task credits** — how many credits they have left and how many credits a request will use.
+
+> **Free offer:** new customers get their **first month free**, with free API access. There is no ongoing monthly free allowance. (The white paper describes a monthly free quota; the product owner replaced it with the first-month offer on 2026-12-07.) No euro, dollar or token price appears on the website, in the portal, or in marketing.
 
 ---
 
@@ -34,7 +36,7 @@ The real opportunity is not "use spare devices". It is a **controlled platform**
 
 | Participant | Role | What they get |
 | --- | --- | --- |
-| **Requester (customer)** | Individuals and businesses who send AI tasks | Free monthly task credit; validated results; privacy by design |
+| **Requester (customer)** | Individuals and businesses who send AI tasks | First month free; validated results; privacy by design |
 | **Worker (participant device)** | Phone or tablet owners who opt in | FibonAI tokens for every correct task |
 | **FibonAI Core** | The coordinating platform | Assesses, dispatches and validates — never executes tasks itself |
 | **Treasury** | Community-governed reserve | 25% of every reward release (see §7) |
@@ -79,7 +81,7 @@ sequenceDiagram
     C->>R: The validated result
 ```
 
-1. **Credit.** Every requester has a set number of **free task requests per month**. When the free credit runs out, they get **monthly credit for more (or unlimited) requests** with FibonAI tokens, through a FibonAI account subscription.
+1. **Credit.** New requesters get their **first month free**. After that, they get **monthly credit for more (or unlimited) requests** with FibonAI tokens, through a FibonAI account subscription.
 2. **Quick assessment.** When a request arrives, FibonAI makes a fast, brief initial estimate of its **difficulty and time**. This is not for storing data. It is used to find the **most suitable workers** and to confirm the request passes **non-malicious checks**.
 3. **Dispatch.** After assessment, the task joins the queue and is sent **as soon as possible** to **at least 3 eligible worker phones** with an explicit task contract.
 4. **Processing.** The phones process the request and send their answers back. Phones that return a **correct** answer receive **FibonAI tokens**.
@@ -140,7 +142,7 @@ If the quick assessment places a task in **difficulty class 3**, the requester's
 - If only 1.6 B are earned: the treasury gets 25% of 1.6 B (400 M) **plus** the unused 0.28 B (280 M), so **680 M** in total.
 - If demand exceeds the plan **and** governance approves: the treasury can release from its yearly share (e.g. 25% of 1.88 B = 470 M) back into rewards. Of that, 75% goes to workers and 25% stays in the treasury. Re-using that remaining 25% needs a new governance vote.
 
-**After the subsidy pool.** When the subsidized worker tokens run out, worker rewards are funded by **requester subscriptions**. Requesters still get a limited free monthly credit; beyond that they obtain FibonAI tokens through the **decentralized or centralized exchanges** where the token is listed.
+**After the subsidy pool.** When the subsidized worker tokens run out, worker rewards are funded by **requester subscriptions**. After their free first month, requesters obtain FibonAI tokens through the **decentralized or centralized exchanges** where the token is listed.
 
 ---
 
@@ -166,7 +168,7 @@ If the quick assessment places a task in **difficulty class 3**, the requester's
 ### 11.1 Customer acquisition
 
 - **Launch offer:** **1 month free with a free API** for new customers, so they bring real projects to share with workers.
-- **Ongoing:** the monthly free task credit lets people try FibonAI before they ever need tokens.
+- **After the first month:** customers continue with monthly credit. There is no ongoing free allowance.
 
 ### 11.2 Keeping the cycle going
 
@@ -180,7 +182,7 @@ Tokens are **not a one-time payout**. The goal is that participants keep going:
 
 | Say | Don't say |
 | --- | --- |
-| "Free tasks every month" | Any price in €, $ or tokens per task |
+| "Your first month is free, API included" | Any price in €, $ or tokens per task; "free every month" or "free forever" |
 | "Earn FibonAI tokens for correct tasks" | "Guaranteed income", "passive income", "get rich" |
 | "Tokens keep the network going — invite others and keep the cycle running" | "Investment", "returns", "the token will go up", "APY" |
 | "Fixed supply of 21 B; no new tokens are ever minted" (factual) | Predictions of token value or liquidity |
@@ -199,7 +201,7 @@ This model is the **business direction**. The repository's **frozen** engineerin
 
 | Topic | This business model | Frozen sources today ([canonical-decisions.yaml](../../production/canonical-decisions.yaml), [EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../EDGE-MINT-TARGET-ARCHITECTURE-v2.md), [docs/01-business/](../01-business/)) |
 | --- | --- | --- |
-| Customer pricing | No prices shown; free monthly credit, then token-backed credit | Fixed EUR quote shown before every task |
+| Customer pricing | No prices shown; first month free, then token-backed monthly credit | Fixed EUR quote shown before every task |
 | Worker reward | FibonAI tokens, consensus split (§7) | EUR "reward micros" via Stripe Connect; tokens disabled in GA1 |
 | Token | Core of the economy (21 B fixed supply) | `token: disabled` for GA1; no public token sale |
 | Redundancy | At least 3 workers per task by default | One worker per task by default; consensus is an optional verification tier |
@@ -211,7 +213,7 @@ This model is the **business direction**. The repository's **frozen** engineerin
 
 1. The architecture v3 revision covering token rewards, default 3-worker consensus and token-backed customer credit.
 2. Legal review of token issuance, exchange listing and investor forward contracts, per jurisdiction.
-3. The size of the monthly free credit (number of base tasks).
+3. The limits of the free first month (number of base tasks, included task types, API rate limits). The current portal code still grants a monthly free FIBON credit and must be changed to match.
 4. The base-task token amount X and the difficulty classes K.
 5. Whether the customer portal hides internal pricing as well as the marketing site.
 
@@ -222,3 +224,4 @@ This model is the **business direction**. The repository's **frozen** engineerin
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-11-17 | First version from the white paper and the product owner's corrected flow |
+| 1.1 | 2026-12-07 | Free offer is the first month only; no ongoing monthly free allowance |

@@ -34,7 +34,7 @@ import { useCaseGroups } from '../content/site.js';
       <div class="container container--narrow prose">
         <SectionHeading
           title="Who we build for"
-          subtitle="Ideal for EU-based teams with predictable document and inference volume, async workloads, and a need for region-aware execution."
+          subtitle="Ideal for teams with predictable document and inference volume, async workloads, and a need for verified results."
           align="left"
         />
         <ul class="check-list">

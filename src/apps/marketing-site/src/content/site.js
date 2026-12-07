@@ -14,6 +14,13 @@ export const hero = {
     'FibonAI sends document, vision, and language tasks to at least three verified phones, returns only the answer they agree on, and keeps a full audit trail — with explicit cloud fallback when your policy allows.',
   primaryCta: { label: 'Talk to sales', to: 'contact' },
   secondaryCta: { label: 'View documentation', to: 'docs' },
+  intro: {
+    eyebrow: 'FibonAI · AI on everyday phones',
+    title: 'Your AI tasks, solved by a network of phones.',
+    body: 'Send a document, image, or text. Three phones work on it, and you only get the answer they agree on.',
+    discover: 'Discover how it works',
+    skip: 'Skip intro',
+  },
 };
 
 export const stats = [
@@ -106,7 +113,7 @@ export const consensusSteps = [
 export const taskFeed = [
   { task: 'document.ocr', file: 'invoice-2291.pdf', meta: 'assessed · 3 phones agree', status: 'ok' },
   { task: 'text.summarize', file: 'board-minutes.txt', meta: 'difficulty 2 · consensus reached', status: 'ok' },
-  { task: 'document.verify', file: 'id-scan.png', meta: 'held · region policy EU-only', status: 'held' },
+  { task: 'document.verify', file: 'id-scan.png', meta: 'held · cloud not allowed by policy', status: 'held' },
   { task: 'image.classify', file: 'shelf-photo.jpg', meta: 'free credit · 3 phones agree', status: 'ok' },
   { task: 'text.translate', file: 'terms-de.txt', meta: 'cloud fallback · reason recorded', status: 'ok' },
   { task: 'document.ocr', file: 'receipt-118.jpg', meta: 'round 2 · 3 of 5 agree', status: 'ok' },
@@ -133,7 +140,7 @@ export const taskCards = [
 export const capabilityChips = [
   { icon: '✦', label: 'First month free' },
   { icon: '◎', label: '3-phone consensus' },
-  { icon: '⌖', label: 'Region policies' },
+  { icon: '⌖', label: 'Cloud only if allowed' },
   { icon: '⚯', label: 'Signed webhooks' },
   { icon: '⛨', label: 'Signed models' },
   { icon: '◎', label: 'Verification tiers' },
@@ -148,7 +155,7 @@ export const portalFields = [
   { label: 'Task type', value: 'document.ocr' },
   { label: 'Input', value: 'invoice-2291.pdf' },
   { label: 'Verification', value: 'standard' },
-  { label: 'Region policy', value: 'EU only' },
+  { label: 'Cloud fallback', value: 'only if allowed' },
 ];
 
 export const integrations = ['REST', 'SSE', 'TS', 'Hooks', 'API', 'Docs'];
@@ -163,7 +170,7 @@ export const fanTargets = [
 export const securityFeatures = [
   {
     title: 'Tenant isolation',
-    body: 'Workspace-scoped row-level security on every customer table. Data region policies enforced at intake.',
+    body: 'Workspace-scoped row-level security on every customer table.',
   },
   {
     title: 'Signed models & attestation',

@@ -13,7 +13,7 @@ const active = computed(() => {
 
 const bodies = {
   privacy:
-    'FibonAI processes customer task payloads, billing records, and audit events according to workspace data region policies. Worker devices receive only the minimum input required for assigned tasks; customer identity is not disclosed to workers. Temporary worker payloads are deleted within fifteen minutes unless a longer retention window is contractually required.',
+    'FibonAI processes customer task payloads, billing records, and audit events according to workspace data policies. Worker devices receive only the minimum input required for assigned tasks; customer identity is not disclosed to workers. Temporary worker payloads are deleted within fifteen minutes unless a longer retention window is contractually required.',
   terms:
     'Use of FibonAI services is subject to acceptable use policies, plan and credit terms, and workspace-scoped access controls. Customers are responsible for lawful processing of data submitted to the platform. Service levels, support tiers, and liability caps are defined in enterprise agreements.',
   workers:

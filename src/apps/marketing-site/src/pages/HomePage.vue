@@ -40,6 +40,21 @@ function trackPointer(event) {
 <template>
   <div class="em-home" @pointermove="trackPointer">
     <HeroSequence>
+      <template #intro="{ discover, skip }">
+        <div class="em-story-intro">
+          <p class="em-story-intro__eyebrow">{{ hero.intro.eyebrow }}</p>
+          <p class="em-story-intro__title">{{ hero.intro.title }}</p>
+          <p class="em-story-intro__body">{{ hero.intro.body }}</p>
+          <div class="em-story-intro__actions">
+            <button type="button" class="em-pill em-pill--solid em-story-intro__discover" @click="discover">
+              <span class="em-story-intro__play" aria-hidden="true">▶</span>{{ hero.intro.discover }}
+            </button>
+            <button type="button" class="em-link em-story-intro__skip" @click="skip">
+              {{ hero.intro.skip }} <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </template>
       <section class="em-story-hero" aria-label="FibonAI">
         <h1 class="em-story-hero__title">
           {{ heroTitle.before }}<span class="em-highlight">{{ heroTitle.highlight }}</span>{{ heroTitle.after }}
@@ -129,7 +144,7 @@ function trackPointer(event) {
             </div>
             <div class="em-select em-select--offset">
               <span class="em-select__icon">⌖</span>
-              <span class="em-select__text"><small>Region</small>EU only</span>
+              <span class="em-select__text"><small>Verification</small>standard</span>
               <span class="em-select__chev">⌄</span>
             </div>
           </div>
@@ -233,7 +248,7 @@ function trackPointer(event) {
             <div class="em-route__group">
               <span class="em-route__label">Policy</span>
               <div class="em-route__chips">
-                <span>region EU</span><span>SLA</span><span>tier</span>
+                <span>privacy</span><span>SLA</span><span>tier</span>
               </div>
             </div>
             <div class="em-route__flow">
@@ -281,13 +296,13 @@ function trackPointer(event) {
     <section v-reveal class="em-section">
       <div class="container em-glass-section">
         <div class="em-glass-section__copy">
-          <h2 class="em-title em-title--xl">Your Data.<br />Your Region.<br />Your Policy.</h2>
-          <p class="em-lead em-lead--bright">Workloads go only where your execution policy allows. Customer identity is never shown to workers, and temporary inputs are deleted within 15 minutes.</p>
+          <h2 class="em-title em-title--xl">Your Data.<br />Your Policy.</h2>
+          <p class="em-lead em-lead--bright">Tasks run only under your execution policy. Customer identity is never shown to workers, and temporary inputs are deleted within 15 minutes.</p>
           <div class="em-points">
             <div>
               <span aria-hidden="true">⌖</span>
-              <h3>Region policies</h3>
-              <p>Data region rules are enforced at intake, before any phone is assigned.</p>
+              <h3>Cloud only if allowed</h3>
+              <p>Cloud fallback runs only when your policy allows it, and the reason is recorded.</p>
             </div>
             <div>
               <span aria-hidden="true">▤</span>
@@ -416,7 +431,7 @@ function trackPointer(event) {
               <div class="em-receipt">
                 <div class="em-receipt__bar"><span></span><span></span><span></span><em>portal · new task</em></div>
                 <div class="em-receipt__row"><small>Task type</small><span>document.ocr</span></div>
-                <div class="em-receipt__row"><small>Region</small><span>EU only</span></div>
+                <div class="em-receipt__row"><small>Verification</small><span>standard</span></div>
                 <div class="em-receipt__row"><small>Checked by</small><span>3 phones</span></div>
                 <div class="em-receipt__total">
                   <span><small>Uses</small><strong>1 free credit</strong></span>
@@ -445,7 +460,7 @@ function trackPointer(event) {
     <section v-reveal class="em-section em-final">
       <div class="container em-final__inner">
         <h2 class="em-title em-title--center">Run Your First Task</h2>
-        <p class="em-lead em-lead--center">Start in the customer portal, or talk to us about dedicated pools and region policies.</p>
+        <p class="em-lead em-lead--center">Start in the customer portal, or talk to us about dedicated pools and data handling.</p>
         <RouterLink class="em-pill em-pill--solid" :to="{ name: 'contact' }">
           Request a demo <span class="em-pill__chev">›</span>
         </RouterLink>

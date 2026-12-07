@@ -33,13 +33,13 @@
 
 What a new client gets for the first month:
 
-- `[N]` free tasks every month, starting on day one.
+- `[N]` free tasks during the first month, starting on day one.
 - A free API key, so they can connect FibonAI to their own app or backend straight away.
 - Webhooks, so results are sent to their system automatically when a task finishes.
 - A quick estimate before every task runs, showing how many credits it uses, so nothing is used up by surprise.
 - Help from the team in a private Discord channel during setup.
 
-After the first month, the free monthly tasks continue. Clients who need more can unlock extra monthly credit (optionally with FibonAI tokens, once that is approved).
+After the first month, clients continue with monthly credit (optionally with FibonAI tokens, once that is approved). There is no ongoing free monthly allowance.
 
 **Why clients can trust it (proof points to repeat):**
 
@@ -383,7 +383,7 @@ Do not name or attack competitors; compare against "running it yourself" or "typ
 | Sign-up | Bot gives the Builder role and links `#quickstart` |
 | Day 2, no API call yet | Team member offers help in their onboarding channel |
 | First result | "Nice! Here are 3 more task types you can try" |
-| Day 21 | Message about what happens after the free month: free monthly tasks continue, more credit can be unlocked |
+| Day 21 | Message about what happens after the free month: how to continue with monthly credit |
 | Day 30 | Invite to Partner role if they stay active |
 
 ## 9. What to measure
