@@ -4538,12 +4538,6 @@ html[lang="fa"] .em-drawer--open .em-drawer__panel {
   gap: var(--em-space-5);
 }
 
-.em-apikeys-form__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--em-space-4) var(--em-space-5);
-}
-
 .em-field {
   display: grid;
   align-content: start;
@@ -4552,10 +4546,6 @@ html[lang="fa"] .em-drawer--open .em-drawer__panel {
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.em-field--wide {
-  grid-column: 1 / -1;
 }
 
 .em-field__label {
@@ -4570,56 +4560,6 @@ html[lang="fa"] .em-drawer--open .em-drawer__panel {
   font-size: 0.74rem;
   line-height: 1.5;
   color: var(--md-outline);
-}
-
-.em-scope-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--em-space-3);
-}
-
-.em-scope-option {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--em-space-3);
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--md-outline-variant);
-  border-radius: var(--md-radius-md);
-  background: var(--md-surface-container);
-  cursor: pointer;
-  transition: border-color 0.18s var(--em-ease), background 0.18s var(--em-ease);
-}
-
-.em-scope-option:hover {
-  border-color: var(--md-outline);
-}
-
-.em-scope-option.is-checked {
-  border-color: color-mix(in srgb, var(--brand-gold) 60%, transparent);
-  background: color-mix(in srgb, var(--brand-gold) 8%, var(--md-surface-container));
-}
-
-.em-scope-option input {
-  margin: 0.2rem 0 0;
-  accent-color: var(--brand-gold);
-}
-
-.em-scope-option .material-symbols-outlined {
-  color: var(--brand-gold);
-  font-size: 20px;
-}
-
-.em-scope-option strong {
-  display: block;
-  font-size: 0.88rem;
-}
-
-.em-scope-option small {
-  display: block;
-  margin-top: 0.15rem;
-  color: var(--md-on-surface-variant);
-  font-size: 0.75rem;
 }
 
 .em-apikeys-form__actions {
@@ -5281,11 +5221,6 @@ html[lang="fa"] .em-drawer--open .em-drawer__panel {
 }
 
 @media (max-width: 640px) {
-  .em-apikeys-form__grid,
-  .em-scope-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .em-apikeys-grid {
     grid-template-columns: minmax(0, 1fr);
   }
