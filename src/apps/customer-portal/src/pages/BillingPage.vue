@@ -4,8 +4,6 @@ import { computed, ref } from 'vue';
 import { portalApi } from '../api/client';
 import { useSession } from '../auth/session';
 import { useAsyncResource } from '../composables/useAsyncResource';
-import EmptyState from '../components/ui/EmptyState.vue';
-import StrokeIcon from '../components/ui/StrokeIcon.vue';
 import { t } from '../i18n';
 import { FIBON_ATOMIC_PER_TOKEN, formatFibon, formatNumber } from '../utils/format';
 
@@ -136,14 +134,6 @@ const amountDue = computed(() =>
   openInvoices.value.reduce((sum, invoice) => sum + invoiceCharge(invoice), 0),
 );
 
-function walletLabel(wallet) {
-  return wallet.kind === 'free_monthly' ? t('wallet.freeMonthly') : t('wallet.paid');
-}
-
-function walletNote(wallet) {
-  return wallet.expires ? t('wallet.expiresMonthly') : t('wallet.neverExpires');
-}
-
 const buyEnabled = computed(() => purchaseConfig.value?.enabled === true);
 const pricePerFibon = computed(() => purchaseConfig.value?.priceMicroUsdPerFibon);
 const buyMicroUsd = computed(() => usdToMicro(buyAmountUsd.value));
@@ -158,24 +148,6 @@ const buyInRange = computed(() => {
   const config = purchaseConfig.value ?? {};
   return micro !== null && micro >= config.minMicroUsd && micro <= config.maxMicroUsd;
 });
-
-function invoiceStatus(status) {
-  const value = String(status || '').toLowerCase();
-  if (value === 'paid') return { label: t('billing.statusPaid'), tone: '' };
-  if (value === 'open') return { label: t('billing.statusOpen'), tone: 'warn' };
-  if (value === 'draft') return { label: t('billing.statusDraft'), tone: 'neutral' };
-  if (value === 'void') return { label: t('billing.statusVoid'), tone: 'bad' };
-  if (value === 'failed') return { label: String(status), tone: 'bad' };
-  return { label: status ? String(status) : '—', tone: 'neutral' };
-}
-
-function invoicePeriod(invoice) {
-  return invoice.period || invoice.billingPeriod || '—';
-}
-
-function invoiceDue(invoice) {
-  return invoice.dueDate || invoice.dueAt || '—';
-}
 
 async function buyFibon() {
   if (!buyEnabled.value || !buyInRange.value || !canReadBilling()) {
@@ -285,76 +257,6 @@ async function buyFibon() {
         </div>
         <p v-if="buyError" class="md-alert md-alert--error" role="alert">{{ buyError }}</p>
       </form>
-
-      <div class="fn-wallet-head">
-        <h2 class="em-section-title">{{ t('wallet.yourWallets') }}</h2>
-      </div>
-      <div class="fn-wallet-grid">
-        <article v-for="wallet in walletItems" :key="wallet.id" class="md-card fn-wallet-tile">
-          <div class="fn-card-head">
-            <span class="fn-step-icon" aria-hidden="true"><StrokeIcon name="wallet" /></span>
-            <span class="fn-badge fn-badge--neutral">{{ walletNote(wallet) }}</span>
-          </div>
-          <h2>{{ walletLabel(wallet) }}</h2>
-          <p class="fn-wallet-amount">{{ formatCredit(walletAvailable(wallet)) }}</p>
-          <p class="fn-card-note">{{ t('billing.available') }}</p>
-          <dl class="fn-kv">
-            <div>
-              <dt>{{ t('dashboard.reserved') }}</dt>
-              <dd>{{ formatCredit(walletReserved(wallet)) }}</dd>
-            </div>
-            <div v-if="wallet.periodMonth">
-              <dt>{{ t('dashboard.usagePeriod') }}</dt>
-              <dd>{{ wallet.periodMonth }}</dd>
-            </div>
-          </dl>
-        </article>
-      </div>
-
-      <article class="md-card fn-recent">
-        <div class="fn-recent__head">
-          <h2 class="em-section-title">{{ t('billing.invoicesTitle') }}</h2>
-        </div>
-        <EmptyState
-          v-if="!invoiceItems.length"
-          :title="t('billing.invoicesEmpty')"
-          icon="receipt_long"
-        />
-        <template v-else>
-          <div class="fn-table-wrap">
-            <table class="fn-table">
-              <thead>
-                <tr>
-                  <th scope="col">{{ t('billing.invoiceId') }}</th>
-                  <th scope="col">{{ t('billing.colPeriod') }}</th>
-                  <th scope="col">{{ t('billing.colAmount') }}</th>
-                  <th scope="col">{{ t('billing.status') }}</th>
-                  <th scope="col">{{ t('billing.colDue') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="invoice in invoiceItems" :key="invoice.id">
-                  <td><strong>{{ invoice.id }}</strong></td>
-                  <td>{{ invoicePeriod(invoice) }}</td>
-                  <td>{{ formatCredit(invoiceCharge(invoice)) }}</td>
-                  <td>
-                    <span
-                      class="fn-badge"
-                      :class="invoiceStatus(invoice.status).tone ? `fn-badge--${invoiceStatus(invoice.status).tone}` : ''"
-                    >
-                      {{ invoiceStatus(invoice.status).label }}
-                    </span>
-                  </td>
-                  <td>{{ invoiceDue(invoice) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="fn-table-foot">
-            <span>{{ t('dashboard.recordCount', { count: invoiceItems.length }) }}</span>
-          </div>
-        </template>
-      </article>
     </template>
   </section>
 </template>
