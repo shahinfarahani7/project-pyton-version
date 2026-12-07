@@ -292,4 +292,20 @@
 - Commands (2026-12-06, `src/apps/worker`): `flutter test` → 905 passed, 2 skipped (flag-gated), 3 failed (the pre-existing three); package files with the package flag → 141 passed; `AGENTS.md` task/runtime gate → only the pre-existing summarize progress failure; `flutter analyze` → 126 issues, the same set as before the work (0 errors). Validators in an isolated copy: see `docs/modules/model-package-delivery.md` sync log.
 - Prepared, NOT RUN: `src/apps/worker/integration_test/model_package_device_test.dart`, `src/apps/worker/integration_test/support/serve_model_package.py`, runbook in `docs/modules/model-package-delivery.md`.
 
-**Known gaps:** MDL-017 to MDL-021 with real kills and reboot, MDL-030 to MDL-032, MDL-041, MDL-042 on a device, decoder and process memory on the reference phone, storage use, production key and origin.
+**Known gaps:** MDL-017 to MDL-021 with real kills and reboot, MDL-030 to MDL-032, MDL-041, MDL-042 on a device, decoder and process memory on the reference phone, storage use. (Production key and origin: closed in P9-PKG-I.)
+
+### P9-PKG-I — Model package: production key, origin and release signing
+
+**Status:** done
+
+**Classification:** IMPLEMENTED_DEV_ONLY — key, signature, origin and APK are live; no phone has installed the model from the package yet.
+
+**Scope:** Ed25519 package key generated offline (private key only on the publishing workstation, outside the repository); public key `33be4999f7b8709a6d68743d6136f21a8b5f97b8c6a6de8a0b2d483f3fca1862` in `ModelPackageConfig.productionTrustedKeys`. The v1 package (55 chunks, `manifest.json` SHA-256 `bd92fdde…c879`, `manifest.sig`) is served by Caddy `file_server` at `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`. Worker app 5.0.15 (40115) is built with `WORKER_MODEL_PACKAGE_ENABLED=true` and that base URL. Release builds use their own signing config and `verifyReleaseSigningCertificate` fails the build unless the keystore certificate SHA-256 is `83da58af…47c5` (the certificate of every published APK); the Docker APK build now requires the keystore secret instead of letting AGP create a new debug key.
+
+**Evidence:**
+- Tests (2026-12-06, `src/apps/worker`): `test/config/model_package_config_test.dart` (published signature verifies under the compiled key, one changed byte is `SIGNATURE_INVALID`, empty trust list is `PACKAGE_TRUST_MISSING`); `test/runtime/model_package_controller_test.dart` with the package flag → 2 passed (a failed package install stays failed with no Hugging Face or single-file request). Full `flutter test` → 908 passed, 2 skipped, 3 failed (the same pre-existing three, reproduced on an untouched `1b1ccdd` worktree). `flutter analyze` → 126 issues, 0 errors (unchanged).
+- Gradle: `:app:verifyReleaseSigningCertificate` passes with `key.properties` and with `~/.android/debug.keystore`, fails for a different certificate and for a missing keystore; `assembleRelease --dry-run` runs it before `preReleaseBuild`.
+- Release APK `FibonAi-5.0.15-40115.apk`: SHA-256 `d128201852e80f8e3e0899025f520699856cbb759e0605fa070f04550e5c2120`, signer certificate `83da58af…47c5`, `zipalign -c -P 16` passed; served by `GET /worker/worker-app/release` (versionCode 40115) with `Content-Length` and `FibonAi.apk`.
+- Origin (via the office proxy): `manifest.json` byte-exact, no `Content-Encoding` with `Accept-Encoding: gzip, br`, strong `ETag`, `Content-Length`, 206 with matching bytes, 304 on `If-None-Match`, 416 past the end, 404 for the directory and a missing chunk; all 55 chunks re-hashed on the server against the manifest.
+
+**Known gaps:** on-device package install, kill/reboot recovery and memory (P9-PKG-H). The Docker APK build does not pass the package defines.

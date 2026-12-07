@@ -172,7 +172,8 @@
 - **Code:** the signed chunked package path (`docs/modules/model-package-delivery.md`) fetches `manifest.json` and `manifest.sig` from a static HTTPS origin set at build time (`WORKER_MODEL_PACKAGE_BASE_URL`) and verifies Ed25519 with keys compiled into the app (`ModelPackageConfig.productionTrustedKeys`). The schema 1 manifest carries identity, sizes, hashes and compression only.
 - **Authority:** `docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md` §53: installing is a "Server-authorized provisioning operation", the manifest also lists tokenizer/template digest, conversion tool versions, supported runtime/ABI/page-size profile and validation evidence, and verification uses "the configured trust root".
 - **Decision (2026-12-05, project owner):** static origin (Option A), compiled trust list, no backend change, package path disabled by default. A task never starts a package install, which keeps the §53 rule that a task does not trigger a model fetch.
-- **Still open:** server authorization of the install, the extra manifest metadata, and how the trust root is configured in production.
+- **2026-12-06:** the production trust root is one compiled Ed25519 key (`33be4999…1862`); the v1 package is published at `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/` and worker app 5.0.15 is built with the package path on.
+- **Still open:** server authorization of the install and the extra manifest metadata.
 
 ## C-23 — 4 KB-aligned ONNX Runtime libraries
 
