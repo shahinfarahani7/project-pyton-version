@@ -1,7 +1,7 @@
 # Logical conflicts register
 
 > Conflicts between current code, canonical decisions, contracts and other docs. Each entry names both sides, the risk and who must decide. An entry stays **open** until a decision is recorded here and the losing side (code or doc) is changed in a reviewed commit. Do not resolve an entry by weakening a gate or an invariant.
-> **Last reviewed:** 2026-12-01 at commit `8d4bb96`.
+> **Last reviewed:** 2026-12-01 at commit `8d4bb96`; C-14 to C-20 added 2026-12-05 at commit `b0a48ac` (C-01 to C-13 not re-checked then).
 
 | ID | Severity | Area | Status |
 | --- | --- | --- | --- |
@@ -18,6 +18,16 @@
 | C-11 | Low | Plan and overview do not reflect the latest work | partly fixed 2026-12-01 |
 | C-12 | Medium | Catalog has 59 types; tests, inventory and generator still assume 56 | open |
 | C-13 | Medium | Lockfiles out of step with manifests (`uv.lock`, `package-lock.json`) | open |
+| C-14 | Low | `AGENTS.md` names `gemma` as the worker branch; `master` is 71 commits ahead | open |
+| C-15 | Medium | Two worker model paths read the whole 3.66 GB file into memory | open |
+| C-16 | Medium | Model download prompt hidden while an app update is offered | open |
+| C-17 | High | Legacy model "signatures" are not asymmetric; backend HMAC has a hard-coded fallback secret | open |
+| C-18 | Medium | Legacy model download falls back to Hugging Face after any failure, including integrity failures | open |
+| C-19 | Medium | `worker.installed-model-sha256` stores the advertised hash, not a computed one | open |
+| C-20 | Medium | Scheduler hard-codes model availability and digest match | open |
+| C-21 | Medium | `tools/validate_all.sh` deletes and rewrites tracked files | open |
+| C-22 | Medium | Model package delivery is a static origin with a compiled key, not the §53 server-authorized manifest | open |
+| C-23 | High | ONNX Runtime libraries in the APK are 4 KB aligned (16 KB page devices) | open |
 
 ## C-01 — Dev-only auth and settings on public domains
 
@@ -106,3 +116,67 @@
 - `src/backend/uv.lock` does not contain `jsonschema`, which `src/backend/pyproject.toml` pins (`jsonschema==4.26.0`) and `edgemint/golden/harness.py` imports. `uv sync --frozen` therefore builds an environment where golden and catalog tests cannot be collected.
 - Root `package-lock.json` pins `tinyrainbow@4.0.0`, which does not exist on the npm registry; `npm ci` fails (already noted in P9-AUDIT-09 and -11).
 - **Decision needed:** regenerate both lockfiles in a reviewed change (`uv lock`, `npm install` with Node 24) and confirm CI uses them.
+
+## C-14 — Stale worker branch in `AGENTS.md`
+
+- **Doc:** `AGENTS.md` section 1 says the expected branch is `gemma` and cites `origin/gemma` `4ff88ad`.
+- **Code:** `origin/gemma` is now `d332c1e` (2026-10-05), a strict ancestor of `master` `b0a48ac`, which is 71 commits ahead. `master` alone has `src/apps/worker/lib/runtime/resumable_model_download.dart`, `src/apps/worker/lib/models/worker_model_download_resolver.dart`, `src/apps/worker/lib/config/worker_model_download_policy.dart` and the foreground-service fixes the worker rules require.
+- **Risk:** an agent following `AGENTS.md` would build on code that lacks current fixes.
+- **Decision (2026-12-05, project owner):** model package work (P9-PKG-*) branches from `master`. Still needed: update `AGENTS.md` to name the current branch.
+
+## C-15 — Whole-file model reads
+
+- **Code:** `WorkerModelInstaller._copySharedStorageModelToAppPrivate` (`src/apps/worker/lib/runtime/worker_model_installer.dart`) uses `dest.writeAsBytes(await source.readAsBytes())`. It runs only for a model on shared storage (`/sdcard`, `Download`) when the native `importSideloadedArtifact` copy failed, from `ensureReady`, `_activateExistingFile` and `prepareForNativeInference`. `ModelDownloadVerifyHook.verifyInstalledFile` (`src/apps/worker/lib/runtime/model_download_verify_hook.dart`) uses `file.readAsBytes()`; it runs only after a legacy network install when both `WORKER_MODEL_DIGEST_SHA256` and `WORKER_MODEL_SIGNATURE_SHA256` are set, which no build does.
+- **Risk:** out-of-memory crash on those paths. Neither is reachable from the model package path (P9-PKG-*), which writes under app-private storage and does not call the pin hook.
+- **Decision needed:** approve a separate fix that streams the copy and the hash with unchanged behaviour.
+
+## C-16 — Model prompt hidden by app update offer
+
+- **Code:** `shouldShowUnpublishedModelDownloadPrompt` (`src/apps/worker/lib/runtime/worker_app_update.dart`) returns false while an app update is offered; `src/apps/worker/test/runtime/worker_app_update_test.dart` locks this in.
+- **Authority:** `.cursor/rules/worker-app-update.mdc`: "When Gemma is missing after install, show the model download dialog even if an app-update card is also visible."
+- **Decision needed:** align code and test with the rule, or change the rule.
+
+## C-17 — Legacy model signing is not a trust root
+
+- **Code:** worker `ModelArtifactVerifier` (`src/apps/worker/lib/runtime/model_artifact_verifier.dart`) "signs" as `sha256(digest:modelVersionId:signingKey)` with the constant native key `android-keystore-derived-material`. Backend `sign_manifest` (`src/backend/edgemint/models/signing.py`) is an HMAC that falls back to `edgemint-development-model-signing-secret` in any environment, and `build_digest_pinned_manifest` derives chunk hashes from strings instead of chunk bytes.
+- **Authority:** `docs/03-architecture/adrs/ADR-009-signed-model-manifests.md`, `docs/07-security/controls/SEC-008.md`, `.cursorrules` ("never add an unsigned image/model").
+- **Risk:** neither mechanism authenticates a model. Integrity today rests on the compiled SHA-256 pin.
+- **Decision needed:** keep as is until the Ed25519 package path (P9-PKG-B) has a production key, then decide whether to retire the legacy scheme.
+
+## C-18 — Legacy download fallback after integrity failures
+
+- **Code:** `_installFromNetworkWithFallback` and `_resolveModelDownloadUrl` (`src/apps/worker/lib/worker_app_controller.dart`) retry from Hugging Face after any non-pause failure of the primary URL, including a SHA-256 mismatch.
+- **Risk:** low for integrity (the Hugging Face file is pinned to the same hash) but it hides server delivery faults. The model package path does not use this fallback.
+- **Decision needed:** limit the fallback to transport failures, or keep it and document it.
+
+## C-19 — Advertised hash stored as installed hash
+
+- **Code:** `installOfferedModelUpdate` (`src/apps/worker/lib/worker_app_controller.dart`) writes `release.artifactSha256` to `worker.installed-model-sha256` once the model is ready; the download itself is verified against the compiled catalog hash, and readiness can come from registration alone.
+- **Risk:** the stored value can claim a hash that was never computed on the device, so update decisions can be wrong.
+- **Decision needed:** store the computed hash or rename the key to say it is the offered release.
+
+## C-20 — Scheduler model gating hard-coded
+
+- **Code:** `load_candidates_for_attempt` (`src/backend/edgemint/routing/scheduler_consumer.py`) sets `modelAvailable`, `modelDigestMatch` and `runtimeAbiMatch` to `True`; `src/backend/edgemint/dev/worker_assignments.py` `claim_next_assignment` checks no model state. Only the phone's `canAcceptAssignments` keeps a phone without a ready model from taking work.
+- **Risk:** a phone that misreports readiness receives work it cannot run.
+- **Decision needed:** route on the reported `installedModels` digests, or document phone-side gating as the design.
+
+## C-21 — Validators change the working tree
+
+- **Code:** `tools/regenerate_package_metadata.py` (run by `tools/validate_all.sh`) deletes `src/apps/*/dist`, which removes the tracked `src/apps/marketing-site/dist/` build, and rewrites `CHECKSUMS.sha256`, `FILE-CATALOG.md`, `PACK-STATS.md` and `PACKAGE-MANIFEST.json`. `tools/validate_traceability.py` rewrites `build/traceability.json` and `docs/06-implementation/TRACEABILITY-MATRIX.md`; the v2 analyzers (`tools/analyze_v2_policy_readiness.py`, `tools/analyze_v2_current_state_register.py`, inferred from the file names) rewrite `plan/evidence/phase-08-p8-t04-policy-readiness-gap.json` and `plan/evidence/phase-08-p8-t05-current-state-register.json`; `build/canonical/index.json` is regenerated too. Observed 2026-12-05 at `b0a48ac` on a clean tree.
+- **Risk:** running the gate on a working tree mixes generated churn and a deleted deployed site into unrelated changes; `tools/verify_vectors.py` alone takes about 5.5 minutes.
+- **Decision needed:** separate the generators from the checks (or make them write to a temporary directory), and decide whether `marketing-site/dist` should be tracked. Until then run the gate in an isolated copy.
+
+## C-22 — Model package delivery vs architecture §53
+
+- **Code:** the signed chunked package path (`docs/modules/model-package-delivery.md`) fetches `manifest.json` and `manifest.sig` from a static HTTPS origin set at build time (`WORKER_MODEL_PACKAGE_BASE_URL`) and verifies Ed25519 with keys compiled into the app (`ModelPackageConfig.productionTrustedKeys`). The schema 1 manifest carries identity, sizes, hashes and compression only.
+- **Authority:** `docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md` §53: installing is a "Server-authorized provisioning operation", the manifest also lists tokenizer/template digest, conversion tool versions, supported runtime/ABI/page-size profile and validation evidence, and verification uses "the configured trust root".
+- **Decision (2026-12-05, project owner):** static origin (Option A), compiled trust list, no backend change, package path disabled by default. A task never starts a package install, which keeps the §53 rule that a task does not trigger a model fetch.
+- **2026-12-06:** the production trust root is one compiled Ed25519 key (`33be4999…1862`); the v1 package is published at `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/` and worker app 5.0.15 is built with the package path on.
+- **Still open:** server authorization of the install and the extra manifest metadata.
+
+## C-23 — 4 KB-aligned ONNX Runtime libraries
+
+- **Code:** `com.microsoft.onnxruntime:onnxruntime-android:1.19.2` (`src/apps/worker/android/app/build.gradle.kts`) ships `lib/arm64-v8a/libonnxruntime.so` and `libonnxruntime4j_jni.so` with ELF LOAD alignment 4096 (measured in the debug and release APKs on 2026-12-06). All other app libraries are 16 KB aligned.
+- **Risk:** on 16 KB page-size devices (Android 15+), loading these libraries can fail, which breaks OCR. Google Play requires 16 KB support for new apps and updates.
+- **Decision needed:** move to an onnxruntime-android release with 16 KB-aligned libraries (an OCR dependency change outside the model package work).

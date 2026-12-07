@@ -9,5 +9,6 @@ class MainActivity : FlutterActivity() {
         WorkerRuntimePlugin.registerWith(flutterEngine, this)
         OcrRuntimePlugin.registerWith(flutterEngine, this)
         ImageSegmenterPlugin.registerWith(flutterEngine, this)
+        ModelPackagePlugin.registerWith(flutterEngine, this)
     }
 }

@@ -1,7 +1,7 @@
 name: edgemint_worker
 description: EdgeMint production Worker application.
 publish_to: none
-version: 5.0.14+40114
+version: 5.0.15+40115
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
@@ -9,6 +9,7 @@ dependencies:
     sdk: flutter
   http: ^1.2.2
   crypto: ^3.0.6
+  cryptography: 2.9.0
   image: ^4.5.4
   flutter_gemma: ^1.8.0
   background_downloader: ^9.5.7

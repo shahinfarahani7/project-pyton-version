@@ -15,8 +15,12 @@ import 'api/worker_api_client.dart';
 import 'api/worker_email_auth_client.dart';
 import 'api/worker_assignment_models.dart';
 import 'api/worker_routes.dart';
+import 'config/model_package_config.dart';
 import 'config/worker_config.dart';
 import 'contracts/worker_error.dart';
+import 'models/model_package_manifest.dart';
+import 'runtime/model_package_installer.dart';
+import 'runtime/model_runtime_manager.dart' show ModelResidencyState;
 import 'inference/llm/qwen_task_processor.dart';
 import 'inference/llm/summarize_diagnostic_map.dart';
 import 'inference/llm/diagnostic/summarize_map_evidence_diagnostic_fixture.dart';
@@ -364,6 +368,17 @@ class WorkerAppController extends ChangeNotifier {
   double modelProgress = 0;
 
   String? modelError;
+
+  /// Set while the signed model package path runs; null on the single-file
+  /// download path.
+  ModelPackageStage? modelPackageStage;
+
+  int modelBytesDone = 0;
+
+  int modelBytesTotal = 0;
+
+  /// Recent download rate, null until there is a measurement.
+  double? modelBytesPerSecond;
 
   WorkerAppUpdatePhase appUpdatePhase = WorkerAppUpdatePhase.idle;
 
@@ -2762,8 +2777,18 @@ class WorkerAppController extends ChangeNotifier {
   // Model download
   // ---------------------------------------------------------------------------
 
-  Future<void> downloadGemmaModel({bool replaceInstalled = false}) async {
+  Future<void> downloadGemmaModel({
+    bool replaceInstalled = false,
+    bool triggeredByTask = false,
+  }) async {
     if (isDeviceOffline) {
+      return;
+    }
+
+    // Architecture §53: a task does not trigger a model fetch on the
+    // package path; it starts from startup, the dialog or the model cards.
+    if (triggeredByTask && ModelPackageConfig.enabledFromEnvironment) {
+      _logTask('Model package install is not started by a task');
       return;
     }
 
@@ -2810,7 +2835,28 @@ class WorkerAppController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Disabled → null and the single-file path below runs unchanged.
+      // Enabled but misconfigured → a configuration error, never a fallback.
+      final package = ModelPackageConfig.fromEnvironment();
       await GemmaBootstrap.ensureInitialized();
+      if (package != null) {
+        await _installFromPackage(package);
+        if (!await _verifyAndMarkModelReady()) {
+          throw const ModelPackageException(
+            ModelPackageFailureKind.activation,
+            'NOT_READY_AFTER_INSTALL',
+            'The installed model could not be activated',
+          );
+        }
+        modelPackageStage = null;
+        lastSync = _formatNow();
+        notifyListeners();
+        if (available && isGemmaReady) {
+          startAutoAssignmentLoop();
+        }
+        return;
+      }
+
       final snapshot = await _platform.readDeviceSnapshot();
       _storagePressure.ensureHeadroomForWork(snapshot);
 
@@ -2877,7 +2923,8 @@ class WorkerAppController extends ChangeNotifier {
 
         modelPhase = ModelInstallPhase.failed;
 
-        modelError = '$error';
+        modelError = error is ModelPackageException ? error.message : '$error';
+        modelPackageStage = null;
 
         _logTask('Model setup failed: $error');
       }
@@ -2933,6 +2980,41 @@ class WorkerAppController extends ChangeNotifier {
       );
       return WorkerModelCatalog.huggingFaceDownloadUrl;
     }
+  }
+
+  Future<void> _installFromPackage(ModelPackageSettings settings) async {
+    _logTask('Installing ${WorkerModelCatalog.displayName} from the signed model package');
+    var sampleBytes = modelBytesDone;
+    var sampleAt = DateTime.now();
+    await WorkerModelInstaller.installFromPackage(
+      settings: settings,
+      isRuntimeResident: () =>
+          _runtimeManager.residencyState != ModelResidencyState.unloaded,
+      log: _logTask,
+      shouldAbort: () => _modelDownloadPauseRequested,
+      onProgress: (progress) {
+        modelPackageStage = progress.stage;
+        modelBytesDone = progress.downloadedBytes;
+        modelBytesTotal = progress.totalBytes;
+        modelProgress = progress.totalBytes > 0
+            ? (progress.downloadedBytes / progress.totalBytes).clamp(0.0, 1.0)
+            : 0;
+        final now = DateTime.now();
+        final elapsed = now.difference(sampleAt).inMilliseconds;
+        if (progress.stage != ModelPackageStage.downloading) {
+          modelBytesPerSecond = null;
+        } else if (elapsed >= 2000) {
+          final rate = (progress.downloadedBytes - sampleBytes) * 1000 / elapsed;
+          if (rate >= 0) {
+            final previous = modelBytesPerSecond;
+            modelBytesPerSecond = previous == null ? rate : previous * 0.7 + rate * 0.3;
+          }
+          sampleBytes = progress.downloadedBytes;
+          sampleAt = now;
+        }
+        notifyListeners();
+      },
+    );
   }
 
   Future<void> _installFromNetworkWithFallback(String primaryUrl) async {
@@ -3326,7 +3408,7 @@ class WorkerAppController extends ChangeNotifier {
         await _installBundledAssetIfConfigured();
 
         if (!isGemmaReady) {
-          await downloadGemmaModel();
+          await downloadGemmaModel(triggeredByTask: true);
         }
 
         if (!isGemmaReady) {

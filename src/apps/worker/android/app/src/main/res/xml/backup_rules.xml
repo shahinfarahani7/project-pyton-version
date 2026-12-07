@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older; same exclusions as data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="root" path="app_flutter/gemma-4-E4B-it.litertlm" />
+    <exclude domain="root" path="app_flutter/model-packages/" />
+    <exclude domain="root" path="app_flutter/resumable-models/" />
+    <exclude domain="file" path="model-package-state/" />
+</full-backup-content>
