@@ -1024,6 +1024,11 @@ a {
   color: var(--md-error);
 }
 
+.md-alert--success {
+  border-color: color-mix(in srgb, var(--md-success) 45%, transparent);
+  color: var(--md-success);
+}
+
 .md-skeleton {
   height: 1rem;
   border-radius: 999px;
