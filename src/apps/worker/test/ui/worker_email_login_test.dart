@@ -435,7 +435,8 @@ void main() {
       ),
     );
 
-    expect(find.text('w•••@example.com'), findsOneWidget);
+    // The profile shows the account's own email in full (since 26a1f6e).
+    expect(find.text('worker@example.com'), findsOneWidget);
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 

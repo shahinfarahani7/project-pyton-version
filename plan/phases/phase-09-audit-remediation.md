@@ -291,6 +291,7 @@
 **Evidence:**
 - Commands (2026-12-06, `src/apps/worker`): `flutter test` → 905 passed, 2 skipped (flag-gated), 3 failed (the pre-existing three); package files with the package flag → 141 passed; `AGENTS.md` task/runtime gate → only the pre-existing summarize progress failure; `flutter analyze` → 126 issues, the same set as before the work (0 errors). Validators in an isolated copy: see `docs/modules/model-package-delivery.md` sync log.
 - Prepared, NOT RUN: `src/apps/worker/integration_test/model_package_device_test.dart`, `src/apps/worker/integration_test/support/serve_model_package.py`, runbook in `docs/modules/model-package-delivery.md`.
+- First production install (2026-12-07, phone `dev_H75XSEVFWTJY8AYX0AST98K2KH`, app 5.0.15, from `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`): `worker_app_events` shows `model.package.authenticated` and `model.package.resumed` (08:29:01 UTC), 55 `model.verify.passed`, then `model.package.verified` (catalog SHA-256), `model.package.activated`, `model.package.installed` and `model.ready` (08:37:42). Kill/reboot, memory and storage checks still NOT RUN.
 
 **Known gaps:** MDL-017 to MDL-021 with real kills and reboot, MDL-030 to MDL-032, MDL-041, MDL-042 on a device, decoder and process memory on the reference phone, storage use. (Production key and origin: closed in P9-PKG-I.)
 
