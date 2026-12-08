@@ -1,47 +1,71 @@
 <script setup>
+import { RouterLink } from 'vue-router';
+
+import EmFinalCta from '../components/EmFinalCta.vue';
+import EmPageHero from '../components/EmPageHero.vue';
+import { portalLoginUrl } from '../config/env.js';
 import { statusComponents } from '../content/site.js';
+import '../home.css';
+import '../pages.css';
 </script>
 
 <template>
-  <div class="page">
-    <section class="page-hero">
-      <div class="container container--narrow">
-        <p class="page-hero__eyebrow">System status</p>
-        <h1 class="page-hero__title">Platform health overview</h1>
-        <p class="page-hero__lead">
-          Production status is published from a dedicated monitoring stack. This preview shows the components that make
-          up the FibonAI platform.
-        </p>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="container container--narrow">
-        <div class="status-banner status-banner--ok">
-          <span class="status-banner__dot" aria-hidden="true" />
+  <div class="em-home em-page">
+    <EmPageHero
+      eyebrow="System status"
+      :lines="['How The Platform', 'Fits Together.']"
+      lead="FibonAI is a few services working in a chain. This page shows what each one does and how a task moves through them."
+    >
+      <template #below>
+        <div class="st-notice" role="note">
+          <span class="st-notice__dot" aria-hidden="true"></span>
           <div>
-            <strong>All systems operational</strong>
-            <p>Development preview — connect production status feed for live incident updates.</p>
+            <strong>Live status is not published on this page yet.</strong>
+            <p>
+              Every task shows its own live status in the customer portal. If something looks wrong,
+              <RouterLink :to="{ name: 'contact' }">contact us</RouterLink>.
+            </p>
           </div>
         </div>
+      </template>
+    </EmPageHero>
 
-        <table class="pricing-table status-table">
-          <thead>
-            <tr>
-              <th scope="col">Component</th>
-              <th scope="col">Role</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in statusComponents" :key="row.name">
-              <td>{{ row.name }}</td>
-              <td>{{ row.role }}</td>
-              <td><span class="status-pill status-pill--ok">{{ row.status }}</span></td>
-            </tr>
-          </tbody>
-        </table>
+    <section class="em-section">
+      <div class="container">
+        <p class="em-eyebrow">Components</p>
+        <h2 class="em-title">One Task, Five Stops.</h2>
+        <ol class="st-chain">
+          <li v-for="(item, index) in statusComponents" :key="item.name" class="st-chain__item">
+            <span class="st-chain__no">{{ String(index + 1).padStart(2, '0') }}</span>
+            <div class="st-chain__card">
+              <span class="st-chain__glyph" aria-hidden="true">{{ item.glyph }}</span>
+              <h3>{{ item.name }}</h3>
+              <p>{{ item.role }}</p>
+            </div>
+          </li>
+        </ol>
       </div>
     </section>
+
+    <section class="em-section">
+      <div class="container st-help">
+        <div>
+          <p class="em-eyebrow">During an incident</p>
+          <h2 class="em-title">Your Tasks Stay Safe.</h2>
+        </div>
+        <ul class="st-help__list">
+          <li><strong>Nothing is hidden.</strong> Every attempt and routing decision is recorded on the task.</li>
+          <li><strong>No silent cloud.</strong> Cloud runs only when your execution policy allows it, and the reason is recorded.</li>
+          <li><strong>Webhooks retry.</strong> Failed deliveries are retried, then kept in a dead-letter queue you can replay.</li>
+        </ul>
+      </div>
+    </section>
+
+    <EmFinalCta
+      title="Check A Task Right Now"
+      lead="Open the customer portal to see the live status of every task in your workspace."
+      cta-label="Open the portal"
+      :href="portalLoginUrl"
+    />
   </div>
 </template>

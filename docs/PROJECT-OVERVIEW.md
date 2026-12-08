@@ -5,7 +5,7 @@
 
 **Names:** *EdgeMint* is the internal/codebase name (packages, services, docs). *FibonAI* is the public brand used on the marketing site and in launch material.
 
-> **Business model:** see [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md) (from the white paper). Customers never see prices — they get free monthly task credit, then token-backed credit. Every task goes to at least 3 phones, and phones that agree on the answer earn FibonAI tokens. This page describes **what the current code does**, which still follows the frozen GA1 decisions (internal EUR quote, EUR rewards, tokens disabled).
+> **Business model:** see [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md) (from the white paper). Customers never see prices — they get their first month free, then token-backed monthly credit. Every task goes to at least 3 phones, and phones that agree on the answer earn FibonAI tokens. This page describes **what the current code does**, which still follows the frozen GA1 decisions (internal EUR quote, EUR rewards, tokens disabled).
 
 ---
 
@@ -19,7 +19,7 @@ A customer sends an AI job (for example "read the text in this invoice"), the pl
 
 | Who | What they get |
 | --- | --- |
-| **Customers** (businesses, developers, everyday users) | An API and a web portal to submit AI tasks — OCR, document extraction, classification, summarization, image checks. Free tasks every month, credits instead of prices, structured results, webhooks and a full audit trail. |
+| **Customers** (businesses, developers, everyday users) | An API and a web portal to submit AI tasks — OCR, document extraction, classification, summarization, image checks. First month free, credits instead of prices, structured results, webhooks and a full audit trail. |
 | **Workers** (phone owners) | An app that runs assigned AI tasks on their phone **only while they opt in**, within battery/Wi-Fi/thermal limits they control. Business model: FibonAI tokens for correct answers (current build: variable EUR rewards). Not crypto mining, no guaranteed income. |
 | **Operators** (the FibonAI team) | An operations console for routing, fraud review, reconciliation, worker management, billing and incident handling. |
 
@@ -77,7 +77,7 @@ The worker app currently executes these pipelines (see [`task_type_mapper.dart`]
 
 ## Money and rewards
 
-**Business model (white paper, not yet implemented):** customers get free monthly task credit, then monthly credit through FibonAI tokens. No prices are shown to customers. Every task goes to at least 3 phones, and the agreeing phones share the task's token reward, with 25% going to a community treasury. The supply is fixed at 21 B tokens. Details and the conflict list are in [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md).
+**Business model (white paper, not yet implemented):** customers get their first month free, then monthly credit through FibonAI tokens. No prices are shown to customers. Every task goes to at least 3 phones, and the agreeing phones share the task's token reward, with 25% going to a community treasury. The supply is fixed at 21 B tokens. Details and the conflict list are in [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md).
 
 **Current build (frozen GA1 decisions):**
 

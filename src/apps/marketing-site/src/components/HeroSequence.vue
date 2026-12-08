@@ -18,6 +18,15 @@ const activeBeat = computed(() => beats.findIndex((beat) => progress.value >= be
 const finalReveal = computed(() =>
   reduced.value || !ready.value ? 1 : Math.min(1, Math.max(0, (progress.value - 0.7) / 0.14)),
 );
+const introReveal = computed(() =>
+  reduced.value || !ready.value ? 0 : Math.min(1, Math.max(0, 1 - (progress.value - 0.03) / 0.09)),
+);
+const introOn = computed(() => introReveal.value > 0.05);
+const autoplaying = ref(false);
+
+const DISCOVER_MS = 9000;
+const STOP_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+let autoFrame = 0;
 
 let sequence = null;
 let frames = [];
@@ -141,6 +150,44 @@ function onScroll() {
   if (!scrollFrame) scrollFrame = requestAnimationFrame(measure);
 }
 
+function storyScrollY(fraction) {
+  const rect = root.value.getBoundingClientRect();
+  return window.scrollY + rect.top + Math.max(0, rect.height - window.innerHeight) * fraction;
+}
+
+function stopAutoplay() {
+  cancelAnimationFrame(autoFrame);
+  autoFrame = 0;
+  autoplaying.value = false;
+  STOP_EVENTS.forEach((name) => window.removeEventListener(name, stopAutoplay));
+}
+
+function discover() {
+  if (!root.value) return;
+  stopAutoplay();
+  const from = window.scrollY;
+  const to = storyScrollY(1);
+  const started = performance.now();
+  autoplaying.value = true;
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / DISCOVER_MS);
+    const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    window.scrollTo({ top: from + (to - from) * eased, behavior: 'instant' });
+    if (t < 1) autoFrame = requestAnimationFrame(step);
+    else stopAutoplay();
+  };
+  autoFrame = requestAnimationFrame(step);
+  setTimeout(() => {
+    if (autoplaying.value) STOP_EVENTS.forEach((name) => window.addEventListener(name, stopAutoplay, { passive: true }));
+  }, 0);
+}
+
+function skipIntro() {
+  if (!root.value) return;
+  stopAutoplay();
+  window.scrollTo({ top: storyScrollY(1), behavior: 'instant' });
+}
+
 async function boot() {
   try {
     const response = await fetch(MANIFEST_URL, { cache: 'no-cache' });
@@ -171,6 +218,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  stopAutoplay();
   window.removeEventListener('scroll', onScroll);
   window.removeEventListener('resize', onScroll);
   cancelAnimationFrame(scrollFrame);
@@ -185,6 +233,23 @@ onBeforeUnmount(() => {
   <div ref="root" class="em-story" :class="{ 'is-ready': ready, 'is-static': reduced || !ready }">
     <div class="em-story__stage">
       <canvas ref="canvas" class="em-story__canvas" aria-hidden="true"></canvas>
+      <div
+        class="em-story__intro"
+        :class="{ 'is-on': introOn }"
+        :style="{ '--intro': introReveal }"
+        :inert="!introOn"
+        :aria-hidden="!introOn"
+      >
+        <slot name="intro" :discover="discover" :skip="skipIntro" />
+      </div>
+      <button
+        v-if="autoplaying"
+        type="button"
+        class="em-story__stop"
+        @click="stopAutoplay"
+      >
+        Stop tour
+      </button>
       <p class="em-story__cue" :class="{ 'is-on': ready && !reduced && progress < 0.04 }" aria-hidden="true">Scroll</p>
       <div class="em-story__captions" aria-hidden="true">
         <p

@@ -89,6 +89,25 @@ final List<String> mascotAssets = [
 
 const _fallbackFrameDuration = Duration(milliseconds: 42);
 
+/// Frame timing for one clip, measured on the clip's ticker clock.
+///
+/// Keeps the clip's own frame rate: small delays are absorbed without drift, but after a stall longer
+/// than one frame (app in background, screen off, muted ticker, slow decode) the schedule restarts from
+/// now instead of replaying the missed frames at screen refresh rate.
+class MascotFrameClock {
+  Duration _nextFrameAt = Duration.zero;
+
+  void reset() => _nextFrameAt = Duration.zero;
+
+  bool isDue(Duration elapsed) => elapsed >= _nextFrameAt;
+
+  /// Records that a frame lasting [frameDuration] was shown at [elapsed].
+  void frameShown(Duration elapsed, Duration frameDuration) {
+    final start = elapsed - _nextFrameAt > frameDuration ? elapsed : _nextFrameAt;
+    _nextFrameAt = start + frameDuration;
+  }
+}
+
 /// Animated FibonAI mascot: runs while a task executes, winds down and naps when work stops,
 /// then breathes in a sleep loop until the next task.
 ///
@@ -114,10 +133,12 @@ class _WorkerMascotAnimationState extends State<WorkerMascotAnimation>
     with SingleTickerProviderStateMixin {
   late final MascotStateMachine _machine = MascotStateMachine(working: widget.working);
   late final Ticker _ticker = createTicker(_onTick);
+  final MascotFrameClock _clock = MascotFrameClock();
   ui.Codec? _codec;
   ui.Image? _frame;
+  ui.FrameInfo? _pending;
+  int _framesDecoded = 0;
   int _framesShown = 0;
-  Duration _nextFrameAt = Duration.zero;
   bool _decoding = false;
   int _generation = 0;
   bool? _animate;
@@ -145,6 +166,7 @@ class _WorkerMascotAnimationState extends State<WorkerMascotAnimation>
     _generation++;
     _ticker.dispose();
     _codec?.dispose();
+    _pending?.image.dispose();
     _frame?.dispose();
     super.dispose();
   }
@@ -157,6 +179,8 @@ class _WorkerMascotAnimationState extends State<WorkerMascotAnimation>
     _decoding = false;
     _codec?.dispose();
     _codec = null;
+    _pending?.image.dispose();
+    _pending = null;
 
     if (_animate != true) {
       _machine.skipTransitions();
@@ -176,8 +200,10 @@ class _WorkerMascotAnimationState extends State<WorkerMascotAnimation>
         return;
       }
       _codec = codec;
+      _framesDecoded = 0;
       _framesShown = 0;
-      _nextFrameAt = Duration.zero;
+      _clock.reset();
+      _decodeNext();
       _ticker.start();
     } catch (error, stack) {
       _reportError(error, stack);
@@ -187,15 +213,32 @@ class _WorkerMascotAnimationState extends State<WorkerMascotAnimation>
   void _onTick(Duration elapsed) {
     final codec = _codec;
     final clip = _clips[_machine.state];
-    if (codec == null || clip == null || _decoding || elapsed < _nextFrameAt) {
+    if (codec == null || clip == null || !_clock.isDue(elapsed)) {
       return;
     }
-    if (!clip.loop && _framesShown >= codec.frameCount) {
-      _ticker.stop();
-      if (_machine.clipFinished()) {
-        setState(() {});
-        _startClip();
+    final pending = _pending;
+    if (pending == null) {
+      if (!clip.loop && _framesShown >= codec.frameCount) {
+        _ticker.stop();
+        if (_machine.clipFinished()) {
+          setState(() {});
+          _startClip();
+        }
       }
+      return;
+    }
+    _pending = null;
+    _framesShown++;
+    _clock.frameShown(elapsed, pending.duration > Duration.zero ? pending.duration : _fallbackFrameDuration);
+    _setFrame(pending.image);
+    _decodeNext();
+  }
+
+  /// Decodes one frame ahead, so a frame is ready when it becomes due instead of starting to decode then.
+  void _decodeNext() {
+    final codec = _codec;
+    final clip = _clips[_machine.state];
+    if (codec == null || clip == null || _decoding || (!clip.loop && _framesDecoded >= codec.frameCount)) {
       return;
     }
     _decoding = true;
@@ -207,9 +250,8 @@ class _WorkerMascotAnimationState extends State<WorkerMascotAnimation>
           return;
         }
         _decoding = false;
-        _framesShown++;
-        _nextFrameAt += info.duration > Duration.zero ? info.duration : _fallbackFrameDuration;
-        _setFrame(info.image);
+        _framesDecoded++;
+        _pending = info;
       },
       onError: (Object error, StackTrace stack) {
         if (generation != _generation) {
