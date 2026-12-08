@@ -22,10 +22,6 @@ const activeCount = computed(() => keys.value.filter((item) => item.status === '
 
 const formOpen = ref(false);
 const keyName = ref('');
-const allowRead = ref(true);
-const allowWrite = ref(true);
-const expiresDays = ref('');
-const cidrs = ref('');
 const creating = ref(false);
 const createError = ref('');
 const revealedSecret = ref('');
@@ -61,17 +57,6 @@ function newIdempotencyKey() {
   return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function selectedScopes() {
-  const scopes = [];
-  if (allowRead.value) {
-    scopes.push('customer.tasks:read');
-  }
-  if (allowWrite.value) {
-    scopes.push('customer.tasks:write');
-  }
-  return scopes;
-}
-
 function openForm() {
   createError.value = '';
   formOpen.value = true;
@@ -84,9 +69,7 @@ function closeForm() {
 
 async function createKey() {
   const name = keyName.value.trim();
-  const scopes = selectedScopes();
-  const days = expiresDays.value === '' ? null : Number(expiresDays.value);
-  if (!name || !scopes.length || !canWrite.value || (days !== null && (!Number.isInteger(days) || days < 1 || days > 366))) {
+  if (!name || !canWrite.value) {
     createError.value = t('apiKeys.createError');
     return;
   }
@@ -95,17 +78,12 @@ async function createKey() {
   copied.value = false;
   const body = {
     name,
-    scopes,
-    allowedCidrs: cidrs.value.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean),
+    scopes: ['customer.tasks:read', 'customer.tasks:write'],
+    allowedCidrs: [],
   };
-  if (days !== null) {
-    body.expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-  }
   try {
     showSecret(await portalApi.createApiKey(body, newIdempotencyKey()));
     keyName.value = '';
-    cidrs.value = '';
-    expiresDays.value = '';
     formOpen.value = false;
     await refresh({ silent: true });
   } catch (err) {
@@ -198,52 +176,16 @@ async function confirmPending() {
         </div>
       </header>
 
-      <div class="em-apikeys-form__grid">
-        <label class="em-field em-field--wide">
-          <span class="em-field__label">{{ t('apiKeys.name') }}</span>
-          <input v-model="keyName" class="md-input" type="text" maxlength="80" required :placeholder="t('apiKeys.namePlaceholder')" />
-        </label>
-
-        <fieldset class="em-field em-field--wide">
-          <legend class="em-field__label">{{ t('apiKeys.scopes') }}</legend>
-          <div class="em-scope-grid">
-            <label class="em-scope-option" :class="{ 'is-checked': allowRead }">
-              <input v-model="allowRead" type="checkbox" />
-              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-              <span>
-                <strong>{{ t('apiKeys.scopeRead') }}</strong>
-                <small>{{ t('apiKeys.scopeReadHint') }}</small>
-              </span>
-            </label>
-            <label class="em-scope-option" :class="{ 'is-checked': allowWrite }">
-              <input v-model="allowWrite" type="checkbox" />
-              <span class="material-symbols-outlined" aria-hidden="true">send</span>
-              <span>
-                <strong>{{ t('apiKeys.scopeWrite') }}</strong>
-                <small>{{ t('apiKeys.scopeWriteHint') }}</small>
-              </span>
-            </label>
-          </div>
-        </fieldset>
-
-        <label class="em-field">
-          <span class="em-field__label">{{ t('apiKeys.expires') }}</span>
-          <input v-model="expiresDays" class="md-input" type="number" min="1" max="366" placeholder="90" />
-          <small class="em-field__hint">{{ t('apiKeys.expiresHint') }}</small>
-        </label>
-
-        <label class="em-field">
-          <span class="em-field__label">{{ t('apiKeys.cidrs') }}</span>
-          <input v-model="cidrs" class="md-input" type="text" dir="ltr" placeholder="203.0.113.0/24" />
-          <small class="em-field__hint">{{ t('apiKeys.cidrsHint') }}</small>
-        </label>
-      </div>
+      <label class="em-field">
+        <span class="em-field__label">{{ t('apiKeys.name') }}</span>
+        <input v-model="keyName" class="md-input" type="text" maxlength="80" required :placeholder="t('apiKeys.namePlaceholder')" />
+      </label>
 
       <p v-if="createError" class="md-alert md-alert--error" role="alert">{{ createError }}</p>
 
       <footer class="em-apikeys-form__actions">
         <button type="button" class="md-btn md-btn-outlined" @click="closeForm">{{ t('apiKeys.cancel') }}</button>
-        <button type="submit" class="md-btn md-btn-filled" :disabled="creating || !selectedScopes().length">
+        <button type="submit" class="md-btn md-btn-filled" :disabled="creating || !keyName.trim()">
           <span class="material-symbols-outlined" aria-hidden="true">{{ creating ? 'progress_activity' : 'key' }}</span>
           {{ t('apiKeys.create') }}
         </button>

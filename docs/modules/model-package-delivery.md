@@ -1,6 +1,6 @@
 # Signed chunked model package delivery (Gemma 4 E4B)
 
-> **Status:** IMPLEMENTED_DEV_ONLY (P9-PKG-A to P9-PKG-H). Deterministic Dart and JVM tests pass, the full 55-chunk reference package is rebuilt byte-exact on a Linux host with the app's own decoder, and debug and release APKs build with a 16 KB-aligned decoder. Disabled by default. No physical-device run, no production signing key and no production origin exist yet, so production use is BLOCKED.
+> **Status:** IMPLEMENTED_DEV_ONLY (P9-PKG-A to P9-PKG-I). Deterministic Dart and JVM tests pass, the full 55-chunk reference package is rebuilt byte-exact on a Linux host with the app's own decoder, and debug and release APKs build with a 16 KB-aligned decoder. Disabled unless the build sets the two defines. The production key is compiled in, the v1 package is published at `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/` and worker app 5.0.15 (40115) is built with it; no phone has installed the model from the package yet (P9-PKG-H).
 > **Owner files:** worker `src/apps/worker/lib/models/model_package_manifest.dart`, `lib/config/model_package_config.dart`, `lib/runtime/model_package_signature.dart`, `lib/runtime/model_package_state.dart`, `lib/runtime/model_package_checkpoint.dart`, `lib/runtime/model_package_installer.dart`, `lib/runtime/resumable_model_download.dart` (`ResumableTransferPolicy.packageChunk`), `lib/runtime/worker_model_installer.dart` (`installFromPackage`), `lib/platform/model_package_native.dart`, `lib/worker_app_controller.dart` (`downloadGemmaModel`, `_installFromPackage`), `lib/ui/tabs/worker_models_tab.dart`; Android `src/apps/worker/android/app/src/main/kotlin/io/edgemint/edgemint_worker/ModelPackagePlugin.kt`, `ZstdChunkDecoder.kt`, `NativeZstd.kt`, `DurableFiles.kt`, `src/apps/worker/android/app/src/main/cpp/`.
 
 ## What it does
@@ -56,6 +56,16 @@ zstd-jni was the first choice but every release that fixes the 2026 advisories (
 5. **Build:** `flutter build apk --release --dart-define=WORKER_MODEL_PACKAGE_ENABLED=true --dart-define=WORKER_MODEL_PACKAGE_BASE_URL=https://ORIGIN/gemma-4-e4b-it/v<N>/`.
 6. **Turn it off:** build without the two defines; the single-file download is used again and installed models stay valid.
 
+### Production deployment (2026-12-06)
+
+- **Key:** public `33be4999f7b8709a6d68743d6136f21a8b5f97b8c6a6de8a0b2d483f3fca1862`. The private key exists only on the publishing workstation, outside the repository; keep an offline backup. Losing it means a new key and a new app release before another package version can be published.
+- **Origin:** `/opt/edgemint/var/model-packages/` on the server, mounted read-only into the `edge` (Caddy) container at `/srv/model-packages` and served by `handle_path /model-packages/*` with `file_server` and no `encode`. Base URL `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`.
+- **App:** 5.0.15 (40115) is built with `--dart-define=EDGEMINT_WORKER_BASE_URL=https://fibonai.app/worker --dart-define=EDGEMINT_API_BASE_URL=https://fibonai.app --dart-define=WORKER_MODEL_PACKAGE_ENABLED=true --dart-define=WORKER_MODEL_PACKAGE_BASE_URL=https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`. Later builds without the last two defines go back to the single-file download.
+
+## Release APK signing
+
+Every published APK is signed with the certificate SHA-256 `83da58af77fd8b08bc59ce6f49f3547c64921ae4aef2e3eedda91718277247c5`; only an APK with the same certificate can update an installed app. `android/app/build.gradle.kts` signs release builds with the keystore named in `android/key.properties` (git-ignored: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or the `EDGEMINT_SIGNING_*` variables, defaulting to `~/.android/debug.keystore`. `verifyReleaseSigningCertificate` runs before `preReleaseBuild` and fails the build when the keystore is missing or has another certificate, instead of letting AGP sign with a newly generated debug key. The Docker build (`src/apps/worker/docker/`) requires the `android_debug_keystore` secret.
+
 ## Device acceptance runbook (NOT RUN)
 
 1. Serve the reference package: `python3 src/apps/worker/integration_test/support/serve_model_package.py --dir PACKAGE_DIR --cert cert.pem --key key.pem` (a test CA and certificate for the workstation address), where `PACKAGE_DIR` holds the research `manifest.json`, the 55 chunks and a `manifest.sig` made with a throwaway test key (step 3 above).
@@ -85,10 +95,11 @@ Installing a test build may require uninstalling the existing app, which deletes
 ## Known gaps and conflicts
 
 - No physical-device evidence (MDL-017 to 021 real kills and reboot, MDL-030 to 032, 041, 042, memory, storage): BLOCKED, no device connected.
-- No production key or origin: [CONFLICTS.md](CONFLICTS.md) C-22 records the delivery design against architecture §53.
+- Server authorization of the install and the extra §53 manifest metadata: [CONFLICTS.md](CONFLICTS.md) C-22.
 - `libonnxruntime.so` in the APK is 4 KB aligned: C-23 (pre-existing, outside this module).
 - Legacy single-file path findings remain as recorded: C-15 to C-20.
 
 ## Sync log
 
 - 2026-12-05/06, branch `feature/model-package-zstd` from `b0a48ac` (uncommitted): P9-PKG-A to P9-PKG-H. Worker `flutter test` 905 passed, 2 skipped (flag-gated controller tests), 3 failed (pre-existing); with the package flag 141 package tests passed; `flutter analyze` 126 issues, the same set as before the change (0 errors); Gradle `:app:testDebugUnitTest` 32 passed including the full reference rebuild (host decode with sync 6.06 s, compressed hashing 3.06 s, final hash 4.93 s); `flutter build apk --debug` and `--release` passed; `zipalign -c -P 16` passed and `libedgemint_zstd.so` has 16 KB LOAD alignment.
+- 2026-12-06, on `1b1ccdd` (uncommitted): P9-PKG-I. Production key compiled in; `manifest.sig` published with the 55 chunks; Caddy route added. `flutter test` 908 passed, 2 skipped, 3 failed (pre-existing, reproduced on an untouched worktree); controller tests with the package flag 2 passed; `flutter analyze` 126 issues (0 errors). Signing check passes for the pinned keystore, fails for a different or missing one. APK 5.0.15 (40115) SHA-256 `d1282018…2120`, certificate `83da58af…47c5`, published at `/worker/worker-app/release`.

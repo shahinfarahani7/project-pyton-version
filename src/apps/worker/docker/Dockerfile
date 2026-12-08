@@ -38,7 +38,7 @@ ENV EDGEMINT_WORKER_BASE_URL=${EDGEMINT_WORKER_BASE_URL} \
     WORKER_BUILD_NUMBER=${WORKER_BUILD_NUMBER} \
     PATH="/opt/flutter/bin:${PATH}"
 
-RUN --mount=type=secret,id=android_debug_keystore,required=false \
+RUN --mount=type=secret,id=android_debug_keystore,required=true \
     /opt/edgemint/build-apk.sh
 
 FROM scratch AS export

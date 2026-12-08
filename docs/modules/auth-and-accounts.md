@@ -66,8 +66,8 @@ Before `08a6125` the dev code was always returned in `development`/`test`. It is
 
 ## Operations admin access
 
-- Admin emails come from `EDGEMINT_OPERATIONS_ADMIN_EMAILS` (bootstrap, authoritative) plus rows in `public.operations_admin_emails` (migration 046). Roles: `operator.readonly`, `operator.standard`, `operator.approver`, `operator.break_glass`.
-- Managed from the operations portal Admins page: `GET/POST /internal/operations/admins`, `DELETE /internal/operations/admins/{email}`. An operator cannot grant, downgrade or remove a role above their own; changes are audited as `admin.grant:*` / `admin.revoke`.
+- Admin emails come from `EDGEMINT_OPERATIONS_ADMIN_EMAILS` (bootstrap) plus rows in `public.operations_admin_emails` (migration 046). Roles: `operator.readonly`, `operator.standard`, `operator.approver`, `operator.break_glass`.
+- Managed from the operations portal Admins page: `GET/POST /internal/operations/admins`, `DELETE /internal/operations/admins/{email}`. Delete removes a managed row. When the address is also in the bootstrap list, the delete is stored in `public.operations_admin_revocations` (migration 052) so that grant does not come back; adding the email again clears the revocation. An operator cannot remove their own email, or grant, downgrade or remove a role above their own. Changes are audited as `admin.grant:*` / `admin.revoke`.
 - Handoff: the customer portal calls `/auth/operations-handoff` after a portal login; api-gateway signs a JWT (audience `edgemint-operations-handoff`, 2 min) with the shared JWT secret; the operations portal redeems it at `POST /internal/operations/session:handoff`. The `jti` is recorded in `operations_admin_handoff_redemptions` (migration 047), so each code works once. The code is removed from the address bar.
 - Sessions minted for an admin email carry an `adm` claim and are rejected with `ADMIN_ACCESS_REVOKED` after the email is removed or re-roled.
 

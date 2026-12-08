@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from edgemint.building_blocks.settings import Settings
+from edgemint.building_blocks.settings import Settings, get_settings
 from edgemint.dev.email_otp import DEV_LOGIN_EMAIL
 from edgemint.dev.fixtures import DEV_PRINCIPAL_ID
 from edgemint.operations.policy import ROLE_PERMISSIONS
@@ -47,12 +47,21 @@ async def load_managed_admin_roles(connection: AsyncConnection) -> dict[str, str
     return {str(row.email): str(row.role) for row in rows}
 
 
+async def load_revoked_admin_emails(connection: AsyncConnection) -> set[str]:
+    rows = await connection.execute(
+        text("SELECT email FROM public.operations_admin_revocations")
+    )
+    return {str(row.email) for row in rows}
+
+
 async def resolve_admin_role(
     connection: AsyncConnection,
     settings: Settings,
     email: str | None,
 ) -> str | None:
     if not email:
+        return None
+    if email in await load_revoked_admin_emails(connection):
         return None
     managed = await load_managed_admin_roles(connection)
     if email in managed:
@@ -65,10 +74,13 @@ async def list_admin_entries(
     settings: Settings,
 ) -> list[dict[str, Any]]:
     env_roles = admin_roles(settings)
+    revoked = await load_revoked_admin_emails(connection)
     managed_rows = await _load_managed_rows(connection)
     managed_by_email = {str(row["email"]): row for row in managed_rows}
     items: list[dict[str, Any]] = []
     for email, role in sorted(env_roles.items()):
+        if email in revoked:
+            continue
         managed = managed_by_email.get(email)
         if managed is not None:
             items.append(
@@ -90,14 +102,14 @@ async def list_admin_entries(
                     "email": email,
                     "role": role,
                     "source": "environment",
-                    "editable": False,
+                    "editable": True,
                     "overridesEnvironment": False,
                     "createdBy": None,
                     "updatedAt": None,
                 }
             )
     for email, row in sorted(managed_by_email.items()):
-        if email in env_roles:
+        if email in env_roles or email in revoked:
             continue
         items.append(
             {
@@ -127,6 +139,10 @@ async def upsert_admin_email(
         raise ValueError("UNKNOWN_ROLE")
     normalized = normalize_admin_email(email)
     actor = normalize_admin_email(created_by) if "@" in created_by else created_by
+    await connection.execute(
+        text("DELETE FROM public.operations_admin_revocations WHERE email = :email"),
+        {"email": normalized},
+    )
     await connection.execute(
         text(
             """
@@ -167,15 +183,35 @@ async def delete_admin_email(
     *,
     email: str,
     actor_id: str,
+    settings: Settings | None = None,
 ) -> bool:
+    """Remove admin access. Bootstrap emails are recorded as revoked so the env list cannot restore them."""
     normalized = normalize_admin_email(email)
     if normalized == actor_id.strip().lower():
         raise ValueError("CANNOT_REMOVE_SELF")
-    result = await connection.execute(
+    if normalized in await load_revoked_admin_emails(connection):
+        return False
+    cfg = settings if settings is not None else get_settings()
+    env_roles = admin_roles(cfg)
+    managed = await load_managed_admin_roles(connection)
+    if normalized not in managed and normalized not in env_roles:
+        return False
+    await connection.execute(
         text("DELETE FROM public.operations_admin_emails WHERE email = :email"),
         {"email": normalized},
     )
-    return bool(result.rowcount)
+    if normalized in env_roles:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO public.operations_admin_revocations (email, revoked_by)
+                VALUES (:email, :revoked_by)
+                ON CONFLICT (email) DO NOTHING
+                """
+            ),
+            {"email": normalized, "revoked_by": actor_id.strip().lower()},
+        )
+    return True
 
 
 async def _load_managed_rows(connection: AsyncConnection) -> list[dict[str, Any]]:

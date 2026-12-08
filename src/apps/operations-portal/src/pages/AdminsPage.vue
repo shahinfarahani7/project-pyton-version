@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { opsApi } from '../api/client';
 import { useSession } from '../auth/session';
@@ -9,9 +9,18 @@ const items = ref([]);
 const roles = ref([]);
 const email = ref('');
 const role = ref('operator.approver');
+const selectedEmail = ref('');
 const error = ref('');
 const status = ref('');
 const loading = ref(false);
+
+const removableItems = computed(() =>
+  items.value.filter((item) => item.email !== session.operatorId),
+);
+
+function canRemove(item) {
+  return session.hasPermission('operations.approve') && item.email !== session.operatorId;
+}
 
 async function load() {
   loading.value = true;
@@ -24,6 +33,9 @@ async function load() {
       role.value = roles.value.includes('operator.approver')
         ? 'operator.approver'
         : roles.value[0];
+    }
+    if (!removableItems.value.some((item) => item.email === selectedEmail.value)) {
+      selectedEmail.value = '';
     }
   } catch (err) {
     error.value = err.message;
@@ -46,15 +58,25 @@ async function addAdmin() {
 }
 
 async function removeAdmin(targetEmail) {
+  if (!targetEmail || targetEmail === session.operatorId) return;
+  const confirmed = window.confirm(
+    `Remove admin access for ${targetEmail}? They will no longer be able to open this panel.`,
+  );
+  if (!confirmed) return;
   status.value = '';
   error.value = '';
   try {
     await opsApi.removeAdmin(targetEmail);
-    status.value = `Removed ${targetEmail}.`;
+    if (selectedEmail.value === targetEmail) selectedEmail.value = '';
+    status.value = `Removed admin access for ${targetEmail}.`;
     await load();
   } catch (err) {
     error.value = err.message;
   }
+}
+
+async function removeSelected() {
+  await removeAdmin(selectedEmail.value);
 }
 
 onMounted(load);
@@ -91,7 +113,26 @@ onMounted(load);
       </label>
       <button type="submit" class="primary">Add admin</button>
     </form>
-    <p v-else class="muted">Approver permission is required to add or remove admins.</p>
+    <form
+      v-if="session.hasPermission('operations.approve') && removableItems.length"
+      class="filters admin-form"
+      data-form="remove-admin"
+      @submit.prevent="removeSelected"
+    >
+      <label class="admin-email">
+        Remove access
+        <select v-model="selectedEmail" required>
+          <option disabled value="">Select an email</option>
+          <option v-for="item in removableItems" :key="item.email" :value="item.email">
+            {{ item.email }}
+          </option>
+        </select>
+      </label>
+      <button type="submit" class="danger" :disabled="!selectedEmail">Remove access</button>
+    </form>
+    <p v-else-if="!session.hasPermission('operations.approve')" class="muted">
+      Approver permission is required to add or remove admins.
+    </p>
 
     <div class="table-wrap">
       <table data-table="admins">
@@ -100,7 +141,7 @@ onMounted(load);
             <th scope="col">Email</th>
             <th scope="col">Role</th>
             <th scope="col">Source</th>
-            <th scope="col"></th>
+            <th scope="col">Access</th>
           </tr>
         </thead>
         <tbody>
@@ -117,15 +158,14 @@ onMounted(load);
             </td>
             <td>
               <button
-                v-if="item.editable && session.hasPermission('operations.approve')"
+                v-if="canRemove(item)"
                 type="button"
-                class="ghost"
-                :disabled="item.email === session.operatorId"
+                class="danger"
                 @click="removeAdmin(item.email)"
               >
-                Remove
+                Remove access
               </button>
-              <span v-else-if="item.source === 'environment'" class="muted">Read-only</span>
+              <span v-else-if="item.email === session.operatorId" class="muted">Current account</span>
             </td>
           </tr>
         </tbody>

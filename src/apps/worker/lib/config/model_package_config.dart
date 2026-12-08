@@ -28,10 +28,11 @@ abstract final class ModelPackageConfig {
   );
 
   /// Raw 32-byte Ed25519 public keys (lowercase hex) of the production
-  /// package signer. Empty until production signing is set up, so an enabled
-  /// build fails with `PACKAGE_TRUST_MISSING`. There is deliberately no
-  /// build-time or runtime way to add keys.
-  static const List<String> productionTrustedKeys = <String>[];
+  /// package signer. There is deliberately no build-time or runtime way to
+  /// add keys; keep the previous key listed while rotating.
+  static const List<String> productionTrustedKeys = <String>[
+    '33be4999f7b8709a6d68743d6136f21a8b5f97b8c6a6de8a0b2d483f3fca1862',
+  ];
 
   static const minimumPackageVersion = 1;
 

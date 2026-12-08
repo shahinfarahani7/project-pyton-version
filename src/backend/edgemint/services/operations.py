@@ -296,6 +296,7 @@ async def remove_admin(email: str, operator: Operator) -> JSONResponse:
                 connection,
                 email=normalized,
                 actor_id=operator.operator_id,
+                settings=settings,
             )
     except ValueError as exc:
         detail = str(exc)

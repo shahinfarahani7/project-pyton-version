@@ -415,7 +415,8 @@ MISSING: none
               'Three recent orders arrived more than 40 minutes late',
               'Tracking estimates stayed inaccurate until delivery',
               'Support could not give an accurate arrival time',
-              ...List.filled(25, 'the milk arrived on time'),
+              // Fits the 256-token output reserve (was 512 when this was written).
+              ...List.filled(10, 'the milk arrived on time'),
             ],
             'mainComplaint': 'Late deliveries and unreliable estimates.',
             'suggestedImprovement': 'Recalculate estimates from driver GPS.',

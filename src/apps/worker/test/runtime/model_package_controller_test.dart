@@ -20,7 +20,7 @@ void main() {
         encryptedStore: InMemoryEncryptedStore(),
       );
 
-  test('missing production key is an explicit failure, not a fallback', () async {
+  test('a failed package install is an explicit failure, not a fallback', () async {
     final client = _CountingClient();
     final worker = controller(client);
     addTearDown(worker.dispose);
@@ -29,8 +29,8 @@ void main() {
     await worker.downloadGemmaModel();
 
     expect(worker.modelPhase, ModelInstallPhase.failed);
-    expect(worker.modelError, 'No trusted model package signing key is configured');
-    expect(worker.modelPackageStage, isNull);
+    expect(worker.modelError, isNotNull);
+    expect(worker.modelError, isNot('No trusted model package signing key is configured'));
     expect(client.urls.where((u) => u.contains('huggingface')), isEmpty);
     expect(client.urls.where((u) => u.contains('artifact-delivery')), isEmpty);
   }, skip: skip);

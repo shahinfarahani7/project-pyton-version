@@ -143,7 +143,11 @@ void main() {
         plan: plan,
         assignment: _assignment(),
         context: ExecutionPlanRunContext(
-          deviceSnapshot: _healthySnapshot,
+          // Heavy stages pause when memory is unmeasured, so the phone reports RAM.
+          deviceSnapshot: _healthySnapshot.copyWith(
+            deviceAvailableRamMb: 4096,
+            lowMemory: false,
+          ),
           onProgress: (event) async {
             progress.add(event.progressMilli);
           },

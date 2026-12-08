@@ -7,11 +7,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ -f /run/secrets/android_debug_keystore ]; then
-  mkdir -p "${HOME}/.android"
-  cp /run/secrets/android_debug_keystore "${HOME}/.android/debug.keystore"
-  chmod 600 "${HOME}/.android/debug.keystore"
+# Without the published signing key Gradle would create a new one, and phones
+# refuse that APK as an update.
+if [ ! -s /run/secrets/android_debug_keystore ]; then
+  echo "android_debug_keystore secret is missing: pass the FibonAi signing keystore with --secret id=android_debug_keystore,src=..." >&2
+  exit 1
 fi
+mkdir -p "${HOME}/.android"
+cp /run/secrets/android_debug_keystore "${HOME}/.android/debug.keystore"
+chmod 600 "${HOME}/.android/debug.keystore"
 
 cd /src
 flutter config --no-analytics >/dev/null

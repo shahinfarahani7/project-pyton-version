@@ -10,7 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('earnings tab lists saved payout wallets', (tester) async {
+  testWidgets('earnings tab shows balance and a FIBON chart, no payout wallets', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -21,7 +23,6 @@ void main() {
       encryptedStore: InMemoryEncryptedStore(),
     );
     addTearDown(controller.dispose);
-    await controller.loadPayoutWallets();
 
     await tester.pumpWidget(
       MaterialApp(
@@ -34,59 +35,56 @@ void main() {
       ),
     );
 
-    expect(
-      find.text('No payout wallet yet. Add one to prepare for rewards.'),
-      findsOneWidget,
-    );
-    expect(find.text('Add wallet'), findsOneWidget);
+    expect(find.text('Payout wallets'), findsNothing);
+    expect(find.text('Add wallet'), findsNothing);
     expect(find.text('0 FIBON'), findsOneWidget);
     expect(find.textContaining('€'), findsNothing);
     expect(find.textContaining('EUR'), findsNothing);
-    expect(
-      find.text(
-        'Where Fibon rewards should be sent. Saved encrypted on this device until server registration is connected.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('No FIBON earned in the last 7 days'), findsOneWidget);
     expect(
       tester.widget<WorkerLineChart>(find.byType(WorkerLineChart)).values,
       const [0, 0, 0, 0, 0, 0, 0],
     );
-    expect(
-      tester.getTopLeft(find.text('Earnings')).dy,
-      greaterThan(tester.getTopLeft(find.text('Payout wallets')).dy),
-    );
 
-    controller.tasksProcessed = 2;
-    controller.fibonaiDailyPoints = const [0, 0, 0, 0, 40, 0, 40];
+    // The server's payload for one accepted task on 2026-12-07:
+    // {"recentCredits":[{"points":300000,...}]}, i.e. 30 FIBON.
+    final daily = fibonaiDailyPointsFromBalance(
+      {
+        'knownDevice': true,
+        'points': 300000,
+        'tasksCompleted': 1,
+        'recentCredits': [
+          {'points': 300000, 'creditedAtUtc': '2026-12-07T08:44:23.520453Z'},
+        ],
+      },
+      now: DateTime.utc(2026, 12, 7, 12),
+      localOffset: Duration.zero,
+    )!;
+    controller.fibonaiDailyPoints = daily;
     controller.notifyListeners();
     await tester.pump();
-    expect(find.text('60 FIBON'), findsOneWidget);
+
     expect(
       tester.widget<WorkerLineChart>(find.byType(WorkerLineChart)).values,
-      const [0, 0, 0, 0, 40, 0, 40],
+      const [0, 0, 0, 0, 0, 0, 30],
     );
+    expect(find.textContaining('30 FIBON over the last 7 days'), findsOneWidget);
+    expect(find.textContaining('300000'), findsNothing);
+
+    controller.fibonaiDailyPoints = const [0, 0, 0, 0, 300000, 0, 5000];
+    controller.notifyListeners();
+    await tester.pump();
     expect(
-      find.textContaining('80 Fibonai over the last 7 days'),
-      findsOneWidget,
+      tester.widget<WorkerLineChart>(find.byType(WorkerLineChart)).values,
+      const [0, 0, 0, 0, 30, 0, 0.5],
     );
+    expect(find.textContaining('30.5 FIBON over the last 7 days'), findsOneWidget);
 
     controller.fibonaiBalanceFromServer = true;
     controller.fibonaiBalanceAtomic = fibonaiAtomicPerToken;
     controller.notifyListeners();
     await tester.pump();
     expect(find.text('1 FIBON'), findsOneWidget);
-
-    await controller.addPayoutWallet(
-      kind: WorkerPayoutWalletKind.cryptoUsdtTrc20,
-      destination: 'T123456789012345678901234567890',
-      label: 'Main wallet',
-    );
-    await tester.pump();
-
-    expect(find.text('Main wallet'), findsOneWidget);
-    expect(find.text('Device only'), findsOneWidget);
-    expect(find.textContaining('T123'), findsOneWidget);
   });
 
   test('addPayoutWallet rejects short destinations', () async {
