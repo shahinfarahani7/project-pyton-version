@@ -1,0 +1,52 @@
+{
+  "api": "edgemint-worker-api",
+  "operationId": "getResourceContributionPolicy",
+  "request": {
+    "method": "GET",
+    "path": "/policy/resource-contribution",
+    "pathParameters": {},
+    "query": {},
+    "headers": {
+      "X-Request-Id": "req_getResourceContributionPolicy_0001",
+      "Authorization": "Bearer worker_access_token_redacted"
+    },
+    "body": null
+  },
+  "expected": {
+    "successStatus": "200",
+    "successBody": {
+      "policyRef": "UserResourcePolicy/production-resource-policy-v1@1.0.0",
+      "defaultModeId": "balanced",
+      "maximumApprovedPercent": 50,
+      "safetyReservePercent": 15,
+      "contributionModes": [
+        {
+          "id": "balanced",
+          "label": "Balanced",
+          "approvedPercent": 30,
+          "requiresExplicitOptIn": false
+        },
+        {
+          "id": "performance",
+          "label": "Performance",
+          "approvedPercent": 50,
+          "requiresExplicitOptIn": true
+        }
+      ],
+      "assignmentLimits": {
+        "absoluteMaximumPerDevice": 3
+      },
+      "consentChangeBehavior": {
+        "increaseAppliesToNewReservationsOnly": true,
+        "decreaseStopsNewStagesAboveLimit": true,
+        "revocationStopsNewWorkImmediately": true
+      }
+    },
+    "mutationIsIdempotent": false,
+    "operationMustBeAuthorized": true,
+    "requiredPermissions": [
+      "worker.registration:read"
+    ],
+    "problemMediaType": "application/problem+json"
+  }
+}

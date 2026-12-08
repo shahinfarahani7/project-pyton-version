@@ -16,7 +16,7 @@ def main() -> int:
     catalog = catalog_task_types(root=ROOT)
     enabled = [task_type for task_type, policy in matrix.entries.items() if policy.checkpoint_enabled]
     artifact = {
-        "status": "passed" if len(matrix.entries) == len(catalog) == 56 else "failed",
+        "status": "passed" if len(matrix.entries) == len(catalog) == 59 else "failed",
         "test": "checkpoint-policy-matrix-export",
         "catalogTaskCount": len(catalog),
         "matrixEntryCount": len(matrix.entries),

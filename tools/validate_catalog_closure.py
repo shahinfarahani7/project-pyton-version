@@ -23,7 +23,7 @@ def main() -> int:
     ]
     artifact = {
         "status": "passed"
-        if not incomplete_metadata and not contract_incomplete and len(reports) == 56
+        if not incomplete_metadata and not contract_incomplete and len(reports) == 59
         else "failed",
         "test": "catalog-closure-sync",
         "catalogTaskCount": len(reports),

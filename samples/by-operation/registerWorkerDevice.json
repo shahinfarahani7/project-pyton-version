@@ -16,7 +16,35 @@
       "installationId": "id_01J00000000000000000000000",
       "platform": "android",
       "appVersion": "example",
-      "capabilities": {},
+      "capabilities": {
+        "platform": {
+          "os": "android",
+          "abi": "arm64-v8a"
+        },
+        "deviceTier": "T2",
+        "regionCode": "eu-central",
+        "runtimeAbi": "android-arm64",
+        "resourceVector": {
+          "cpuUnits": 4,
+          "memoryBytes": 4294967296,
+          "storageBytes": 8589934592,
+          "acceleratorUnits": 0,
+          "modelSessionUnits": 1
+        },
+        "runtimeClasses": [
+          "mediapipe_llm"
+        ],
+        "storage": {
+          "availableBytes": 8589934592,
+          "minimumFreeBytes": 1073741824,
+          "maxAiStorageBytes": 4294967296
+        },
+        "memory": {
+          "totalRamBytes": 8589934592,
+          "availableBytes": 4294967296,
+          "safetyReserveBytes": 1073741824
+        }
+      },
       "attestation": {}
     }
   },

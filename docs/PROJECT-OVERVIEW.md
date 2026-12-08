@@ -154,7 +154,7 @@ This is the honest picture. Keep it updated when status changes.
 | --- | --- |
 | Plain-language overview (this page) | [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) |
 | **Per-module map (read this before changing one area)** | [modules/README.md](modules/README.md) · conflicts: [modules/CONFLICTS.md](modules/CONFLICTS.md) |
-| **Business model (white paper; English / فارسی)** | [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md) · [.fa.md](business/FibonAI-Business-Model.fa.md) |
+| **Business model (white paper; English / Persian)** | [business/FibonAI-Business-Model.md](business/FibonAI-Business-Model.md) · [.fa.md](business/FibonAI-Business-Model.fa.md) |
 | **Business analyst brief (send to BA)** | [business-analyst/FibonAI-Business-Analyst-Brief.md](business-analyst/FibonAI-Business-Analyst-Brief.md) |
 | The full target architecture | [EDGE-MINT-TARGET-ARCHITECTURE-v2.md](EDGE-MINT-TARGET-ARCHITECTURE-v2.md) |
 | Fixed technology and business decisions | [production/canonical-decisions.yaml](../production/canonical-decisions.yaml) |

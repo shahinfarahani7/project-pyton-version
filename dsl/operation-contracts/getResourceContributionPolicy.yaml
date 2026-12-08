@@ -1,0 +1,40 @@
+apiVersion: edgemint.io/v1
+kind: OperationContract
+metadata:
+  name: operation-getresourcecontributionpolicy
+  version: 1.0.0
+  status: active
+  owners:
+  - platform
+  description: Normative implementation contract for getResourceContributionPolicy.
+spec:
+  operationId: getResourceContributionPolicy
+  api: worker
+  method: GET
+  path: /policy/resource-contribution
+  summary: Get server-authoritative user resource contribution policy
+  classification: supporting_query
+  permissions:
+  - worker.registration:read
+  idempotency:
+    required: false
+    scope: not applicable to safe read; Request-Id is tracing only
+  tenantBoundary: organization/workspace for customer API; attested worker/device for worker API; MFA operator or mTLS service
+    identity for operations API
+  transaction:
+    mode: read_only
+    isolation: read_only_repeatable_read
+    writes: []
+    domainEvents: []
+    auditRequired: false
+  responseStatuses:
+  - '200'
+  - '401'
+  useCaseRefs: []
+  errorCodes:
+  - AUTH_INVALID_CREDENTIAL
+  contractSources:
+    openapi: contracts/openapi/edgemint-worker-api.yaml::GET /policy/resource-contribution
+    request: OpenAPI requestBody/parameters for getResourceContributionPolicy
+    response: OpenAPI responses for getResourceContributionPolicy
+    errors: dsl/catalog/errors/error-catalog-v2.yaml

@@ -3,15 +3,15 @@
   "taskId": "P8-T05",
   "architectureVersion": "2.0",
   "sourceSection": "75",
-  "generatedAt": "2026-12-08T07:28:42.421261+00:00",
-  "commitSha": "eb91bd3c8196f6059201d8ec2a3f00b4d297220c",
+  "generatedAt": "2026-12-08T09:04:47.235391+00:00",
+  "commitSha": "443a0f70e92fb66c4ea5f020bb5d7bf9e09231b7",
   "classification": "IMPLEMENTED_DEV_ONLY",
   "claims": [
     {
       "claim": "Repository paths and production routing in section 3",
       "v2Status": "VERIFIED_AT_CHECKOUT",
       "evidence": {
-        "commitSha": "eb91bd3c8196f6059201d8ec2a3f00b4d297220c",
+        "commitSha": "443a0f70e92fb66c4ea5f020bb5d7bf9e09231b7",
         "routingService": true,
         "workerGateway": true,
         "workerRegistry": true,

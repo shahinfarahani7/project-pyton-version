@@ -1,6 +1,6 @@
 {
   "version": "5.0.0",
-  "count": 143,
+  "count": 145,
   "selectionRule": "Select the first incomplete unit whose workPackage dependencies are complete. Implement exactly one unit at a time.",
   "units": [
     {
@@ -8543,6 +8543,96 @@
       "verificationCommands": [
         "python tools/validate_single_operation.py createAssignmentResultUploadIntent",
         "PYTHONPATH=src/backend python -m pytest -q src/backend/tests/services/worker-gateway/test_createAssignmentResultUploadIntent.py -k createAssignmentResultUploadIntent",
+        "python tools/validate_contract_examples.py"
+      ]
+    },
+    {
+      "id": "OP-144",
+      "operationId": "getWorkerCalibrationProfile",
+      "api": "edgemint-worker-api",
+      "method": "GET",
+      "path": "/workers/{workerId}/calibration",
+      "owner": "worker",
+      "service": "worker-registry",
+      "workPackage": "WP-080",
+      "contract": "dsl/operation-contracts/getWorkerCalibrationProfile.yaml",
+      "openApi": "contracts/openapi/edgemint-worker-api.yaml::GET /workers/{workerId}/calibration",
+      "sample": "samples/by-operation/getWorkerCalibrationProfile.json",
+      "implementationTarget": "src/backend/services/worker-registry/features/getWorkerCalibrationProfile.py",
+      "testTarget": "src/backend/tests/services/worker-registry/test_getWorkerCalibrationProfile.py",
+      "permissions": [
+        "worker.registration:read"
+      ],
+      "transaction": {
+        "mode": "read_only",
+        "isolation": "read_only_repeatable_read",
+        "writes": [],
+        "domainEvents": [],
+        "auditRequired": false
+      },
+      "responseStatuses": [
+        "200",
+        "401",
+        "404"
+      ],
+      "errorCodes": [
+        "AUTH_INVALID_CREDENTIAL",
+        "TENANT_RESOURCE_NOT_FOUND"
+      ],
+      "acceptanceCriteria": [
+        "Request, response, headers, authorization, idempotency, and Problem details match the OpenAPI operation and sample.",
+        "Transaction writes and domain events exactly match the OperationContract; the outbox write is atomic with state changes.",
+        "Tenant or worker scope is enforced before resource lookup to prevent existence disclosure.",
+        "Unit, authorization, idempotency, concurrency, persistence, event, and negative-path tests pass.",
+        "No placeholder response, untyped object, TODO, skipped test, or in-memory production path remains."
+      ],
+      "verificationCommands": [
+        "python tools/validate_single_operation.py getWorkerCalibrationProfile",
+        "PYTHONPATH=src/backend python -m pytest -q src/backend/tests/services/worker-registry/test_getWorkerCalibrationProfile.py -k getWorkerCalibrationProfile",
+        "python tools/validate_contract_examples.py"
+      ]
+    },
+    {
+      "id": "OP-145",
+      "operationId": "getResourceContributionPolicy",
+      "api": "edgemint-worker-api",
+      "method": "GET",
+      "path": "/policy/resource-contribution",
+      "owner": "worker",
+      "service": "worker-registry",
+      "workPackage": "WP-080",
+      "contract": "dsl/operation-contracts/getResourceContributionPolicy.yaml",
+      "openApi": "contracts/openapi/edgemint-worker-api.yaml::GET /policy/resource-contribution",
+      "sample": "samples/by-operation/getResourceContributionPolicy.json",
+      "implementationTarget": "src/backend/services/worker-registry/features/getResourceContributionPolicy.py",
+      "testTarget": "src/backend/tests/services/worker-registry/test_getResourceContributionPolicy.py",
+      "permissions": [
+        "worker.registration:read"
+      ],
+      "transaction": {
+        "mode": "read_only",
+        "isolation": "read_only_repeatable_read",
+        "writes": [],
+        "domainEvents": [],
+        "auditRequired": false
+      },
+      "responseStatuses": [
+        "200",
+        "401"
+      ],
+      "errorCodes": [
+        "AUTH_INVALID_CREDENTIAL"
+      ],
+      "acceptanceCriteria": [
+        "Request, response, headers, authorization, idempotency, and Problem details match the OpenAPI operation and sample.",
+        "Transaction writes and domain events exactly match the OperationContract; the outbox write is atomic with state changes.",
+        "Tenant or worker scope is enforced before resource lookup to prevent existence disclosure.",
+        "Unit, authorization, idempotency, concurrency, persistence, event, and negative-path tests pass.",
+        "No placeholder response, untyped object, TODO, skipped test, or in-memory production path remains."
+      ],
+      "verificationCommands": [
+        "python tools/validate_single_operation.py getResourceContributionPolicy",
+        "PYTHONPATH=src/backend python -m pytest -q src/backend/tests/services/worker-registry/test_getResourceContributionPolicy.py -k getResourceContributionPolicy",
         "python tools/validate_contract_examples.py"
       ]
     }

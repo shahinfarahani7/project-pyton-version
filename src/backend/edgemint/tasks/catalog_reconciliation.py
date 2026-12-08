@@ -12,7 +12,8 @@ from typing import Any
 from edgemint.dev.task_type_catalog import TaskTypeEntry, get_task_type, supported_task_types
 from edgemint.tasks.errors import task_error
 
-HISTORICAL_EXPECTED_UNIQUE_TOTAL = 56
+# Current catalog size, including document.classify, document.summarize, and text.direct.
+HISTORICAL_EXPECTED_UNIQUE_TOTAL = 59
 HISTORICAL_AXIS_COUNTS = {"qwenHeuristic": 25, "flex": 9, "visionHeuristic": 14}
 
 

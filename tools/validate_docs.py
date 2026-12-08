@@ -17,6 +17,9 @@ for path in sorted(ROOT.rglob("*.md")):
         continue
     if "ephemeral" in path.parts or "plugin_symlinks" in path.parts:
         continue
+    # Third-party package READMEs are not project documentation.
+    if "node_modules" in path.parts or ".git" in path.parts:
+        continue
     checked += 1
     text = path.read_text(encoding="utf-8")
     if "tools/validate_all.py" in text:

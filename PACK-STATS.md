@@ -2,12 +2,12 @@
 
 - Version: `5.0.0`
 - Language: English only
-- Non-integrity content files: `2350`
-- Text lines: `765584`
+- Non-integrity content files: `3823`
+- Text lines: `1025239`
 - Semantic vector lines: `595000`
-- OpenAPI operations and operation samples: `141`
+- OpenAPI operations and operation samples: `145`
 - Typed CloudEvent contracts and examples: `186`
-- Cursor operation execution units: `141`
+- Cursor operation execution units: `145`
 - Cursor work packages: `27`
 - Canonical database: `PostgreSQL 18 only`
 - Canonical realtime transport: `Secure WebSocket only`
@@ -17,58 +17,63 @@
 
 ## File types
 
-- `.bat`: 1
+- `.c`: 13
 - `.cc`: 1
 - `.cmake`: 1
 - `.conf`: 2
 - `.cpp`: 4
-- `.css`: 2
-- `.dart`: 76
-- `.env`: 1
-- `.example`: 3
+- `.css`: 5
+- `.dart`: 336
+- `.example`: 5
+- `.gif`: 2
 - `.gradle`: 1
-- `.h`: 7
+- `.h`: 29
 - `.hcl`: 1
-- `.html`: 2
+- `.html`: 9
 - `.ico`: 1
-- `.iml`: 2
-- `.jar`: 1
-- `.java`: 1
-- `.js`: 23
-- `.json`: 780
+- `.jpg`: 1
+- `.js`: 57
+- `.json`: 1071
 - `.jsonl`: 9
-- `.kt`: 6
-- `.kts`: 3
+- `.kt`: 17
+- `.kts`: 4
+- `.local`: 1
 - `.lock`: 4
-- `.log`: 2
-- `.m`: 1
+- `.log`: 33
 - `.manifest`: 1
-- `.md`: 238
+- `.md`: 289
+- `.mdc`: 4
 - `.pbxproj`: 1
+- `.pdf`: 4
 - `.pem`: 1
 - `.plist`: 4
-- `.png`: 24
+- `.png`: 120
+- `.pro`: 1
 - `.properties`: 2
 - `.proto`: 10
-- `.ps1`: 16
+- `.ps1`: 26
 - `.pub`: 1
-- `.py`: 318
+- `.py`: 593
 - `.rc`: 1
-- `.sh`: 8
-- `.sig`: 1
-- `.sql`: 16
+- `.service`: 1
+- `.sh`: 13
+- `.sig`: 9
+- `.sql`: 54
 - `.storyboard`: 2
-- `.swift`: 5
+- `.svg`: 4
+- `.swift`: 3
 - `.tf`: 13
+- `.timer`: 1
 - `.toml`: 1
 - `.ts`: 5
-- `.txt`: 3
-- `.vue`: 41
-- `.xcconfig`: 3
+- `.txt`: 16
+- `.vue`: 80
+- `.webp`: 152
+- `.xcconfig`: 2
 - `.xcscheme`: 1
 - `.xcsettings`: 2
 - `.xcworkspacedata`: 2
-- `.xml`: 7
-- `.yaml`: 638
-- `.yml`: 7
+- `.xml`: 14
+- `.yaml`: 732
+- `.yml`: 8
 - `<none>`: 43

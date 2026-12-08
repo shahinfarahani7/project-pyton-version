@@ -1,0 +1,25 @@
+{
+  "taskType": "text.direct",
+  "fixtureVersion": "1",
+  "description": "Reference golden I/O for text.direct production validation path",
+  "input": {
+    "inlineText": "hello test",
+    "instructions": "Reply with the same words."
+  },
+  "workerResult": {
+    "schemaVersion": "1",
+    "taskId": "tsk_golden_textdirect_001",
+    "status": "SUCCEEDED",
+    "output": {
+      "data": {
+        "rawText": "hello test",
+        "modelTranscript": "hello test"
+      }
+    },
+    "metrics": {
+      "llmMs": 600,
+      "outputTokens": 2
+    }
+  },
+  "minimumConfidenceMilli": 960
+}

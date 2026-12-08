@@ -127,41 +127,9 @@
               "type": "boolean"
             },
             "properties": {
-              "additionalProperties": false,
-              "properties": {
-                "assetRef": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "pattern": {
-                      "type": "string"
-                    },
-                    "type": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "pattern",
-                    "type"
-                  ],
-                  "type": "object"
-                },
-                "options": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "type": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "type"
-                  ],
-                  "type": "object"
-                }
+              "additionalProperties": {
+                "$ref": "#/$defs/schemaNode"
               },
-              "required": [
-                "assetRef",
-                "options"
-              ],
               "type": "object"
             },
             "required": {
@@ -214,43 +182,13 @@
               "additionalProperties": false,
               "properties": {
                 "data": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "type": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "type"
-                  ],
-                  "type": "object"
+                  "$ref": "#/$defs/schemaNode"
                 },
                 "metrics": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "type": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "type"
-                  ],
-                  "type": "object"
+                  "$ref": "#/$defs/schemaNode"
                 },
                 "status": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "enum": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "enum"
-                  ],
-                  "type": "object"
+                  "$ref": "#/$defs/schemaNode"
                 }
               },
               "required": [
@@ -369,5 +307,49 @@
     "spec"
   ],
   "title": "EdgeMint TaskType",
-  "type": "object"
+  "type": "object",
+  "$defs": {
+    "schemaNode": {
+      "additionalProperties": false,
+      "properties": {
+        "additionalProperties": {
+          "type": "boolean"
+        },
+        "enum": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "items": {
+          "$ref": "#/$defs/schemaNode"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/schemaNode"
+          },
+          "type": "object"
+        },
+        "required": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  }
 }

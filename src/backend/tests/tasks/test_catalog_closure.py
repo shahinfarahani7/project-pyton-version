@@ -14,7 +14,7 @@ from edgemint.dev.task_type_catalog import get_task_type
 
 def test_catalog_sync_has_56_entries_with_complete_metadata() -> None:
     reports = validate_catalog_sync()
-    assert len(reports) == 56
+    assert len(reports) == 59
     incomplete = [report for report in reports if report.executable and not report.metadata_complete]
     assert incomplete == []
 

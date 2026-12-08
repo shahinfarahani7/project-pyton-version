@@ -1,6 +1,6 @@
 # Phase 9 — Audit Remediation (F01–F19)
 
-> **Authority:** [docs/EdgeMint-Repository-Audit-47608d5.md](../../docs/EdgeMint-Repository-Audit-47608d5.md)
+> **Authority:** [docs/archive/fa/EdgeMint-Repository-Audit-47608d5.md](../../docs/archive/fa/EdgeMint-Repository-Audit-47608d5.md)
 > **Last updated:** 2026-12-05
 
 ## Summary

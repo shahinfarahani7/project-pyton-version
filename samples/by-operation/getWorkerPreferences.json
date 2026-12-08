@@ -20,6 +20,7 @@
       "networkPolicy": "wifi_only",
       "chargingPolicy": "required",
       "minimumBatteryPercent": 25,
+      "contributionModeId": "balanced",
       "schedule": {
         "mode": "always",
         "timezone": "example"

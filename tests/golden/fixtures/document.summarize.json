@@ -1,0 +1,30 @@
+{
+  "taskType": "document.summarize",
+  "fixtureVersion": "1",
+  "description": "Reference golden I/O for document.summarize production validation path",
+  "input": {
+    "assetRef": "file_golden_docsum_001",
+    "options": {}
+  },
+  "workerResult": {
+    "schemaVersion": "1",
+    "taskId": "tsk_golden_docsum_001",
+    "status": "SUCCEEDED",
+    "output": {
+      "data": {
+        "summary": "The document is an invoice for 19.90 EUR.",
+        "keyPoints": [
+          "Document type is an invoice",
+          "Total amount is 19.90 EUR"
+        ],
+        "missingOrUnclear": []
+      }
+    },
+    "metrics": {
+      "llmMs": 4200,
+      "inputTokens": 48,
+      "outputTokens": 32
+    }
+  },
+  "minimumConfidenceMilli": 960
+}

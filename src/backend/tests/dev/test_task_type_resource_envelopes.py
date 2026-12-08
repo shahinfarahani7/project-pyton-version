@@ -11,7 +11,7 @@ def test_all_catalog_types_have_resource_envelope_ref() -> None:
         Path(task_type_catalog._catalog_path()).read_text(encoding="utf-8")
     )
     types = [item for category in catalog["categories"] for item in category["types"]]
-    assert len(types) == 56
+    assert len(types) == 59
     refs = {str(item["value"]): item.get("resourceEnvelopeRef") for item in types}
     assert all(ref and str(ref).startswith("TaskResourceEnvelope/") for ref in refs.values())
 
@@ -19,5 +19,5 @@ def test_all_catalog_types_have_resource_envelope_ref() -> None:
     assert meta["resourceEnvelopeRef"] == "TaskResourceEnvelope/text-summarize@1.0.0"
 
     listed = task_type_catalog.list_catalog()
-    assert listed["total"] == 56
+    assert listed["total"] == 59
     assert all(item.get("resourceEnvelopeRef") for item in listed["items"])

@@ -123,7 +123,7 @@ Establish an evidence-based baseline: verify Qwen runtime, model lifecycle, cata
 
 - **Status:** done
 - **Depends on:** P0-T09
-- **Objective:** Map overlapping items in [cursor/work-packages.json](../cursor/work-packages.json) to Phase 0–1 task IDs.
+- **Objective:** Map overlapping items in [cursor/work-packages.json](../../cursor/work-packages.json) to Phase 0–1 task IDs.
 - **Impacted paths:** `plan/phases/phase-00-baseline-correction.md`, `plan/phases/phase-01-assignment-integrity.md`
 - **Acceptance criteria:** Each relevant WP ID noted in task blocks (e.g. lease bootstrap WP).
 - **Evidence:** audit-matrix.md WP cross-ref table

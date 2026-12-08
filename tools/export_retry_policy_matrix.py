@@ -20,7 +20,7 @@ def main() -> int:
         if not policy.executable
     ]
     artifact = {
-        "status": "passed" if len(matrix.entries) == len(catalog) == 56 else "failed",
+        "status": "passed" if len(matrix.entries) == len(catalog) == 59 else "failed",
         "test": "retry-policy-matrix-export",
         "catalogTaskCount": len(catalog),
         "matrixEntryCount": len(matrix.entries),

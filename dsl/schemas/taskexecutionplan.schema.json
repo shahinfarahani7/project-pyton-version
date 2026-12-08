@@ -50,6 +50,26 @@
           "enum": ["text", "image", "document", "flex"]
         },
         "planVersion": { "type": "string", "minLength": 1 },
+        "reduceBounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maxChunks",
+            "maxReduceDepth",
+            "maxInferenceCalls",
+            "maxOutputTokensPerStage",
+            "minTokenMassReductionRatioMilli",
+            "progressRule"
+          ],
+          "properties": {
+            "maxChunks": { "type": "integer", "minimum": 1 },
+            "maxReduceDepth": { "type": "integer", "minimum": 1 },
+            "maxInferenceCalls": { "type": "integer", "minimum": 1 },
+            "maxOutputTokensPerStage": { "type": "integer", "minimum": 1 },
+            "minTokenMassReductionRatioMilli": { "type": "integer", "minimum": 1 },
+            "progressRule": { "type": "string", "minLength": 1 }
+          }
+        },
         "stages": {
           "type": "array",
           "minItems": 1,

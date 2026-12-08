@@ -4,7 +4,7 @@ metadata:
   name: task-checkpoint-matrix-v1
   version: 1.0.0
   status: active
-  description: Section 28/46 checkpoint/resume defaults for all 56 catalog task types
+  description: Section 28/46 checkpoint/resume defaults for all 59 catalog task types
   owners:
   - platform
   - mobile
@@ -42,6 +42,10 @@ spec:
   - taskType: dataset.low_quality_removal
     checkpointEnabled: false
     checkpointStrategy: none
+  - taskType: document.classify
+    checkpointEnabled: true
+    checkpointStrategy: stage
+    maximumIntervalSeconds: 60
   - taskType: document.extract
     checkpointEnabled: true
     checkpointStrategy: stage
@@ -49,6 +53,10 @@ spec:
   - taskType: document.ocr
     checkpointEnabled: true
     checkpointStrategy: stage
+    maximumIntervalSeconds: 60
+  - taskType: document.summarize
+    checkpointEnabled: true
+    checkpointStrategy: chunk
     maximumIntervalSeconds: 60
   - taskType: extract.amount
     checkpointEnabled: true
@@ -189,6 +197,9 @@ spec:
     checkpointEnabled: false
     checkpointStrategy: none
   - taskType: text.classify
+    checkpointEnabled: false
+    checkpointStrategy: none
+  - taskType: text.direct
     checkpointEnabled: false
     checkpointStrategy: none
   - taskType: text.summarize

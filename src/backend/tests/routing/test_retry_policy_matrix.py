@@ -11,7 +11,7 @@ from edgemint.routing.service import RouterService
 def test_matrix_covers_all_catalog_task_types() -> None:
     matrix = RetryPolicyMatrix.load()
     catalog = set(catalog_task_types())
-    assert len(catalog) == 56
+    assert len(catalog) == 59
     assert set(matrix.entries.keys()) == catalog
 
 
@@ -62,7 +62,10 @@ def test_catalog_json_has_retry_class_on_every_type() -> None:
             RetryClass.NO_RETRY.value,
         }
         assert entry.retry_policy_ref == "RetryPolicyMatrix/task-retry-matrix-v1@1.0.0"
-        assert entry.executable is True
+        if entry.executable:
+            continue
+        assert entry.retry_class == RetryClass.NO_RETRY.value
+        assert entry.value == "image.remove_background"
 
 
 def test_router_service_uses_task_retry_matrix() -> None:
@@ -84,6 +87,6 @@ def test_export_snapshot_matches_matrix() -> None:
         }
         for row in sorted(matrix.entries.values(), key=lambda item: item.task_type)
     }
-    assert len(export) == 56
+    assert len(export) == 59
     assert export["catalog.fake_listing"]["executable"] is True
     assert export["catalog.fake_listing"]["retryClass"] == RetryClass.STRONGER_WORKER.value

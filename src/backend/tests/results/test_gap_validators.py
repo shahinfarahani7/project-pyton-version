@@ -31,11 +31,11 @@ def test_gap_contract_complete_for_all_seven() -> None:
 
 def test_all_fifty_six_executable_tasks_have_golden_and_dsl() -> None:
     reports = validate_catalog_sync()
-    assert len(reports) == 56
+    assert len(reports) == 59
     incomplete = [
         report.task_type
         for report in reports
         if report.executable and not report.contract_complete
     ]
     assert incomplete == []
-    assert len(supported_task_types()) == 56
+    assert len(supported_task_types()) == 59

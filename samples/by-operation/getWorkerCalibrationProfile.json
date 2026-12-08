@@ -1,0 +1,44 @@
+{
+  "api": "edgemint-worker-api",
+  "operationId": "getWorkerCalibrationProfile",
+  "request": {
+    "method": "GET",
+    "path": "/workers/{workerId}/calibration",
+    "pathParameters": {
+      "workerId": "wrk_01J00000000000000000000000"
+    },
+    "query": {},
+    "headers": {
+      "X-Request-Id": "req_getWorkerCalibrationProfile_0001",
+      "Authorization": "Bearer worker_access_token_redacted"
+    },
+    "body": null
+  },
+  "expected": {
+    "successStatus": "200",
+    "successBody": {
+      "workerId": "wrk_01J00000000000000000000000",
+      "deviceId": "dev_01J00000000000000000000000",
+      "suiteVersion": "calibration-suite-v1",
+      "measuredAt": "2026-07-21T10:00:00Z",
+      "profileVersion": 1,
+      "metrics": {
+        "llmWarmupMs": 800,
+        "llmPrefillTokensPerSec": 120,
+        "llmDecodeTokensPerSec": 40,
+        "llmPeakMemoryBytes": 1073741824,
+        "ocrPageLatencyMs": 900,
+        "ocrPagesPerMinute": 20,
+        "cpuAverageBps": 2500,
+        "thermalDeltaBps": 100,
+        "runtimeStabilityScoreMilli": 960
+      }
+    },
+    "mutationIsIdempotent": false,
+    "operationMustBeAuthorized": true,
+    "requiredPermissions": [
+      "worker.registration:read"
+    ],
+    "problemMediaType": "application/problem+json"
+  }
+}

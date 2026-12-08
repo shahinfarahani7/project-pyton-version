@@ -1,18 +1,14 @@
 {
-  "status": "failed",
+  "status": "passed",
   "test": "catalog-closure-sync",
   "catalogTaskCount": 59,
   "executableCount": 58,
   "nonExecutableCount": 1,
   "metadataIncompleteCount": 0,
-  "dslContractCompleteCount": 57,
-  "goldenFixtureCount": 56,
-  "contractCompleteCount": 56,
-  "contractIncompleteTaskTypes": [
-    "document.classify",
-    "document.summarize",
-    "text.direct"
-  ],
+  "dslContractCompleteCount": 59,
+  "goldenFixtureCount": 59,
+  "contractCompleteCount": 59,
+  "contractIncompleteTaskTypes": [],
   "nonExecutableTaskTypes": [
     "image.remove_background"
   ],
