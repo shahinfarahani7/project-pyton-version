@@ -32,6 +32,7 @@ from edgemint.routing.fencing import (
     routing_decision_explanation,
 )
 from edgemint.routing.policy import RoutingPolicy
+from edgemint.routing.task_run_budget import TaskRunBudgetUsage
 from edgemint.routing.runtime_compatibility import (
     is_runtime_compatible,
     runtime_incompatibility_reasons,

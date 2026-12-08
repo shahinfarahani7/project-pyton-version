@@ -21,11 +21,14 @@ def test_dev_workspaces_include_primary_and_staging() -> None:
 
 def test_dev_tasks_vary_by_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fixtures, "_reconcile_worker_pending_tasks", lambda: [])
+    fixtures._created_tasks.pop(fixtures.DEV_WORKSPACE_PRIMARY, None)
+    fixtures._created_tasks.pop(fixtures.DEV_WORKSPACE_STAGING, None)
     primary = fixtures.dev_tasks(fixtures.DEV_WORKSPACE_PRIMARY)
     staging = fixtures.dev_tasks(fixtures.DEV_WORKSPACE_STAGING)
     assert len(primary["items"]) >= 3
     assert len(staging["items"]) == 1
-    assert primary["items"][0]["lifecycleStatus"] == "running"
+    assert {item["lifecycleStatus"] for item in primary["items"]} >= {"running", "queued", "succeeded"}
+    assert staging["items"][0]["id"] == "tsk_dev_staging_draft"
 
 
 def test_private_signup_workspace_starts_empty_and_ready(monkeypatch: pytest.MonkeyPatch) -> None:

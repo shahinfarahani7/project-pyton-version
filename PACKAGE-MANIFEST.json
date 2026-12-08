@@ -109,8 +109,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sizeBytes": 2173,
-      "sha256": "87d672714e565aac680da6b3701b7deb4e295e388477e7227152c8b589139e8c",
+      "sizeBytes": 2214,
+      "sha256": "d78fc1d6545d08bcbdfba0c1850f4ce6fcd00c2beeac6a2dd0a27196c76bb755",
       "lines": 59
     },
     {
@@ -230,7 +230,7 @@
     {
       "path": "PACK-STATS.md",
       "sizeBytes": 1444,
-      "sha256": "9aeb264cc953c2c6205dd7ed83cf6d8009f09371f555720b73dae00064e0e752",
+      "sha256": "ee7b0b0ab0599456af0302e96f0b016200850e121a7b30a4f41483bb9979648e",
       "lines": 79
     },
     {
@@ -19513,9 +19513,9 @@
     },
     {
       "path": "src/backend/edgemint/results/text_summarize_constraints.py",
-      "sizeBytes": 9086,
-      "sha256": "da8e77f94b2bdd18571301d71b1b2a41a76ea3400020a018765feddc7e6c3d8e",
-      "lines": 258
+      "sizeBytes": 9259,
+      "sha256": "46d16af85f180abed766e08a62fa30c3b8c35a8f5aeebc20f7246e38346d4809",
+      "lines": 260
     },
     {
       "path": "src/backend/edgemint/results/validator.py",
@@ -19777,9 +19777,9 @@
     },
     {
       "path": "src/backend/edgemint/routing/service.py",
-      "sizeBytes": 28472,
-      "sha256": "aae6a5f23ebe6725a32480ca820fadc8ce5c1fbaaf7a0d745071eb91c4c56087",
-      "lines": 742
+      "sizeBytes": 28536,
+      "sha256": "387eabc348505ed12b804720895cb87a9e69a63a73b55a2c4ba4a7e95f0fb220",
+      "lines": 743
     },
     {
       "path": "src/backend/edgemint/routing/task_manager_load_scenario.py",
@@ -20335,9 +20335,9 @@
     },
     {
       "path": "src/backend/edgemint/workers/identity_native_lifecycle.py",
-      "sizeBytes": 6477,
-      "sha256": "cf7f1266ddae2a026fa79cd9e8e3fcf631725abe3908e353a0481715126ed56b",
-      "lines": 194
+      "sizeBytes": 6453,
+      "sha256": "b1c2cae47db80822976fa92bf6312ce6ef26f097f80d3eca622f11b9c9fe76ef",
+      "lines": 192
     },
     {
       "path": "src/backend/edgemint/workers/lease_expiry.py",
@@ -20389,9 +20389,9 @@
     },
     {
       "path": "src/backend/pyproject.toml",
-      "sizeBytes": 1191,
-      "sha256": "1d35c7dfc303b4c64d6a046ac45e4ceda033a57d87b11d676e33bf3d44514713",
-      "lines": 56
+      "sizeBytes": 2529,
+      "sha256": "0cf28522169ce9f5d826824bc0da192cf81acf92faaf696df8e76c909f586f32",
+      "lines": 109
     },
     {
       "path": "src/backend/requirements-backend.lock",
@@ -20773,9 +20773,9 @@
     },
     {
       "path": "src/backend/tests/dev/test_fixtures.py",
-      "sizeBytes": 4644,
-      "sha256": "9c31344ab7d2b34d7e8bef26ff0354af039e7f88081f690e8756944789e385eb",
-      "lines": 105
+      "sizeBytes": 4889,
+      "sha256": "cbd3b367ec10bb2244a2e268cba6cf0e7d19262bc2bdbb4b4f4c8f6ebec2828f",
+      "lines": 108
     },
     {
       "path": "src/backend/tests/dev/test_model_artifact_proxy.py",
@@ -21061,9 +21061,9 @@
     },
     {
       "path": "src/backend/tests/results/test_text_summarize_validator.py",
-      "sizeBytes": 3090,
-      "sha256": "ae9446a7cbc420361ff519ecd459873b9d738d16f649c2e89eafd32e6b1af706",
-      "lines": 91
+      "sizeBytes": 3542,
+      "sha256": "3aa97b7fc6f23c34564139bd4c66214e1ac923d9ddf049dfb52689066a48dda7",
+      "lines": 97
     },
     {
       "path": "src/backend/tests/results/test_vision_validators.py",
@@ -21320,7 +21320,7 @@
     {
       "path": "src/backend/tests/security/test_authorization.py",
       "sizeBytes": 4971,
-      "sha256": "983a98f417c4304cb08ea0dd1402ed890fca0e96dd939563124e8d101e13aad4",
+      "sha256": "c81b8b68c4b4c7340ee584e170886a0f24babfd21bf3cb441e4859db67296bc5",
       "lines": 136
     },
     {
@@ -21403,9 +21403,9 @@
     },
     {
       "path": "src/backend/tests/workers/test_assignment_fail.py",
-      "sizeBytes": 5952,
-      "sha256": "d21207386514d8ec67c15684c6f3cf77e52ee8daed93844f2f138e0cefb39013",
-      "lines": 166
+      "sizeBytes": 6152,
+      "sha256": "a42449ac051648a4c435600489310e25e12be6c3098661e2aecc8e1fb10e967d",
+      "lines": 172
     },
     {
       "path": "src/backend/tests/workers/test_assignment_input_routes.py",
@@ -21973,9 +21973,9 @@
     },
     {
       "path": "tests/golden/fixtures/text.summarize.json",
-      "sizeBytes": 1168,
-      "sha256": "01ee4a8ab500469e6249b695671a41b17b7f565afe363c26d7faf3a354c00685",
-      "lines": 31
+      "sizeBytes": 1353,
+      "sha256": "fecb75aea8b4d4764a0a6eda8f53bc037c9e79081f41529a3f4828e63be533a4",
+      "lines": 33
     },
     {
       "path": "tests/golden/schema/golden-fixture.schema.json",
@@ -22141,9 +22141,9 @@
     },
     {
       "path": "tools/analyze_v2_current_state_register.py",
-      "sizeBytes": 9336,
-      "sha256": "48ab6addd786bdb7679c36e6db92e28914d26c1de52513ec9985b050cbfe9d9e",
-      "lines": 226
+      "sizeBytes": 10350,
+      "sha256": "699d37cc93c22597fdc3a57c1e067e7970a3ec02e225a6e517c896712ea0bb99",
+      "lines": 245
     },
     {
       "path": "tools/analyze_v2_policy_readiness.py",

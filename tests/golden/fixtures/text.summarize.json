@@ -18,6 +18,8 @@
           "Assignments carry fence tokens for safe execution",
           "Summarization scales via map-reduce beyond context limits"
         ],
+        "mainComplaint": "Long inputs exceed a single context window without map-reduce.",
+        "suggestedImprovement": "Keep hierarchical map-reduce for oversized summarize jobs.",
         "missingOrUnclear": []
       }
     },

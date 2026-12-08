@@ -12,6 +12,8 @@ def _worker_summarize_envelope(
     *,
     summary: str = "Workers summarize assigned text with Qwen.",
     key_points: list[str] | None = None,
+    main_complaint: str = "Assignments without fence tokens are unsafe.",
+    suggested_improvement: str = "Always bind fence tokens to leased work.",
 ) -> str:
     points = key_points if key_points is not None else ["Qwen map/reduce path", "Fence-token assignments"]
     return json.dumps(
@@ -23,6 +25,8 @@ def _worker_summarize_envelope(
                 "data": {
                     "summary": summary,
                     "keyPoints": points,
+                    "mainComplaint": main_complaint,
+                    "suggestedImprovement": suggested_improvement,
                     "missingOrUnclear": [],
                 }
             },
@@ -82,6 +86,8 @@ def test_text_summarize_task_native_shape_passes() -> None:
             "data": {
                 "summary": "Short summary.",
                 "keyPoints": ["One point"],
+                "mainComplaint": "Missing complaint field previously failed acceptance.",
+                "suggestedImprovement": "Require mainComplaint and suggestedImprovement.",
                 "missingOrUnclear": ["none"],
             },
             "metrics": {"llmMs": 100},

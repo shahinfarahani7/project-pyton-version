@@ -37,7 +37,7 @@ jobs:
       - run: python -m compileall -q src/backend/edgemint src/backend/tests
       - run: PYTHONPATH=src/backend python -m pytest -q src/backend/tests
       - run: python -m ruff check src/backend
-      - run: python -m mypy src/backend/edgemint
+      - run: python -m mypy --config-file src/backend/pyproject.toml src/backend/edgemint
   web:
     runs-on: ubuntu-latest
     steps:
