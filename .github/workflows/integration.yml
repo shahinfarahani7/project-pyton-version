@@ -24,6 +24,10 @@ jobs:
         with: { python-version: '3.13.14' }
       - run: pip install --require-hashes -r tools/requirements.lock
       - run: pip install -r src/backend/requirements-backend.lock
+      - run: >-
+          pip install
+          pytest==9.1.1
+          pytest-asyncio==1.3.0
       - name: Validate compose ephemeral stack contract
         run: python -c "import yaml; yaml.safe_load(open('compose.yaml'))"
       - run: python tests/integration/stripe_reconciliation.py

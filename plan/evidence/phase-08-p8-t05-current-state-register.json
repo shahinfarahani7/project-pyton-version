@@ -3,15 +3,15 @@
   "taskId": "P8-T05",
   "architectureVersion": "2.0",
   "sourceSection": "75",
-  "generatedAt": "2026-09-06T07:18:52.823407+00:00",
-  "commitSha": "e47a3406653b152e306db1e326e262297cc1a3e4",
+  "generatedAt": "2026-12-08T07:28:42.421261+00:00",
+  "commitSha": "eb91bd3c8196f6059201d8ec2a3f00b4d297220c",
   "classification": "IMPLEMENTED_DEV_ONLY",
   "claims": [
     {
       "claim": "Repository paths and production routing in section 3",
       "v2Status": "VERIFIED_AT_CHECKOUT",
       "evidence": {
-        "commitSha": "e47a3406653b152e306db1e326e262297cc1a3e4",
+        "commitSha": "eb91bd3c8196f6059201d8ec2a3f00b4d297220c",
         "routingService": true,
         "workerGateway": true,
         "workerRegistry": true,
@@ -50,13 +50,13 @@
       "v2Status": "RECONCILIATION_REQUIRED",
       "evidence": {
         "catalogSnapshot": {
-          "total": 56,
-          "uniqueIds": 56,
+          "total": 59,
+          "uniqueIds": 59,
           "duplicateIds": 0,
           "flexCount": 9,
           "visionHeuristicCount": 22,
-          "qwenHeuristicCount": 25,
-          "executableCount": 56
+          "qwenHeuristicCount": 28,
+          "executableCount": 58
         },
         "note": "Heuristic axis counts overlap; unique ID count is authoritative at 56.",
         "flexWithDslYaml": 0,
@@ -86,8 +86,8 @@
       "claim": "Active model identity cleared/reset while idle",
       "v2Status": "HISTORICAL_BUG_NOT_REPRODUCED",
       "evidence": {
-        "clearActiveInferenceIdentityCallSites": 1,
-        "ensureModelReadyCallSites": 6,
+        "clearActiveInferenceIdentityCallSites": 2,
+        "ensureModelReadyCallSites": 11,
         "physicalDeviceReproEvidence": false
       }
     },
@@ -122,6 +122,6 @@
   "summary": {
     "verifiedAtCheckout": 1,
     "requiresFurtherEvidence": 9,
-    "catalogUniqueIds": 56
+    "catalogUniqueIds": 59
   }
 }
