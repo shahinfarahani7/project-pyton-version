@@ -13,14 +13,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
-      - uses: dorny/paths-filter@v3
+          fetch-depth: 0
+      - name: Detect worker app changes
         id: filter
-        with:
-          filters: |
-            worker_app:
-              - 'src/apps/worker/**'
-              - '.github/workflows/stage.yml'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # dorny/paths-filter compares a non-default branch to master; after a
+          # fast-forward master==stage that yields an empty diff. Diff this push.
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "worker_app=true" >> "${GITHUB_OUTPUT}"
+            echo "workflow_dispatch: forcing APK build"
+            exit 0
+          fi
+          before="${{ github.event.before }}"
+          after="${{ github.sha }}"
+          if [[ -z "${before}" || "${before}" =~ ^0+$ ]]; then
+            echo "worker_app=true" >> "${GITHUB_OUTPUT}"
+            echo "no previous commit on this ref; building APK"
+            exit 0
+          fi
+          if ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "${before}" || true
+          fi
+          if ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+            echo "worker_app=true" >> "${GITHUB_OUTPUT}"
+            echo "previous commit ${before} unavailable; building APK"
+            exit 0
+          fi
+          mapfile -t changed < <(git diff --name-only "${before}" "${after}")
+          worker_app=false
+          for path in "${changed[@]}"; do
+            case "${path}" in
+              src/apps/worker/*|.github/workflows/stage.yml)
+                worker_app=true
+                break
+                ;;
+            esac
+          done
+          echo "worker_app=${worker_app}" >> "${GITHUB_OUTPUT}"
+          echo "changed ${#changed[@]} paths; worker_app=${worker_app}"
+          printf '%s\n' "${changed[@]}" | head -n 40
   worker-tests:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.worker_app == 'true'
