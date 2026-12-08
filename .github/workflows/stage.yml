@@ -282,12 +282,35 @@ jobs:
           tag="stage-${GITHUB_SHA::12}"
           title="Stage ${version_name} (${version_code})"
           notes="$(printf 'commit: %s\napk sha256: %s\n' "${GITHUB_SHA}" "${apk_sha256}")"
+          apk_sha256="$(printf '%s' "${apk_sha256}" | tr '[:upper:]' '[:lower:]')"
           if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${tag}" \
+            existing_dir="${RUNNER_TEMP}/existing-stage-release"
+            mkdir -p "${existing_dir}"
+            if ! gh release download "${tag}" \
               --repo "${GITHUB_REPOSITORY}" \
-              --clobber \
-              "dist/${apk_file}" \
-              dist/stage-release.json
+              --pattern stage-release.json \
+              --dir "${existing_dir}"; then
+              echo "Release ${tag} already exists but stage-release.json could not be downloaded. Refusing to replace the release." >&2
+              exit 1
+            fi
+            existing_sha="$(python3 - "${existing_dir}/stage-release.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              doc = json.load(handle)
+          sha = doc.get("apkSha256")
+          if not isinstance(sha, str) or len(sha.strip()) != 64:
+              print("existing stage-release.json apkSha256 is missing", file=sys.stderr)
+              raise SystemExit(1)
+          print(sha.strip().lower())
+          PY
+          )"
+            if [[ "${existing_sha}" != "${apk_sha256}" ]]; then
+              echo "Refusing to replace release ${tag}: existing apkSha256 is ${existing_sha}, this build is ${apk_sha256}. A re-run must not publish different APK bytes for the same versionCode." >&2
+              exit 1
+            fi
+            echo "Release ${tag} already has apkSha256 ${apk_sha256}; leaving the release unchanged."
           else
             gh release create "${tag}" \
               --repo "${GITHUB_REPOSITORY}" \
