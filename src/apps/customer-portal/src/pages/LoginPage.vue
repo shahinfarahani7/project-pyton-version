@@ -5,7 +5,9 @@ import { useRouter } from 'vue-router';
 import { authApi } from '../api/client';
 import BrandLockup from '../components/BrandLockup.vue';
 import OtpCodeInput from '../components/OtpCodeInput.vue';
+import OtpExpiryTimer from '../components/OtpExpiryTimer.vue';
 import { useSession } from '../auth/session';
+import { useCodeExpiry } from '../composables/useCodeExpiry';
 import { t } from '../i18n';
 import { trackEvent } from '../telemetry';
 
@@ -26,6 +28,12 @@ const showPassword = ref(false);
 const confirmPassword = ref('');
 const signupToken = ref('');
 const resetToken = ref('');
+const {
+  remainingSeconds: codeSecondsLeft,
+  expired: codeExpired,
+  arm: armCodeExpiry,
+  clear: clearCodeExpiry,
+} = useCodeExpiry();
 
 function redirectTarget() {
   const redirect = router.currentRoute.value.query.redirect;
@@ -45,6 +53,7 @@ async function requestCode() {
     challengeId.value = issued.challengeId;
     devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
     code.value = '';
+    armCodeExpiry(issued);
     step.value = 'otp';
     trackEvent('portal.login.otp.requested');
   } catch (err) {
@@ -84,6 +93,7 @@ function changeEmail() {
   challengeId.value = '';
   signupToken.value = '';
   resetToken.value = '';
+  clearCodeExpiry();
   error.value = '';
 }
 
@@ -108,6 +118,7 @@ function showSignIn() {
   devCode.value = '';
   signupToken.value = '';
   resetToken.value = '';
+  clearCodeExpiry();
   error.value = '';
   password.value = '';
   confirmPassword.value = '';
@@ -126,6 +137,7 @@ function showReset() {
   devCode.value = '';
   signupToken.value = '';
   resetToken.value = '';
+  clearCodeExpiry();
 }
 
 async function signUp() {
@@ -143,6 +155,7 @@ async function signUp() {
     devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
     code.value = '';
     signupToken.value = '';
+    armCodeExpiry(issued);
     step.value = 'signup-code';
   } catch (err) {
     error.value = err instanceof Error ? err.message : t('login.signupFailed');
@@ -219,6 +232,7 @@ async function requestReset() {
     devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
     code.value = '';
     resetToken.value = '';
+    armCodeExpiry(issued);
     step.value = 'reset-code';
   } catch (err) {
     error.value = err instanceof Error ? err.message : t('login.resetFailed');
@@ -364,6 +378,7 @@ async function signInWithPassword() {
           @submit.prevent="confirmSignUp"
         >
           <p class="login-note">{{ t('login.signupCodeSent', { email }) }}</p>
+          <OtpExpiryTimer :remaining-seconds="codeSecondsLeft" />
           <p v-if="devCode" class="login-dev-code" data-testid="login-dev-code">
             {{ t('login.devCode', { code: devCode }) }}
           </p>
@@ -372,7 +387,7 @@ async function signInWithPassword() {
             <OtpCodeInput v-model="code" test-id="login-signup-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
-          <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-verify" :disabled="submitting">
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-verify" :disabled="submitting || codeExpired">
             {{ t('login.confirmEmail') }}
           </button>
           <div class="login-form__links">
@@ -477,6 +492,7 @@ async function signInWithPassword() {
           @submit.prevent="confirmReset"
         >
           <p class="login-note">{{ t('login.resetCodeSent', { email }) }}</p>
+          <OtpExpiryTimer :remaining-seconds="codeSecondsLeft" />
           <p v-if="devCode" class="login-dev-code" data-testid="login-dev-code">
             {{ t('login.devCode', { code: devCode }) }}
           </p>
@@ -485,7 +501,7 @@ async function signInWithPassword() {
             <OtpCodeInput v-model="code" test-id="login-reset-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
-          <button type="submit" class="md-btn md-btn-filled" data-testid="login-reset-verify" :disabled="submitting">
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-reset-verify" :disabled="submitting || codeExpired">
             {{ t('login.confirmEmail') }}
           </button>
           <div class="login-form__links">
@@ -651,6 +667,7 @@ async function signInWithPassword() {
           @submit.prevent="verifyCode"
         >
           <p class="login-note">{{ t('login.otpSent', { email }) }}</p>
+          <OtpExpiryTimer :remaining-seconds="codeSecondsLeft" />
           <p v-if="devCode" class="login-dev-code" data-testid="login-dev-code">
             {{ t('login.devCode', { code: devCode }) }}
           </p>
@@ -659,7 +676,7 @@ async function signInWithPassword() {
             <OtpCodeInput v-model="code" test-id="login-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
-          <button type="submit" class="md-btn md-btn-filled" data-testid="login-verify" :disabled="submitting">
+          <button type="submit" class="md-btn md-btn-filled" data-testid="login-verify" :disabled="submitting || codeExpired">
             {{ t('login.verify') }}
           </button>
           <div class="login-form__links">

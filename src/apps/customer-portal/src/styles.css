@@ -980,6 +980,35 @@ a {
   cursor: text;
 }
 
+.otp-timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--md-radius-md);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
+  background: color-mix(in srgb, var(--md-primary) 14%, transparent);
+  color: var(--md-on-surface);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.otp-timer__clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--md-primary);
+}
+
+.otp-timer--expired {
+  border-color: color-mix(in srgb, var(--md-error) 55%, var(--md-outline-variant));
+  background: color-mix(in srgb, var(--md-error) 14%, transparent);
+  color: var(--md-error);
+}
+
 .login-dev-code {
   margin: 0;
   padding: 0.7rem 0.8rem;

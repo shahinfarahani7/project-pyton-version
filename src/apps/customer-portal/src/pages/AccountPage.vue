@@ -4,7 +4,9 @@ import { computed, ref } from 'vue';
 import { portalApi } from '../api/client';
 import { useSession } from '../auth/session';
 import OtpCodeInput from '../components/OtpCodeInput.vue';
+import OtpExpiryTimer from '../components/OtpExpiryTimer.vue';
 import { useAsyncResource } from '../composables/useAsyncResource';
+import { useCodeExpiry } from '../composables/useCodeExpiry';
 import { t } from '../i18n';
 
 const session = useSession();
@@ -40,6 +42,12 @@ const confirmPassword = ref('');
 const showPassword = ref(false);
 const error = ref('');
 const submitting = ref(false);
+const {
+  remainingSeconds: codeSecondsLeft,
+  expired: codeExpired,
+  arm: armCodeExpiry,
+  clear: clearCodeExpiry,
+} = useCodeExpiry();
 
 function resetFields() {
   code.value = '';
@@ -49,6 +57,7 @@ function resetFields() {
   password.value = '';
   confirmPassword.value = '';
   showPassword.value = false;
+  clearCodeExpiry();
   error.value = '';
 }
 
@@ -66,6 +75,7 @@ async function requestReset() {
     devCode.value = typeof issued.devCode === 'string' ? issued.devCode : '';
     code.value = '';
     resetToken.value = '';
+    armCodeExpiry(issued);
     step.value = 'code';
   } catch (err) {
     error.value = err instanceof Error ? err.message : t('login.resetFailed');
@@ -167,6 +177,7 @@ function startAgain() {
         @submit.prevent="confirmReset"
       >
         <p class="login-note">{{ t('login.resetCodeSent', { email: accountEmail }) }}</p>
+        <OtpExpiryTimer :remaining-seconds="codeSecondsLeft" />
         <p v-if="devCode" class="login-dev-code" data-testid="account-reset-dev-code">
           {{ t('login.devCode', { code: devCode }) }}
         </p>
@@ -175,7 +186,7 @@ function startAgain() {
           <OtpCodeInput v-model="code" test-id="account-reset-otp" />
         </label>
         <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
-        <button type="submit" class="md-btn md-btn-filled" data-testid="account-reset-verify" :disabled="submitting">
+        <button type="submit" class="md-btn md-btn-filled" data-testid="account-reset-verify" :disabled="submitting || codeExpired">
           {{ t('login.confirmEmail') }}
         </button>
         <div class="login-form__links">

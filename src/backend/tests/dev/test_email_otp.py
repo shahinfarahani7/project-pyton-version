@@ -35,6 +35,7 @@ def test_valid_code_is_single_use_and_dispatches_email() -> None:
         return True
 
     issued = email_otp.request_email_otp(email_otp.DEV_LOGIN_EMAIL, send=send)
+    assert issued.expires_in_seconds == 120
     assert issued.email_dispatched is True
     assert sent == [(email_otp.DEV_LOGIN_EMAIL, issued.code)]
     assert len(issued.code) == 6 and issued.code.isdigit()

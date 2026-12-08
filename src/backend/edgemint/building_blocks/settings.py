@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     settings_encryption_key: str | None = None
     customer_portal_public_url: str | None = None
     otp_expose_dev_code: bool = False
+    # Same defaults as edgemint.security.api_key_rate_limit.
+    api_key_rate_limit: int = Field(default=60, ge=1, le=100_000)
+    api_key_rate_window_seconds: int = Field(default=60, ge=1, le=86_400)
 
     @field_validator(
         "worker_app_release_version_name",
