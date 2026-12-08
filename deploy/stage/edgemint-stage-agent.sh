@@ -1687,6 +1687,32 @@ resolve_release() {
   fi
   log "selected ${tag} published $(release_value "$selection" published_at)"
 
+  deployed_commit=""
+  if [[ -f "${STATE_DIR}/deployed" ]]; then
+    deployed_commit=$(tr -d '[:space:]' < "${STATE_DIR}/deployed")
+  fi
+  # Skip the ~75MB APK download when this commit is already deployed and the
+  # published sha256 still matches stage-release.json. --force still downloads.
+  if [[ "$force" -eq 0 && "$deployed_commit" == "$commit" ]]; then
+    if [[ -f "${CONFIG_DIR}/server.env" ]]; then
+      configured_raw=$(read_configured_release "${CONFIG_DIR}/server.env")
+      read_configured_fields "$configured_raw"
+      json_code=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["versionCode"])' "${work_dir}/stage-release.json")
+      json_sha=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["apkSha256"].strip().lower())' "${work_dir}/stage-release.json")
+      if release_apk_conflicts "$current_code" "$current_sha" "$json_code" "$json_sha"; then
+        log "warning: commit ${commit} is already deployed, but versionCode ${json_code} sha256 ${json_sha} conflicts with the published release (${current_sha:-empty}); not publishing and not retrying"
+        exit 0
+      fi
+      if [[ "$current_sha" == "$json_sha" ]]; then
+        log "up to date"
+        exit 0
+      fi
+    else
+      log "up to date"
+      exit 0
+    fi
+  fi
+
   apk_file=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["apkFile"])' "${work_dir}/stage-release.json")
   if [[ ! "$apk_file" =~ ^FibonAi-[0-9A-Za-z._-]+-[0-9]+\.apk$ ]]; then
     die "refusing apkFile before download"
