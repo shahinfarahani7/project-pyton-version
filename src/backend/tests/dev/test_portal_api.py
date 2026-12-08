@@ -97,6 +97,73 @@ def test_api_key_submits_task_without_database(monkeypatch: pytest.MonkeyPatch) 
         assert after.status_code == 401
 
 
+def test_api_key_rate_limit_blocks_the_next_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from edgemint.billing import customer_fibon_store, platform_settings
+    from edgemint.dev import portal_api
+    from edgemint.security.api_key_rate_limit import limiter as api_key_rate_limiter
+    from edgemint.security.api_key_usage import usage
+
+    monkeypatch.setattr(
+        portal_api,
+        "get_settings",
+        lambda: SimpleNamespace(
+            database_url=None,
+            environment="test",
+            api_key_rate_limit=2,
+            api_key_rate_window_seconds=60,
+        ),
+    )
+    # Task creation prices from platform settings. Keep that lookup in memory so this
+    # test does not depend on a reachable PostgreSQL server.
+    monkeypatch.setattr(platform_settings, "sync_database_configured", lambda: False)
+    monkeypatch.setattr(customer_fibon_store, "sync_database_configured", lambda: False)
+    platform_settings.invalidate_settings_cache()
+    primary = fixtures.issue_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, name="Rate limited partner")
+    other = fixtures.issue_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, name="Rate limited other")
+    client = TestClient(api_gateway.app)
+    payload = {"taskType": "text.summarize", "inputText": "Counted against the key."}
+    path = f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks"
+    try:
+        first = client.post(path, headers={"X-EdgeMint-Key": primary["secret"]}, json=payload)
+        assert first.status_code == 201, first.text
+        assert first.headers["X-RateLimit-Limit"] == "2"
+        assert first.headers["X-RateLimit-Remaining"] == "1"
+        assert "retry-after" not in first.headers
+
+        second = client.post(path, headers={"X-EdgeMint-Key": primary["secret"]}, json=payload)
+        assert second.status_code == 201, second.text
+        assert second.headers["X-RateLimit-Remaining"] == "0"
+
+        blocked = client.post(path, headers={"X-EdgeMint-Key": primary["secret"]}, json=payload)
+        assert blocked.status_code == 429
+        assert blocked.json()["detail"] == "API_KEY_RATE_LIMITED"
+        assert blocked.headers["X-RateLimit-Remaining"] == "0"
+        assert int(blocked.headers["Retry-After"]) >= 1
+
+        still_blocked = client.post(path, headers={"X-EdgeMint-Key": primary["secret"]}, json=payload)
+        assert still_blocked.status_code == 429
+
+        unknown = client.post(path, headers={"X-EdgeMint-Key": f"{primary['secret']}x"}, json=payload)
+        assert unknown.status_code == 401
+
+        independent = client.post(path, headers={"X-EdgeMint-Key": other["secret"]}, json=payload)
+        assert independent.status_code == 201, independent.text
+        assert independent.headers["X-RateLimit-Remaining"] == "1"
+
+        summary = usage.summary(fixtures.DEV_WORKSPACE_PRIMARY, "day")
+        [primary_usage] = [row for row in summary["items"] if row["keyId"] == primary["id"]]
+        assert primary_usage["rangeTasks"] == 2
+        assert primary_usage["rangeErrors"] == 2
+    finally:
+        platform_settings.invalidate_settings_cache()
+        api_key_rate_limiter.forget(primary["id"])
+        api_key_rate_limiter.forget(other["id"])
+        fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, primary["id"])
+        fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, other["id"])
+
+
 @requires_postgres
 def test_dev_portal_routes_require_session(gateway_client: TestClient) -> None:
     response = gateway_client.get("/v1/workspaces")

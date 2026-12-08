@@ -43,7 +43,7 @@ function mockAuthenticatedFetch(workspaceId) {
         return new Response(
           JSON.stringify({
             challengeId: 'otp_a11y',
-            expiresInSeconds: 300,
+            expiresInSeconds: 120,
             emailDispatched: false,
             devCode: '123456',
           }),
@@ -136,6 +136,7 @@ describe('accessibility shell', () => {
     mockAuthenticatedFetch('00000000-0000-0000-0000-00000000000b');
     const { wrapper } = await renderApp('/login');
     await wrapper.get('[data-testid="login-method-otp"]').trigger('click');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
     await wrapper.get('[data-testid="login-email-form"]').trigger('submit');
     await vi.waitFor(() => {
       expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);
@@ -165,6 +166,7 @@ describe('cross-workspace isolation', () => {
     mockAuthenticatedFetch(workspaceA);
     const { wrapper, router } = await renderApp('/login');
     await wrapper.get('[data-testid="login-method-otp"]').trigger('click');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
     await wrapper.get('[data-testid="login-email-form"]').trigger('submit');
     await vi.waitFor(() => {
       expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);

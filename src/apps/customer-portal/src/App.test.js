@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,17 +88,18 @@ afterEach(() => {
   sessionStorage.clear();
   document.body.classList.remove('fn-bonus-open');
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   document.body.innerHTML = '';
 });
 
-function otpFetchMock({ rejectCode = null } = {}) {
+function otpFetchMock({ rejectCode = null, expiresInSeconds = 120 } = {}) {
   return vi.fn(async (input, init) => {
     const url = String(input);
     if (url.endsWith('/auth/email-otp/challenges')) {
       return new Response(
         JSON.stringify({
           challengeId: 'otp_test',
-          expiresInSeconds: 300,
+          expiresInSeconds,
           emailDispatched: false,
           devCode: '123456',
         }),
@@ -341,6 +342,33 @@ describe('customer-portal shell', () => {
     ]);
   });
 
+  it('counts down the one-time code and disables sign-in after it expires', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-07T12:00:00Z'));
+    vi.stubGlobal('fetch', otpFetchMock());
+    const { wrapper } = await renderApp('/login');
+    await wrapper.get('[data-testid="login-method-otp"]').trigger('click');
+    await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
+    await wrapper.get('[data-testid="login-email-form"]').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="otp-expiry-clock"]').text()).toBe('2:00');
+    expect(wrapper.get('[data-testid="login-verify"]').attributes('disabled')).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(wrapper.get('[data-testid="otp-expiry-clock"]').text()).toBe('1:59');
+
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(wrapper.find('[data-testid="otp-expiry-clock"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="otp-expiry-timer"]').text()).toContain('This code has expired');
+    expect(wrapper.get('[data-testid="login-verify"]').attributes('disabled')).toBeDefined();
+
+    await wrapper.get('[data-testid="login-resend"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="otp-expiry-clock"]').text()).toBe('2:00');
+    expect(wrapper.get('[data-testid="login-verify"]').attributes('disabled')).toBeUndefined();
+  });
+
   it('stays on login when the one-time code is rejected', async () => {
     vi.stubGlobal('fetch', otpFetchMock({ rejectCode: '000000' }));
     const { wrapper } = await renderApp('/login');
@@ -374,7 +402,7 @@ describe('customer-portal shell', () => {
             );
           }
           return new Response(
-            JSON.stringify({ challengeId: 'otp_signup', expiresInSeconds: 300, emailDispatched: true }),
+            JSON.stringify({ challengeId: 'otp_signup', expiresInSeconds: 120, emailDispatched: true }),
             { status: 202, headers: { 'Content-Type': 'application/json' } },
           );
         }
@@ -490,7 +518,7 @@ describe('customer-portal shell', () => {
           calls.push('reset');
           expect(body).toEqual({ email: 'person@example.com' });
           return new Response(
-            JSON.stringify({ challengeId: 'otp_reset', expiresInSeconds: 300, emailDispatched: true }),
+            JSON.stringify({ challengeId: 'otp_reset', expiresInSeconds: 120, emailDispatched: true }),
             { status: 202, headers: { 'Content-Type': 'application/json' } },
           );
         }

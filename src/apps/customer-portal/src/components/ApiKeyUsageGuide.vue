@@ -5,6 +5,7 @@ import { t } from '../i18n';
 const props = defineProps({
   workspaceId: { type: String, default: '' },
   secret: { type: String, default: '' },
+  rateLimitText: { type: String, default: '' },
 });
 
 const tab = ref('json');
@@ -78,6 +79,7 @@ const responses = [
   { code: '401', tone: 'error', hint: 'apiKeys.resp401' },
   { code: '403', tone: 'error', hint: 'apiKeys.resp403' },
   { code: '422', tone: 'warning', hint: 'apiKeys.resp422' },
+  { code: '429', tone: 'warning', hint: 'apiKeys.resp429' },
 ];
 
 async function copy(id, text) {
@@ -101,7 +103,7 @@ async function copy(id, text) {
       <span class="em-apikeys-section-head__icon material-symbols-outlined" aria-hidden="true">code</span>
       <div>
         <h2>{{ t('apiKeys.usageTitle') }}</h2>
-        <p>{{ t('apiKeys.usageIntro') }}</p>
+        <p>{{ [t('apiKeys.usageIntro'), props.rateLimitText].filter(Boolean).join(' ') }}</p>
       </div>
     </header>
 

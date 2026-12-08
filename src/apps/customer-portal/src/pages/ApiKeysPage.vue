@@ -19,6 +19,19 @@ const { data: items, error, loading, refresh } = useAsyncResource(() => portalAp
 
 const keys = computed(() => items.value?.items ?? []);
 const activeCount = computed(() => keys.value.filter((item) => item.status === 'active').length);
+const dateLocale = resolveLocale() === 'fa' ? 'fa-IR' : 'en-US';
+const rateLimitText = computed(() => {
+  const policy = items.value?.rateLimit ?? {};
+  const parsedLimit = Number(policy.limit);
+  const parsedWindow = Number(policy.windowSeconds);
+  const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? parsedLimit : 60;
+  const windowSeconds = Number.isFinite(parsedWindow) && parsedWindow >= 1 ? parsedWindow : 60;
+  const format = new Intl.NumberFormat(dateLocale);
+  if (windowSeconds === 60) {
+    return t('apiKeys.rateLimitPerMinute', { limit: format.format(limit) });
+  }
+  return t('apiKeys.rateLimitPerWindow', { limit: format.format(limit), window: format.format(windowSeconds) });
+});
 
 const formOpen = ref(false);
 const keyName = ref('');
@@ -29,8 +42,6 @@ const revealedKeyId = ref('');
 const copied = ref(false);
 const pending = ref(null);
 const busyKeyId = ref('');
-
-const dateLocale = resolveLocale() === 'fa' ? 'fa-IR' : 'en-US';
 
 function formatDate(iso) {
   return iso ? new Date(iso).toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
@@ -256,6 +267,10 @@ async function confirmPending() {
             <dt>{{ t('apiKeys.cidrs') }}</dt>
             <dd dir="ltr">{{ item.allowedCidrs?.length ? item.allowedCidrs.join(', ') : t('apiKeys.anyNetwork') }}</dd>
           </div>
+          <div>
+            <dt>{{ t('apiKeys.rateLimitLabel') }}</dt>
+            <dd>{{ rateLimitText }}</dd>
+          </div>
         </dl>
 
         <footer v-if="canWrite && (item.rotatable || item.revocable)" class="em-apikey-card__actions">
@@ -289,6 +304,6 @@ async function confirmPending() {
     </div>
 
     <ApiKeyUsagePanel v-if="canRead" :keys="keys" />
-    <ApiKeyUsageGuide :workspace-id="session.workspaceId" :secret="revealedSecret" />
+    <ApiKeyUsageGuide :workspace-id="session.workspaceId" :secret="revealedSecret" :rate-limit-text="rateLimitText" />
   </section>
 </template>

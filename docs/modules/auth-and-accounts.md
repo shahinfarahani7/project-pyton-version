@@ -34,7 +34,7 @@ Sign-up before 2026-12-01 (commit `08a6125` and earlier) took the password in st
 
 | Rule | Value |
 | --- | --- |
-| OTP lifetime | 5 min (`OTP_TTL`) |
+| OTP lifetime | 2 min (`OTP_TTL`) |
 | Wrong-code attempts per challenge | 5, then the challenge is consumed |
 | New challenge for the same email and purpose | replaces older ones |
 | Code storage | HMAC-SHA256 keyed by `challengeId`; plaintext only in the email (and `devCode` when exposed) |

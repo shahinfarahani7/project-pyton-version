@@ -21,6 +21,12 @@ from edgemint.security.account_audience import (
 )
 from edgemint.security.api_key_directory import ApiKeyError
 from edgemint.security.api_key_directory import directory as api_key_directory
+from edgemint.security.api_key_rate_limit import (
+    DEFAULT_API_KEY_RATE_LIMIT,
+    DEFAULT_API_KEY_RATE_WINDOW_SECONDS,
+    rate_limit_headers,
+)
+from edgemint.security.api_key_rate_limit import limiter as api_key_rate_limiter
 from edgemint.security.api_key_usage import usage as api_key_usage
 from edgemint.security.problems import raise_auth_error
 from edgemint.security.tokens import BrowserSessionRecord, BrowserSessionStore
@@ -106,6 +112,25 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host
 
 
+def _api_key_rate_policy() -> tuple[int, int]:
+    settings = get_settings()
+    limit = getattr(settings, "api_key_rate_limit", DEFAULT_API_KEY_RATE_LIMIT)
+    window_seconds = getattr(settings, "api_key_rate_window_seconds", DEFAULT_API_KEY_RATE_WINDOW_SECONDS)
+    try:
+        limit_value = int(limit)
+        window_value = int(window_seconds)
+    except (TypeError, ValueError):
+        return DEFAULT_API_KEY_RATE_LIMIT, DEFAULT_API_KEY_RATE_WINDOW_SECONDS
+    if limit_value < 1 or window_value < 1:
+        return DEFAULT_API_KEY_RATE_LIMIT, DEFAULT_API_KEY_RATE_WINDOW_SECONDS
+    return limit_value, window_value
+
+
+def _apply_rate_limit_headers(response: Response, headers: dict[str, str]) -> None:
+    for name, value in headers.items():
+        response.headers[name] = value
+
+
 async def _hydrate_api_keys(workspace_id: UUID) -> None:
     if not get_settings().database_url or api_key_directory.is_hydrated(workspace_id):
         return
@@ -131,11 +156,25 @@ async def _authorize_task_workspace(
             raise_auth_error("AUTH_INVALID_CREDENTIAL")
             return None
 
+        limit, window_seconds = _api_key_rate_policy()
+        verdict = api_key_rate_limiter.consume(
+            decision.key_id,
+            limit=limit,
+            window_seconds=window_seconds,
+        )
+        limit_headers = rate_limit_headers(verdict)
+        _apply_rate_limit_headers(response, limit_headers)
+        if not verdict.allowed:
+            api_key_usage.record(
+                decision.key_id, decision.workspace_id, kind="request", ok=False, client_ip=client_ip
+            )
+            raise HTTPException(429, "API_KEY_RATE_LIMITED", headers=limit_headers)
+
         def deny(status: int, code: str) -> None:
             api_key_usage.record(
                 decision.key_id, decision.workspace_id, kind="request", ok=False, client_ip=client_ip
             )
-            raise HTTPException(status, code)
+            raise HTTPException(status, code, headers=limit_headers)
 
         if decision.denied_code is not None:
             deny(403, decision.denied_code)
@@ -146,7 +185,7 @@ async def _authorize_task_workspace(
             api_key_usage.record(
                 decision.key_id, decision.workspace_id, kind="request", ok=False, client_ip=client_ip
             )
-            raise_auth_error("AUTH_SCOPE_REQUIRED", status=403)
+            raise_auth_error("AUTH_SCOPE_REQUIRED", status=403, headers=limit_headers)
         if record_success:
             api_key_usage.record(decision.key_id, workspace_id, kind="request", ok=True, client_ip=client_ip)
         return decision.key_id
@@ -512,7 +551,10 @@ async def api_key_usage_summary(
 @router.get("/v1/api-keys")
 async def list_api_keys(session: BrowserSessionRecord = Depends(require_dev_portal_session)) -> dict:
     await _hydrate_api_keys(session.workspace_id)
-    return api_key_directory.list_public(session.workspace_id)
+    listed = api_key_directory.list_public(session.workspace_id)
+    limit, window_seconds = _api_key_rate_policy()
+    listed["rateLimit"] = {"limit": limit, "windowSeconds": window_seconds}
+    return listed
 
 
 @router.post("/v1/api-keys", status_code=201)

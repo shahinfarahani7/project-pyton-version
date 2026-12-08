@@ -30,7 +30,13 @@ def problem_response(
     )
 
 
-def raise_auth_error(code: str, *, status: int = 401, detail: str | None = None) -> NoReturn:
+def raise_auth_error(
+    code: str,
+    *,
+    status: int = 401,
+    detail: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> NoReturn:
     titles = {
         "AUTH_INVALID_CREDENTIAL": "Invalid credentials",
         "AUTH_SCOPE_REQUIRED": "Required permission missing",
@@ -47,6 +53,7 @@ def raise_auth_error(code: str, *, status: int = 401, detail: str | None = None)
             "title": titles.get(code, "Authorization failed"),
             "detail": detail,
         },
+        headers=headers,
     )
 
 

@@ -33,7 +33,7 @@ from edgemint.security.account_audience import (
 
 DEV_LOGIN_EMAIL = "dev-user@edgemint.local"
 DEV_LOGIN_PASSWORD = "edgemint-dev"  # noqa: S105  local fixture only; production uses OIDC
-OTP_TTL = timedelta(minutes=5)
+OTP_TTL = timedelta(minutes=2)
 MAX_ATTEMPTS = 5
 PASSWORD_MAX_ATTEMPTS = 5
 MIN_PASSWORD_LENGTH = 8

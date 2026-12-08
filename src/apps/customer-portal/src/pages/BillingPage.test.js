@@ -14,7 +14,7 @@ describe('billing page', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows credit cards and invoice rows from API money', async () => {
+  it('shows credit cards from API money without wallet tiles or invoice rows', async () => {
     session.workspaceId = 'ws-billing';
     session.permissions = ['customer.billing:read'];
     vi.spyOn(portalApi, 'wallets').mockRejectedValue(new Error('missing'));
@@ -48,17 +48,20 @@ describe('billing page', () => {
     expect(wrapper.text()).toContain('Held on open tasks');
     expect(wrapper.text()).not.toContain('Amount due');
     expect(wrapper.text()).toContain('42 FIBON');
-    expect(wrapper.text()).toContain('86.2 FIBON');
+    expect(wrapper.text()).not.toContain('86.2 FIBON');
     expect(wrapper.text()).not.toContain('€');
     expect(wrapper.text()).not.toContain('EUR');
-    expect(wrapper.text()).toContain('inv_dev_open_001');
-    expect(wrapper.text()).toContain('Open');
-    expect(wrapper.text()).toContain('Paid');
-    expect(wrapper.text()).toContain('2 records');
+    expect(wrapper.text()).not.toContain('inv_dev_open_001');
+    expect(wrapper.text()).toContain('Open invoices');
+    expect(wrapper.text()).not.toContain('Paid');
+    expect(wrapper.text()).not.toContain('Your wallets');
+    expect(wrapper.text()).not.toContain('Invoices');
+    expect(wrapper.text()).not.toContain('No invoices for this workspace yet.');
+    expect(wrapper.find('table').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Purchased');
+    expect(wrapper.text()).not.toContain('Monthly free');
     expect(wrapper.text()).not.toContain('Enterprise');
     expect(wrapper.text()).not.toContain('October 2026');
-    expect(wrapper.get('table').text()).toContain('—');
-    expect(wrapper.text()).toContain('Purchased');
     expect(wrapper.text()).not.toContain('Add wallet');
     expect(wrapper.text()).not.toContain('Buy FIBON');
   });
@@ -107,10 +110,12 @@ describe('billing page', () => {
     const wrapper = mount(BillingPage);
     await flushPromises();
 
-    expect(wrapper.text()).toContain('Monthly free');
     expect(wrapper.text()).toContain('1500 FIBON');
-    expect(wrapper.text()).toContain('Resets monthly');
-    expect(wrapper.text()).toContain('Never expires');
+    expect(wrapper.text()).not.toContain('Monthly free');
+    expect(wrapper.text()).not.toContain('Your wallets');
+    expect(wrapper.text()).not.toContain('Resets monthly');
+    expect(wrapper.text()).not.toContain('Never expires');
+    expect(wrapper.text()).not.toContain('Invoices');
     expect(wrapper.text()).toContain('$0.03 per FIBON');
     expect(wrapper.text()).not.toContain('Add wallet');
 
@@ -125,7 +130,7 @@ describe('billing page', () => {
     expect(assign).toHaveBeenCalledWith('https://checkout.stripe.test/cs_1');
   });
 
-  it('shows reserved fibon and the open invoice from settlement', async () => {
+  it('shows reserved fibon and the open-invoice total from settlement', async () => {
     session.workspaceId = 'ws-billing';
     session.permissions = ['customer.billing:read'];
     vi.spyOn(portalApi, 'fibonPurchaseConfig').mockResolvedValue({ enabled: false });
@@ -166,10 +171,11 @@ describe('billing page', () => {
     expect(wrapper.text()).toContain('40 FIBON');
     expect(wrapper.text()).toContain('FIBON');
     expect(wrapper.text()).toContain('2026-11');
-    expect(wrapper.text()).toContain('Open');
-    expect(wrapper.text()).toContain('Paid');
-    expect(wrapper.text()).toContain('Void');
-    expect(wrapper.text()).toContain('inv_open');
+    expect(wrapper.text()).toContain('Open invoices');
+    expect(wrapper.text()).not.toContain('Paid');
+    expect(wrapper.text()).not.toContain('Void');
+    expect(wrapper.text()).not.toContain('inv_open');
+    expect(wrapper.text()).not.toContain('Your wallets');
     expect(wrapper.text()).not.toContain('€');
   });
 });

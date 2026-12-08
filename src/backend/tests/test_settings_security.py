@@ -9,6 +9,21 @@ from edgemint.building_blocks.settings import Settings
 from edgemint.services import event_relay
 
 
+def test_api_key_rate_limit_defaults_are_positive() -> None:
+    from edgemint.security.api_key_rate_limit import (
+        DEFAULT_API_KEY_RATE_LIMIT,
+        DEFAULT_API_KEY_RATE_WINDOW_SECONDS,
+    )
+
+    settings = Settings(_env_file=None)
+    assert settings.api_key_rate_limit == DEFAULT_API_KEY_RATE_LIMIT == 60
+    assert settings.api_key_rate_window_seconds == DEFAULT_API_KEY_RATE_WINDOW_SECONDS == 60
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, api_key_rate_limit=0)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, api_key_rate_window_seconds=0)
+
+
 def test_database_url_is_required_at_use_time() -> None:
     settings = Settings(_env_file=None)
     assert settings.database_url is None
