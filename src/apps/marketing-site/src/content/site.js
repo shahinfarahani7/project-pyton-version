@@ -27,7 +27,7 @@ export const stats = [
   { value: '60+', label: 'Task types in catalog', icon: '⬡' },
   { value: '1 month', label: 'Free to start, API included', icon: '✦' },
   { value: '3+', label: 'Phones check every task', icon: '◈' },
-  { value: 'Audit', label: 'Immutable event trail', icon: '⛨' },
+  { value: 'Audit', label: 'Full event trail', icon: '⛨' },
 ];
 
 export const trustBadges = [
@@ -36,9 +36,9 @@ export const trustBadges = [
   { icon: '◎', label: '3-phone consensus' },
   { icon: '◈', label: 'Edge-preferred routing' },
   { icon: '⬡', label: '60+ task types' },
-  { icon: '✓', label: 'GDPR-ready architecture' },
+  { icon: '✓', label: 'Signed webhooks' },
   { icon: '⟡', label: 'Async + webhooks' },
-  { icon: '⛓', label: 'Immutable audit trail' },
+  { icon: '⛓', label: 'Full audit trail' },
   { icon: '◎', label: 'Verification tiers' },
 ];
 
@@ -144,7 +144,7 @@ export const capabilityChips = [
   { icon: '⚯', label: 'Signed webhooks' },
   { icon: '⛨', label: 'Signed models' },
   { icon: '◎', label: 'Verification tiers' },
-  { icon: '⛓', label: 'Hash-chained audit log' },
+  { icon: '⛓', label: 'Full audit trail' },
   { icon: '↻', label: 'Idempotent creates' },
   { icon: '⇄', label: 'Replay & dead-letter' },
 ];
@@ -158,7 +158,7 @@ export const portalFields = [
   { label: 'Cloud fallback', value: 'only if allowed' },
 ];
 
-export const integrations = ['REST', 'SSE', 'TS', 'Hooks', 'API', 'Docs'];
+export const integrations = ['REST', 'SSE', 'JSON', 'Hooks', 'API', 'Docs'];
 
 export const fanTargets = [
   { label: 'Edge', tone: 'edge' },
@@ -169,53 +169,65 @@ export const fanTargets = [
 
 export const securityFeatures = [
   {
+    glyph: 'WS',
     title: 'Tenant isolation',
     body: 'Workspace-scoped row-level security on every customer table.',
   },
   {
-    title: 'Signed models & attestation',
-    body: 'Workers verify model SHA-256 and signature before execution. Device attestation via platform integrity APIs.',
+    glyph: 'SH',
+    title: 'Signed models',
+    body: "Workers check each model's signature and SHA-256 before it runs. A model that does not match is never executed.",
   },
   {
-    title: 'Durable eventing',
-    body: 'PostgreSQL transactional outbox with secure WebSocket delivery, acknowledgement, replay, and dead-letter handling.',
+    glyph: 'ID',
+    title: 'Private by design',
+    body: 'Workers never see who sent a task. Temporary inputs are deleted within 15 minutes.',
   },
   {
-    title: 'Privacy by design',
-    body: 'Worker payloads are ephemeral. Customer identity is never shown to workers. Temp inputs deleted within 15 minutes.',
-  },
-  {
+    glyph: 'CL',
     title: 'No silent fallback',
-    body: 'Cloud execution only when your policy permits. The fallback reason is recorded on every task.',
+    body: 'Cloud runs only when your policy allows it, and the reason is recorded on the task.',
   },
   {
-    title: 'Compliance-ready',
-    body: 'GDPR DPIA checklist, DPA/subprocessor registry, hash-chained audit logs, and store-review evidence packs.',
+    glyph: 'EV',
+    title: 'Durable events',
+    body: 'A transactional outbox in PostgreSQL, signed webhooks with retries, and a dead-letter queue.',
   },
+  {
+    glyph: 'AU',
+    title: 'Full audit trail',
+    body: 'Every attempt, routing decision, and credit event is recorded in the workspace ledger.',
+  },
+];
+
+export const executionPolicies = [
+  { id: 'edge_only', title: 'Edge only', body: 'Tasks run only on opted-in phones. Nothing goes to the cloud.' },
+  { id: 'edge_preferred', title: 'Edge preferred', body: 'Phones first. Cloud only as a fallback, and the reason is recorded.', isDefault: true },
+  { id: 'cloud_permitted', title: 'Cloud permitted', body: 'Cloud capacity may be used alongside phones. The route is still recorded on every task.' },
 ];
 
 export const workerPoints = [
   'Explicit availability toggle — tasks run only while you opt in.',
-  'Battery, Wi-Fi, and thermal controls stay under your settings.',
+  'Work pauses automatically below 20% battery or when the phone gets too hot.',
   'Earn FibonAI tokens when your answer matches the consensus. No guaranteed income.',
   'Not crypto mining — on-device AI inference for assigned tasks only.',
-  'Foreground processing indicator while a task is active.',
-  'Model downloads are signed and verified before execution.',
+  'A notification shows while a task is running.',
+  'Models are signed, and the app checks them before they run.',
 ];
 
 export const developerPoints = [
   'Async task lifecycle with webhooks and idempotent create APIs.',
-  '141-operation public OpenAPI contract with generated TypeScript client.',
-  'Portal dev sign-in for local integration against the task catalog.',
+  'A public OpenAPI contract for tasks, results, and webhooks.',
+  'Start in the customer portal, then send the same tasks through the API.',
   'Task types span OCR, vision, moderation, NLP, and ML validation.',
-  'Verification tiers from standard through consensus to human review.',
-  'Developer plan with published SLA targets — contact us for production keys.',
+  'Every result is checked by at least three phones before it is delivered.',
+  'Contact us for production API keys and webhook setup.',
 ];
 
 export const contactChannels = [
-  { label: 'Sales & enterprise', value: 'sales@edgemint.io' },
-  { label: 'Developer support', value: 'developers@edgemint.io' },
-  { label: 'Security & privacy', value: 'security@edgemint.io' },
+  { label: 'Sales & enterprise', value: 'sales@fibonai.app' },
+  { label: 'Developer support', value: 'developers@fibonai.app' },
+  { label: 'Security & privacy', value: 'security@fibonai.app' },
 ];
 
 export const legalLinks = [
@@ -225,63 +237,86 @@ export const legalLinks = [
   { label: 'Data Processing Addendum', slug: 'dpa' },
 ];
 
-export const modelCategories = [
-  {
-    title: 'Document intelligence',
-    count: 14,
-    input: 'PDF, image, or text uploads',
-    samples: ['Invoice & receipt OCR', 'Structured field extraction', 'Document verification', 'Quality scoring'],
-  },
-  {
-    title: 'Vision & catalog',
-    count: 18,
-    input: 'Image uploads',
-    samples: ['Image classification', 'Product tagging', 'Duplicate detection', 'Background removal'],
-  },
-  {
-    title: 'Safety & moderation',
-    count: 12,
-    input: 'Image or text payloads',
-    samples: ['NSFW detection', 'Violence & weapon checks', 'Text moderation', 'Prompt safety'],
-  },
-  {
-    title: 'Language & NLP',
-    count: 16,
-    input: 'Text or audio',
-    samples: ['Summarization', 'Translation', 'Embeddings', 'Audio transcription'],
-  },
+export const catalogGroups = [
+  { id: 'documents', label: 'Documents & OCR' },
+  { id: 'vision', label: 'Vision & catalog' },
+  { id: 'safety', label: 'Safety & moderation' },
+  { id: 'language', label: 'Language & audio' },
+  { id: 'ai-checks', label: 'AI output checks' },
+  { id: 'data', label: 'ML & datasets' },
 ];
 
-export const docsSections = [
-  {
-    title: 'REST API reference',
-    body: '141-operation OpenAPI contract covering task create, assessment, lifecycle, webhooks, and workspace administration.',
-    links: [{ label: 'Developer integration guide', to: 'developers' }],
-  },
-  {
-    title: 'Task catalog',
-    body: 'Browse supported task types, input modes, and verification options before you integrate.',
-    links: [
-      { label: 'Models & task types', to: 'models' },
-      { label: 'Use cases', to: 'use-cases' },
-    ],
-  },
-  {
-    title: 'Authentication & webhooks',
-    body: 'Workspace-scoped API keys, idempotent creates, and signed webhook delivery with replay protection.',
-    links: [{ label: 'Security architecture', to: 'security' }],
-  },
-  {
-    title: 'Credits & assessment',
-    body: 'Your first month is free. Each task is assessed for difficulty before it runs, so you know how many credits it uses.',
-    links: [{ label: 'How it works', to: 'how-it-works' }],
-  },
+export const taskCatalog = [
+  { code: 'document.extract', name: 'Field extraction', group: 'documents' },
+  { code: 'document.ocr', name: 'Document OCR', group: 'documents' },
+  { code: 'document.verify', name: 'Document verification', group: 'documents' },
+  { code: 'extract.amount', name: 'Extract amount', group: 'documents' },
+  { code: 'extract.date', name: 'Extract date', group: 'documents' },
+  { code: 'extract.document_type', name: 'Detect document type', group: 'documents' },
+  { code: 'extract.order_number', name: 'Extract order number', group: 'documents' },
+  { code: 'ocr.invoice', name: 'Invoice OCR', group: 'documents' },
+  { code: 'ocr.product_label', name: 'Product label OCR', group: 'documents' },
+  { code: 'ocr.receipt', name: 'Receipt OCR', group: 'documents' },
+  { code: 'ocr.simple_form', name: 'Simple form OCR', group: 'documents' },
+  { code: 'quality.document_image', name: 'Document image quality', group: 'documents' },
+  { code: 'catalog.brand_logo', name: 'Brand logo detection', group: 'vision' },
+  { code: 'catalog.duplicate_image', name: 'Duplicate image detection', group: 'vision' },
+  { code: 'catalog.fake_listing', name: 'Fake listing detection', group: 'vision' },
+  { code: 'catalog.image_tagging', name: 'Image tagging', group: 'vision' },
+  { code: 'catalog.product_classification', name: 'Product classification', group: 'vision' },
+  { code: 'catalog.product_quality_score', name: 'Product quality score', group: 'vision' },
+  { code: 'catalog.prohibited_product', name: 'Prohibited product check', group: 'vision' },
+  { code: 'image.classify', name: 'Image classification', group: 'vision' },
+  { code: 'image.detect', name: 'Object detection', group: 'vision' },
+  { code: 'image.remove_background', name: 'Background removal', group: 'vision' },
+  { code: 'quality.blurry_image', name: 'Blurry image check', group: 'vision' },
+  { code: 'vision.analyze', name: 'Image analysis', group: 'vision' },
+  { code: 'moderation.generated_image', name: 'Generated image moderation', group: 'safety' },
+  { code: 'moderation.profanity', name: 'Profanity filter', group: 'safety' },
+  { code: 'moderation.profile_image', name: 'Profile image moderation', group: 'safety' },
+  { code: 'moderation.prompt_safety', name: 'Prompt safety', group: 'safety' },
+  { code: 'moderation.spam_comment', name: 'Spam comment detection', group: 'safety' },
+  { code: 'moderation.text', name: 'Text moderation', group: 'safety' },
+  { code: 'safety.nsfw_detection', name: 'NSFW detection', group: 'safety' },
+  { code: 'safety.unsafe_image', name: 'Unsafe image check', group: 'safety' },
+  { code: 'safety.violence_detection', name: 'Violence detection', group: 'safety' },
+  { code: 'safety.weapon_detection', name: 'Weapon detection', group: 'safety' },
+  { code: 'audio.transcribe', name: 'Audio transcription', group: 'language' },
+  { code: 'nlp.language_detection', name: 'Language detection', group: 'language' },
+  { code: 'nlp.spam_fraud_classification', name: 'Spam & fraud classification', group: 'language' },
+  { code: 'nlp.text_classification', name: 'Topic classification', group: 'language' },
+  { code: 'review.fake_detection', name: 'Fake review detection', group: 'language' },
+  { code: 'review.sentiment', name: 'Review sentiment', group: 'language' },
+  { code: 'review.topic_tagging', name: 'Review topic tagging', group: 'language' },
+  { code: 'text.classify', name: 'Text classification', group: 'language' },
+  { code: 'text.direct', name: 'Direct text task', group: 'language' },
+  { code: 'text.embedding', name: 'Text embeddings', group: 'language' },
+  { code: 'text.generate', name: 'Text generation', group: 'language' },
+  { code: 'text.summarize', name: 'Summarization', group: 'language' },
+  { code: 'text.translate', name: 'Translation', group: 'language' },
+  { code: 'llm.ai_tag_validation', name: 'AI tag validation', group: 'ai-checks' },
+  { code: 'llm.answer_quality_score', name: 'Answer quality score', group: 'ai-checks' },
+  { code: 'llm.caption_validation', name: 'Caption validation', group: 'ai-checks' },
+  { code: 'llm.hallucination_check', name: 'Hallucination check', group: 'ai-checks' },
+  { code: 'llm.image_output_safety', name: 'Image output safety', group: 'ai-checks' },
+  { code: 'llm.ocr_output_validation', name: 'OCR output validation', group: 'ai-checks' },
+  { code: 'llm.policy_violation', name: 'Policy violation check', group: 'ai-checks' },
+  { code: 'llm.prompt_output_consistency', name: 'Prompt-output consistency', group: 'ai-checks' },
+  { code: 'llm.summary_verification', name: 'Summary verification', group: 'ai-checks' },
+  { code: 'llm.suspicious_output', name: 'Suspicious output check', group: 'ai-checks' },
+  { code: 'dataset.duplicate_cleanup', name: 'Duplicate cleanup', group: 'data' },
+  { code: 'dataset.label_verification', name: 'Label verification', group: 'data' },
+  { code: 'dataset.low_quality_removal', name: 'Low-quality removal', group: 'data' },
+  { code: 'ml.active_learning_prelabel', name: 'Active-learning pre-label', group: 'data' },
+  { code: 'ml.bot_abuse_risk', name: 'Bot abuse risk', group: 'data' },
+  { code: 'ml.consensus_label_validation', name: 'Consensus label validation', group: 'data' },
+  { code: 'ml.human_verification_quality', name: 'Human label quality', group: 'data' },
 ];
 
 export const statusComponents = [
-  { name: 'API Gateway', role: 'Public REST & portal API', status: 'Operational' },
-  { name: 'Worker Registry', role: 'Assignment routing & lifecycle', status: 'Operational' },
-  { name: 'Event delivery', role: 'SSE & webhook outbox', status: 'Operational' },
-  { name: 'Customer portal', role: 'Task submission & monitoring', status: 'Operational' },
-  { name: 'Worker network', role: 'On-device inference', status: 'Operational' },
+  { name: 'Customer portal', role: 'Where you submit tasks and watch their status.', glyph: '▢' },
+  { name: 'API gateway', role: 'The public REST API that portal and integrations call.', glyph: '{}' },
+  { name: 'Worker registry', role: 'Assesses each task and assigns it to eligible phones.', glyph: '⇄' },
+  { name: 'Worker network', role: 'Phones that run the task on-device with signed models.', glyph: '◫' },
+  { name: 'Event delivery', role: 'Live task events and signed webhooks, with retries.', glyph: '↻' },
 ];

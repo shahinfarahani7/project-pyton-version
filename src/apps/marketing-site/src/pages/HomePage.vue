@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router';
 import BrandMark from '../components/BrandMark.vue';
 import GlassShapes from '../components/GlassShapes.vue';
 import HeroSequence from '../components/HeroSequence.vue';
-import { portalLoginUrl, workerApkUrl, workerReleaseUrl } from '../config/env.js';
+import { portalApiKeysUrl, portalLoginUrl, workerApkUrl, workerReleaseUrl } from '../config/env.js';
 import {
   assessmentSample,
   capabilityChips,
@@ -191,7 +191,7 @@ function trackPointer(event) {
           <article class="em-card em-card--panel em-card--blue-soft">
             <h3 class="em-card__heading">Portal or API</h3>
             <div class="em-mini">
-              <pre class="em-code em-code--mini"><code><span class="em-code__line">POST /v1/tasks</span><span class="em-code__line">Idempotency-Key: 7c1e…</span><span class="em-code__line">{ "task_type": "document.ocr" }</span></code></pre>
+              <pre class="em-code em-code--mini"><code><span class="em-code__line">POST /v1/workspaces/:id/tasks</span><span class="em-code__line">Idempotency-Key: 7c1e…</span><span class="em-code__line">{ "taskType": "document-ocr" }</span></code></pre>
               <div class="em-mini__list">
                 <p>Delivery</p>
                 <span><i></i>Webhook</span>
@@ -278,7 +278,7 @@ function trackPointer(event) {
           </article>
           <article class="em-card em-card--panel em-card--text em-card--violet">
             <h3>Integrations</h3>
-            <p>REST, server-sent events, signed webhooks, and a generated TypeScript client from the OpenAPI contract.</p>
+            <p>REST, server-sent events, signed webhooks, and a published OpenAPI contract.</p>
             <div class="em-orbit" aria-hidden="true">
               <span class="em-orbit__core"><BrandMark :size="42" /></span>
               <span v-for="(item, index) in integrations" :key="item" class="em-orbit__item" :style="{ '--i': index }">{{ item }}</span>
@@ -364,7 +364,7 @@ function trackPointer(event) {
         <p class="em-eyebrow">Task catalog</p>
         <div class="em-headrow">
           <h2 class="em-title">60+ Task Types.<br />One Contract.</h2>
-          <RouterLink class="em-pill em-pill--ghost" :to="{ name: 'developers' }">Read the API</RouterLink>
+          <a class="em-pill em-pill--ghost" :href="portalApiKeysUrl" target="_blank" rel="noopener noreferrer">Get your API key <span class="em-pill__chev">↗</span></a>
         </div>
         <div class="em-catalog">
           <RouterLink
@@ -448,7 +448,7 @@ function trackPointer(event) {
                 <a class="em-pill em-pill--solid em-door__cta" :href="portalLoginUrl" target="_blank" rel="noopener noreferrer">
                   Open customer portal <span class="em-pill__chev">›</span>
                 </a>
-                <RouterLink class="em-link" :to="{ name: 'developers' }">Read the API <span aria-hidden="true">→</span></RouterLink>
+                <a class="em-link" :href="portalApiKeysUrl" target="_blank" rel="noopener noreferrer">Get your API key <span aria-hidden="true">↗</span></a>
               </div>
               <p class="em-door__meta">No setup required · move to the API when you are ready</p>
             </div>

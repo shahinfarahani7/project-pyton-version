@@ -1,54 +1,77 @@
 <script setup>
-import SectionHeading from '../components/SectionHeading.vue';
-import { modelCategories } from '../content/site.js';
+import { computed, ref } from 'vue';
+
+import EmFinalCta from '../components/EmFinalCta.vue';
+import { catalogGroups, taskCatalog } from '../content/site.js';
+import '../home.css';
+import '../pages.css';
+
+const query = ref('');
+const group = ref('all');
+
+const groupLabel = Object.fromEntries(catalogGroups.map((item) => [item.id, item.label]));
+const countFor = (id) => taskCatalog.filter((task) => task.group === id).length;
+
+const results = computed(() => {
+  const needle = query.value.trim().toLowerCase();
+  return taskCatalog.filter(
+    (task) =>
+      (group.value === 'all' || task.group === group.value) &&
+      (!needle || task.name.toLowerCase().includes(needle) || task.code.includes(needle)),
+  );
+});
 </script>
 
 <template>
-  <div class="page">
-    <section class="page-hero">
-      <div class="container container--narrow">
-        <p class="page-hero__eyebrow">Models & task types</p>
-        <h1 class="page-hero__title">Signed models for every workload in the catalog</h1>
-        <p class="page-hero__lead">
-          FibonAI ships curated on-device models for document, vision, language, and moderation tasks. Each model is
-          hash-verified and signed before workers execute assignments.
-        </p>
-      </div>
-    </section>
-
-    <section class="section">
+  <div class="em-home em-page">
+    <section class="em-section mdl-hero">
       <div class="container">
-        <SectionHeading
-          eyebrow="Catalog"
-          title="60+ task types across four domains"
-          subtitle="Browse by category. Production deployments can pin model versions and verification tiers per workspace policy."
-        />
-        <div class="card-grid card-grid--2">
-          <article v-for="group in modelCategories" :key="group.title" class="use-case-card">
-            <h3>{{ group.title }}</h3>
-            <p class="use-case-card__meta">{{ group.count }} task types · {{ group.input }}</p>
-            <ul>
-              <li v-for="item in group.samples" :key="item">{{ item }}</li>
-            </ul>
-          </article>
+        <p class="em-eyebrow">Models & task types</p>
+        <h1 class="mdl-hero__title"><span class="mdl-hero__count">{{ taskCatalog.length }}</span> task types.<br />One contract.</h1>
+        <p class="em-page-hero__lead">Every task type has a defined input, a result shape, and a difficulty class. Each runs on signed models that the phone checks before use, and every answer is checked by at least three phones.</p>
+
+        <div class="mdl-tools">
+          <label class="mdl-search">
+            <span aria-hidden="true">⌕</span>
+            <input v-model="query" type="search" placeholder="Search, e.g. receipt or translate" aria-label="Search task types" />
+          </label>
+          <div class="mdl-filters" role="group" aria-label="Filter by family">
+            <button type="button" class="mdl-filter" :class="{ 'is-active': group === 'all' }" :aria-pressed="group === 'all'" @click="group = 'all'">
+              All <small>{{ taskCatalog.length }}</small>
+            </button>
+            <button
+              v-for="item in catalogGroups"
+              :key="item.id"
+              type="button"
+              class="mdl-filter"
+              :class="{ 'is-active': group === item.id }"
+              :aria-pressed="group === item.id"
+              @click="group = item.id"
+            >
+              {{ item.label }} <small>{{ countFor(item.id) }}</small>
+            </button>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section section--alt">
-      <div class="container container--narrow prose">
-        <h2>Verification tiers</h2>
-        <p>
-          Every task type supports a verification ladder — from standard single-worker inference through multi-worker
-          consensus and optional human review. Higher tiers add latency and cost but reduce false-positive risk for
-          regulated workflows.
-        </p>
-        <ul class="check-list">
-          <li><strong>Standard</strong> — single signed model execution on an opted-in worker.</li>
-          <li><strong>Consensus</strong> — independent workers must agree before a result is accepted.</li>
-          <li><strong>Human review</strong> — escalated cases routed to a review queue with audit metadata.</li>
+    <section class="em-section mdl-results-section">
+      <div class="container">
+        <p class="mdl-status" aria-live="polite">{{ results.length }} of {{ taskCatalog.length }} task types</p>
+        <ul v-if="results.length" class="mdl-grid">
+          <li v-for="task in results" :key="task.code" class="mdl-card" :class="`mdl-card--${task.group}`">
+            <small>{{ groupLabel[task.group] }}</small>
+            <h2>{{ task.name }}</h2>
+            <code>{{ task.code }}</code>
+          </li>
         </ul>
+        <p v-else class="mdl-empty">No task type matches “{{ query }}”. Try a shorter word, or <button type="button" class="mdl-empty__reset" @click="query = ''; group = 'all'">clear the filters</button>.</p>
       </div>
     </section>
+
+    <EmFinalCta
+      title="Need A Task Type We Do Not List?"
+      lead="Tell us about your workload and we will tell you what fits."
+    />
   </div>
 </template>
