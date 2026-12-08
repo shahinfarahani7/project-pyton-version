@@ -82,3 +82,4 @@ The checkout only moves by `git merge --ff-only`; local edits in `/opt/edgemint`
 
 - Publish APKs only through `stage`. A hand-built APK with a higher `versionCode` would stop CI builds from updating phones.
 - Database migrations are not applied by the agent; apply them before promoting a change that needs one.
+
