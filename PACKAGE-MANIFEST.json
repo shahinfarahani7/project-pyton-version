@@ -230,7 +230,7 @@
     {
       "path": "PACK-STATS.md",
       "sizeBytes": 1444,
-      "sha256": "31b846b6683c1f672a9d048dd223907be6dfab6850e4f8369128a37756d531a0",
+      "sha256": "9aeb264cc953c2c6205dd7ed83cf6d8009f09371f555720b73dae00064e0e752",
       "lines": 79
     },
     {
@@ -22141,15 +22141,15 @@
     },
     {
       "path": "tools/analyze_v2_current_state_register.py",
-      "sizeBytes": 7722,
-      "sha256": "2136cc13ecb4a778852a9095d32bb834f219c751b32eca386cfd528d43e806bd",
-      "lines": 193
+      "sizeBytes": 9336,
+      "sha256": "48ab6addd786bdb7679c36e6db92e28914d26c1de52513ec9985b050cbfe9d9e",
+      "lines": 226
     },
     {
       "path": "tools/analyze_v2_policy_readiness.py",
-      "sizeBytes": 12347,
-      "sha256": "26f53d9e056c5255e10a04fc4a230c2ba3d3d71204cf1f6a2843b1056a671bf9",
-      "lines": 312
+      "sizeBytes": 12868,
+      "sha256": "ef29997a37543950333463d64061eb5eb81e9d38c41056b8fc3d627a94811c2f",
+      "lines": 319
     },
     {
       "path": "tools/assemble_release_evidence.py",

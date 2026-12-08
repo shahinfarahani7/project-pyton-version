@@ -184,6 +184,39 @@ def main() -> int:
     }
 
     out = ROOT / "plan" / "evidence" / "phase-08-p8-t05-current-state-register.json"
+    if out.is_file():
+        previous = json.loads(out.read_text(encoding="utf-8"))
+
+        def strip_meta(document: dict) -> dict:
+            cleaned = {key: value for key, value in document.items() if key not in {"generatedAt", "commitSha"}}
+            claims = cleaned.get("claims")
+            if isinstance(claims, list):
+                cleaned["claims"] = [
+                    {
+                        **claim,
+                        "evidence": {
+                            key: value
+                            for key, value in (claim.get("evidence") or {}).items()
+                            if key != "commitSha"
+                        },
+                    }
+                    if isinstance(claim, dict)
+                    else claim
+                    for claim in claims
+                ]
+            return cleaned
+
+        if strip_meta(previous) == strip_meta(payload):
+            payload["generatedAt"] = previous.get("generatedAt", payload["generatedAt"])
+            payload["commitSha"] = previous.get("commitSha", payload["commitSha"])
+            for index, claim in enumerate(payload.get("claims") or []):
+                if not isinstance(claim, dict):
+                    continue
+                old = (previous.get("claims") or [None])[index] if index < len(previous.get("claims") or []) else None
+                if isinstance(old, dict) and isinstance(claim.get("evidence"), dict):
+                    old_sha = (old.get("evidence") or {}).get("commitSha")
+                    if old_sha is not None:
+                        claim["evidence"]["commitSha"] = old_sha
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(payload["summary"], indent=2))
     return 0

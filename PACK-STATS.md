@@ -3,7 +3,7 @@
 - Version: `5.0.0`
 - Language: English only
 - Non-integrity content files: `3823`
-- Text lines: `1025239`
+- Text lines: `1025279`
 - Semantic vector lines: `595000`
 - OpenAPI operations and operation samples: `145`
 - Typed CloudEvent contracts and examples: `186`

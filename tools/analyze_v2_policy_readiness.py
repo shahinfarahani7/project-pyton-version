@@ -303,6 +303,13 @@ def main() -> int:
     }
 
     out = ROOT / "plan" / "evidence" / "phase-08-p8-t04-policy-readiness-gap.json"
+    if out.is_file():
+        previous = json.loads(out.read_text(encoding="utf-8"))
+        previous_body = {key: value for key, value in previous.items() if key not in {"generatedAt", "commitSha"}}
+        next_body = {key: value for key, value in payload.items() if key not in {"generatedAt", "commitSha"}}
+        if previous_body == next_body:
+            payload["generatedAt"] = previous.get("generatedAt", payload["generatedAt"])
+            payload["commitSha"] = previous.get("commitSha", payload["commitSha"])
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(payload["summary"], indent=2))
     return 0
