@@ -1,15 +1,27 @@
 # Stage CI/CD (master to stage to fibonai.app)
 
-> **Status:** IMPLEMENTED_DEV_ONLY. Workflow and server agent are in the repository; the first promotion runs once the GitHub secrets below exist.
+> **Status:** IMPLEMENTED_PRODUCTION path for stage deploys. Workflow and server agent are in the repository.
 > **Owner files:** `.github/workflows/stage.yml`, `deploy/stage/edgemint-stage-agent.sh`, `deploy/stage/edgemint-stage-agent.service`, `deploy/stage/edgemint-stage-agent.timer`, `deploy/stage/stage-agent.env.example`.
 
 ## Flow
 
-1. Open a pull request from `master` into `stage` on GitHub and merge it.
-2. `stage-release` (`.github/workflows/stage.yml`) runs on the push to `stage`: worker `flutter analyze` and `flutter test`, then a signed release APK (`--build-number` = 40200 + run number), then a prerelease `stage-<12-char sha>` with `FibonAi-<name>-<code>.apk` and `stage-release.json`.
-3. On the server, `edgemint-stage-agent.timer` runs the agent every 2 minutes. It takes the newest acceptable `stage-*` prerelease (see the signing checks below). When that commit is not yet deployed, it fast-forwards `/opt/edgemint` to that commit, rebuilds and restarts the app services, waits for health, publishes the APK through `/worker/worker-app/release`, checks `NO_PROXY=*` on `worker-gateway`, and records the commit in `/var/lib/edgemint-stage/deployed`.
+1. Open a pull request from `master` into `stage` on GitHub and merge it (or push to `stage`).
+2. `stage-release` (`.github/workflows/stage.yml`) always runs a `changes` job. It builds the worker APK only when `src/apps/worker/**` or `.github/workflows/stage.yml` changed, or when the workflow is started with **Run workflow** (`workflow_dispatch`). Docs, `deploy/stage/**`, backend, and other paths do not rebuild the APK; the server keeps the last good release.
+3. When a build runs: worker `flutter analyze` / `flutter test`, then a signed release APK, then a prerelease `stage-<12-char sha>` with `FibonAi-<name>-<code>.apk` and `stage-release.json`.
+4. On the server, `edgemint-stage-agent.timer` runs the agent every 2 minutes. It takes the newest acceptable `stage-*` prerelease (see the signing checks below). When that commit is not yet deployed, it fast-forwards `/opt/edgemint` to that commit, rebuilds and restarts the app services, waits for health, publishes the APK through `/worker/worker-app/release`, checks `NO_PROXY=*` on `worker-gateway`, and records the commit in `/var/lib/edgemint-stage/deployed`.
 
 The APK is built on GitHub because the server has 2 GB RAM and `pub.dev` answers 403 there. The server only needs outbound access to `api.github.com` and release downloads.
+
+## Versioning
+
+Deployed identity is the stage prerelease / `stage-release.json`, not `src/apps/worker/pubspec.yaml` (`version: …+…` there is a local fallback only and is not auto-committed by CI).
+
+On every APK build:
+
+- `versionName`: patch of the newest `stage-*` prerelease’s `versionName`, or of the pubspec name if none exists (`5.0.15` → `5.0.16`). Must be `X.Y.Z`.
+- `versionCode`: `40200 + GITHUB_RUN_NUMBER`. The job fails if that code is not greater than the last stage release’s `versionCode`.
+
+Both are passed to `flutter build apk --build-name` / `--build-number` and written into `stage-release.json`. Phones update only when `versionCode` increases.
 
 ## APK signing
 
