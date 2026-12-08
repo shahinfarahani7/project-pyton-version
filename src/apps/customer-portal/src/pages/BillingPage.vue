@@ -188,11 +188,12 @@ async function buyFibon() {
           </div>
           <p class="fn-money">{{ formatCredit(availableAmount) }}</p>
           <p class="fn-card-note">{{ t('billing.availableHint') }}</p>
+          <div class="fn-freeze">
+            <span class="fn-freeze__label">{{ t('credit.frozen') }}</span>
+            <strong class="fn-freeze__value">{{ formatCredit(reservedAmount) }}</strong>
+            <span class="fn-freeze__hint">{{ t('credit.frozenHint') }}</span>
+          </div>
           <dl class="fn-kv">
-            <div>
-              <dt>{{ t('dashboard.reserved') }}</dt>
-              <dd>{{ formatCredit(reservedAmount) }}</dd>
-            </div>
             <div>
               <dt>{{ t('billing.computePeriod') }}</dt>
               <dd>{{ formatCredit(usedAmount) }}</dd>

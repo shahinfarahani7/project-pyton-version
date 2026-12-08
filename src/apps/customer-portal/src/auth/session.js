@@ -27,7 +27,7 @@ const portalPermissions = [
   'customer.team:read',
 ];
 
-async function adoptSession(created) {
+async function adoptSession(created, accountKey) {
   const workspacesResponse = await portalApi.workspaces();
   Object.assign(session, {
     authenticated: true,
@@ -39,7 +39,7 @@ async function adoptSession(created) {
     role: created.role ?? 'customer',
     operationsAdmin: Boolean(created.operationsAdmin),
   });
-  markWelcomeBonusPending();
+  markWelcomeBonusPending(accountKey);
 }
 
 export function operationsPortalLoginUrl() {
@@ -69,11 +69,11 @@ async function openOperationsConsoleIfAdmin() {
 export const session = reactive({
   ...initialState,
   async loginWithEmailOtp({ email, challengeId, code }) {
-    await adoptSession(await authApi.verifyEmailOtp({ email, challengeId, code }));
+    await adoptSession(await authApi.verifyEmailOtp({ email, challengeId, code }), email);
     await openOperationsConsoleIfAdmin();
   },
   async loginWithPassword({ email, password }) {
-    await adoptSession(await authApi.loginWithPassword({ email, password }));
+    await adoptSession(await authApi.loginWithPassword({ email, password }), email);
     await openOperationsConsoleIfAdmin();
   },
   requestSignUp({ email }) {
@@ -83,7 +83,7 @@ export const session = reactive({
     return authApi.verifySignUp({ email, challengeId, code });
   },
   async completeSignUp({ email, signupToken, password }) {
-    await adoptSession(await authApi.completeSignUp({ email, signupToken, password }));
+    await adoptSession(await authApi.completeSignUp({ email, signupToken, password }), email);
   },
   requestPasswordReset({ email }) {
     return authApi.requestPasswordReset({ email });
@@ -92,7 +92,7 @@ export const session = reactive({
     return authApi.verifyPasswordReset({ email, challengeId, code });
   },
   async completePasswordReset({ email, resetToken, password }) {
-    await adoptSession(await authApi.completePasswordReset({ email, resetToken, password }));
+    await adoptSession(await authApi.completePasswordReset({ email, resetToken, password }), email);
     await openOperationsConsoleIfAdmin();
   },
   openOperationsConsole,
@@ -102,7 +102,7 @@ export const session = reactive({
       workspaceId,
       permissions: portalPermissions,
     });
-    await adoptSession(created);
+    await adoptSession(created, '00000000-0000-0000-0000-00000000000a');
   },
   async logout() {
     await authApi.logout();

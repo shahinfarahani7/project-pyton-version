@@ -40,7 +40,9 @@ describe('billing page', () => {
     expect(wrapper.text()).toContain('Available credit');
     expect(wrapper.text()).toContain('Credit at work');
     expect(wrapper.text()).toContain('128.4 FIBON');
+    expect(wrapper.text()).toContain('Frozen');
     expect(wrapper.text()).toContain('4.8 FIBON');
+    expect(wrapper.text()).toContain('Held when a task is sent. Charged on success, returned if it fails.');
     expect(wrapper.text()).toContain('18.6 FIBON');
     expect(wrapper.text()).toContain('FIBON');
     expect(wrapper.text()).toContain('2026-07');
@@ -168,6 +170,7 @@ describe('billing page', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('1000 FIBON');
+    expect(wrapper.text()).toContain('Frozen');
     expect(wrapper.text()).toContain('40 FIBON');
     expect(wrapper.text()).toContain('FIBON');
     expect(wrapper.text()).toContain('2026-11');

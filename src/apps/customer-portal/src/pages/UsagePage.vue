@@ -127,11 +127,11 @@ const taskTypeStats = computed(() => {
 <template>
   <section class="em-page">
     <div v-if="loading" class="stat-grid stat-grid--responsive">
-      <div v-for="n in 4" :key="n" class="md-skeleton" style="height: 5rem" />
+      <div v-for="n in 5" :key="n" class="md-skeleton" style="height: 5rem" />
     </div>
 
     <template v-else>
-      <div class="stat-grid stat-grid--responsive">
+      <div class="stat-grid stat-grid--responsive stat-grid--usage">
         <StatCard
           :label="t('usage.totalRequests')"
           :value="formatNumber(requestCount)"
@@ -143,6 +143,13 @@ const taskTypeStats = computed(() => {
           :value="formatCredit(usedAmount)"
           :hint="`${usageRate} · ${t('usage.averageCost')} ${formatCredit(averageAmount)}`"
           icon="wallet"
+        />
+        <StatCard
+          :label="t('credit.frozen')"
+          :value="formatCredit(reservedAmount)"
+          :detail="`${t('credit.remaining')} ${formatCredit(availableAmount)}`"
+          :hint="t('credit.frozenHint')"
+          icon="lock"
         />
         <StatCard
           :label="t('usage.activeTasks')"

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { resolveLocale, t } from '../i18n';
 import { buildLineChartModel } from '../utils/chartHelpers';
@@ -18,7 +18,9 @@ const props = defineProps({
 
 const hoverIndex = ref(null);
 const chartRef = ref(null);
+const svgBox = ref({ width: 0, height: 0 });
 const range = ref('week');
+let resizeObserver;
 
 const ranges = [
   { id: 'day', labelKey: 'dashboard.rangeDay' },
@@ -27,18 +29,33 @@ const ranges = [
 ];
 
 const model = computed(() => buildLineChartModel(props.taskItems, resolveLocale(), range.value));
+const drawBars = computed(() => props.variant === 'bar' || model.value.range === 'month');
+const stretchMonth = computed(() => props.variant !== 'bar' && model.value.range === 'month');
+const monthSpan = computed(() => {
+  const points = model.value.points;
+  if (model.value.range !== 'month' || points.length < 2) {
+    return '';
+  }
+  return `${points[0].label.compact} – ${points.at(-1).label.compact}`;
+});
 const marks = computed(() => {
   const points = model.value.points;
   const plot = model.value.plot;
-  if (props.variant !== 'bar' || !points.length) {
-    return points.map((point) => ({ ...point, anchorX: point.x }));
+  if (!drawBars.value || !points.length) {
+    return points.map((point) => ({ ...point, anchorX: point.x, isPeak: false }));
   }
   const slot = plot.width / points.length;
-  const barWidth = Math.max(slot * 0.54, 2);
+  const barWidth = Math.max(slot * (model.value.range === 'month' ? 0.62 : 0.54), 2);
+  let peakIndex = -1;
+  for (const point of points) {
+    if (point.value > 0 && (peakIndex < 0 || point.value >= points[peakIndex].value)) {
+      peakIndex = point.index;
+    }
+  }
   return points.map((point) => {
     const slotX = plot.left + point.index * slot;
     const barX = slotX + (slot - barWidth) / 2;
-    const barHeight = Math.max(plot.baseline - point.y, 0);
+    const barHeight = Math.max(plot.baseline - point.y, point.value > 0 ? 4 : 0);
     return {
       ...point,
       slotX,
@@ -48,6 +65,7 @@ const marks = computed(() => {
       barWidth,
       barHeight,
       anchorX: barX + barWidth / 2,
+      isPeak: point.index === peakIndex,
     };
   });
 });
@@ -65,6 +83,35 @@ const peakKey = computed(() =>
 const activePoint = computed(() =>
   hoverIndex.value == null ? null : marks.value[hoverIndex.value] ?? null,
 );
+function anchorPercent(anchorX) {
+  const { viewWidth, viewHeight } = model.value.plot;
+  const { width, height } = svgBox.value;
+  const fitted = width > 0 && height > 0 && !stretchMonth.value;
+  if (!fitted) {
+    return (anchorX / viewWidth) * 100;
+  }
+  const scale = Math.min(width / viewWidth, height / viewHeight);
+  const offsetX = (width - viewWidth * scale) / 2;
+  return ((offsetX + anchorX * scale) / width) * 100;
+}
+
+const xLabels = computed(() =>
+  marks.value
+    .filter((point) => point.showLabel)
+    .map((point) => ({
+      index: point.index,
+      label: point.label,
+      left: anchorPercent(point.anchorX),
+    })),
+);
+const tooltipStyle = computed(() => {
+  if (!activePoint.value) {
+    return null;
+  }
+  const left = Math.min(Math.max(anchorPercent(activePoint.value.anchorX), 8), 92);
+  const top = (activePoint.value.y / model.value.plot.viewHeight) * 100;
+  return { left: `${left}%`, top: `${top}%` };
+});
 
 function formatAverage(value) {
   return value >= 10 ? Math.round(value).toString() : value.toFixed(1);
@@ -98,10 +145,38 @@ function onPointerMove(event) {
 function onPointerLeave() {
   hoverIndex.value = null;
 }
+
+function measureSvg() {
+  const svg = chartRef.value;
+  if (!svg) {
+    return;
+  }
+  const rect = svg.getBoundingClientRect();
+  if (rect.width === svgBox.value.width && rect.height === svgBox.value.height) {
+    return;
+  }
+  svgBox.value = { width: rect.width, height: rect.height };
+}
+
+onMounted(() => {
+  measureSvg();
+  if (typeof ResizeObserver === 'undefined' || !chartRef.value) {
+    return;
+  }
+  resizeObserver = new ResizeObserver(() => measureSvg());
+  resizeObserver.observe(chartRef.value);
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+});
 </script>
 
 <template>
-  <article class="md-card em-chart-card em-usage-trend" :class="{ 'em-usage-trend--bar': variant === 'bar' }">
+  <article
+    class="md-card em-chart-card em-usage-trend"
+    :class="{ 'em-usage-trend--bar': variant === 'bar', 'em-usage-trend--month': stretchMonth }"
+  >
     <div class="em-chart-card__header">
       <div>
         <h2 class="em-section-title">
@@ -109,6 +184,7 @@ function onPointerLeave() {
         </h2>
         <p v-if="variant !== 'bar'" class="em-chart-card__summary">
           {{ t(summaryKey) }}
+          <span v-if="monthSpan"> · {{ monthSpan }}</span>
           <span v-if="model.isEstimated" class="em-chart-card__note">
             · {{ t('dashboard.usageTrendEstimated') }}
           </span>
@@ -166,12 +242,13 @@ function onPointerLeave() {
     </div>
 
     <div class="em-usage-trend__canvas">
+      <div class="em-line-chart__plot">
       <svg
         ref="chartRef"
         class="em-line-chart"
         :class="{ 'em-bar-chart': variant === 'bar' }"
         :viewBox="`0 0 ${model.plot.viewWidth} ${model.plot.viewHeight}`"
-        preserveAspectRatio="xMidYMid meet"
+        :preserveAspectRatio="stretchMonth ? 'none' : 'xMidYMid meet'"
         role="img"
         :aria-label="variant === 'bar' ? t('dashboard.taskActivity') : t('dashboard.usageTrend')"
         @mousemove="onPointerMove"
@@ -190,6 +267,7 @@ function onPointerLeave() {
 
         <text
           v-for="tick in model.yTicks"
+          v-show="!stretchMonth"
           :key="`ylabel-${tick.value}`"
           class="em-line-chart__ylabel"
           :x="model.plot.left - 8"
@@ -199,7 +277,7 @@ function onPointerLeave() {
         </text>
 
         <path
-          v-if="variant !== 'bar'"
+          v-if="!drawBars"
           class="em-line-chart__line"
           :d="model.linePath"
           fill="none"
@@ -207,7 +285,7 @@ function onPointerLeave() {
           stroke-width="2.3"
         />
 
-        <g v-if="variant === 'bar'">
+        <g v-if="drawBars">
           <g v-for="bar in marks" :key="`bar-${bar.index}`">
             <rect
               class="em-bar-chart__hit"
@@ -220,7 +298,10 @@ function onPointerLeave() {
             <rect
               v-if="bar.barHeight > 0"
               class="em-bar-chart__bar"
-              :class="{ 'em-bar-chart__bar--active': hoverIndex === bar.index }"
+              :class="{
+                'em-bar-chart__bar--active': hoverIndex === bar.index,
+                'em-bar-chart__bar--peak': bar.isPeak && hoverIndex !== bar.index,
+              }"
               :x="bar.barX"
               :y="bar.barY"
               :width="bar.barWidth"
@@ -246,15 +327,6 @@ function onPointerLeave() {
           />
         </g>
 
-        <g v-for="point in marks" v-show="point.showLabel" :key="`xlabel-${point.index}`">
-          <text class="em-line-chart__xlabel" :x="point.anchorX" :y="model.plot.baseline + 14">
-            {{ point.label.weekday }}
-          </text>
-          <text class="em-line-chart__xsub" :x="point.anchorX" :y="model.plot.baseline + 24">
-            {{ point.label.day }}
-          </text>
-        </g>
-
         <g v-if="activePoint" class="em-line-chart__tooltip">
           <line
             class="em-line-chart__crosshair"
@@ -264,6 +336,7 @@ function onPointerLeave() {
             :y2="model.plot.baseline"
           />
           <rect
+            v-if="!stretchMonth"
             class="em-line-chart__tooltip-box"
             :x="Math.min(Math.max(activePoint.anchorX - 42, model.plot.left), model.plot.left + model.plot.width - 84)"
             :y="Math.max(activePoint.y - 44, model.plot.top)"
@@ -272,6 +345,7 @@ function onPointerLeave() {
             rx="8"
           />
           <text
+            v-if="!stretchMonth"
             class="em-line-chart__tooltip-value"
             :x="Math.min(Math.max(activePoint.anchorX, model.plot.left + 42), model.plot.left + model.plot.width - 42)"
             :y="Math.max(activePoint.y - 26, model.plot.top + 14)"
@@ -279,6 +353,7 @@ function onPointerLeave() {
             {{ activePoint.value }} {{ t('dashboard.taskRuns') }}
           </text>
           <text
+            v-if="!stretchMonth"
             class="em-line-chart__tooltip-day"
             :x="Math.min(Math.max(activePoint.anchorX, model.plot.left + 42), model.plot.left + model.plot.width - 42)"
             :y="Math.max(activePoint.y - 14, model.plot.top + 26)"
@@ -287,6 +362,33 @@ function onPointerLeave() {
           </text>
         </g>
       </svg>
+      <div v-if="stretchMonth" class="em-line-chart__yaxis">
+        <span
+          v-for="tick in model.yTicks"
+          :key="`ytick-${tick.value}`"
+          class="em-line-chart__ytick"
+          :style="{
+            top: `${(tick.y / model.plot.viewHeight) * 100}%`,
+            left: `${(model.plot.left / model.plot.viewWidth) * 100}%`,
+          }"
+        >{{ tick.value }}</span>
+      </div>
+      <div v-if="stretchMonth && activePoint && tooltipStyle" class="em-line-chart__html-tooltip" :style="tooltipStyle">
+        <strong>{{ activePoint.value }} {{ t('dashboard.taskRuns') }}</strong>
+        <span>{{ activePoint.label.compact }}</span>
+      </div>
+      </div>
+      <div class="em-line-chart__xaxis">
+        <span
+          v-for="point in xLabels"
+          :key="`xlabel-${point.index}`"
+          class="em-line-chart__xtick"
+          :style="{ left: `${point.left}%` }"
+        >
+          <span class="em-line-chart__xlabel">{{ point.label.weekday }}</span>
+          <span v-if="point.label.day" class="em-line-chart__xsub">{{ point.label.day }}</span>
+        </span>
+      </div>
     </div>
   </article>
 </template>

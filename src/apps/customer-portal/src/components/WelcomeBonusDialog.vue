@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { dismissWelcomeBonus, welcomeBonusPending } from '../auth/welcomeBonus';
+import { dismissWelcomeBonus, rememberWelcomeBonusShown, welcomeBonusPending } from '../auth/welcomeBonus';
 import { t } from '../i18n';
 import StrokeIcon from './ui/StrokeIcon.vue';
 
@@ -29,6 +29,7 @@ watch(
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown);
   if (!open.value) return;
+  rememberWelcomeBonusShown();
   await nextTick();
   continueButton.value?.focus();
 });

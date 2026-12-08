@@ -2,7 +2,7 @@ const PLOT = {
   left: 44,
   right: 16,
   top: 16,
-  bottom: 36,
+  bottom: 8,
   width: 560,
   height: 240,
 };
@@ -133,8 +133,14 @@ export function buildTrendSeries(taskItems, range = 'week') {
 
 function formatBucketLabel(date, locale, range) {
   if (range === 'day') {
-    const hour = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-    return { weekday: hour, day: '', compact: hour };
+    const hour = date.toLocaleTimeString(locale, { hour: 'numeric' });
+    const exact = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    return { weekday: hour, day: '', compact: exact };
+  }
+  if (range === 'month') {
+    const month = date.toLocaleDateString(locale, { month: 'short' });
+    const dayNum = date.toLocaleDateString(locale, { day: 'numeric' });
+    return { weekday: dayNum, day: month, monthKey: month, compact: `${month} ${dayNum}` };
   }
   const weekday = date.toLocaleDateString(locale, { weekday: 'short' });
   const day = date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
@@ -142,9 +148,30 @@ function formatBucketLabel(date, locale, range) {
 }
 
 function labelStep(range) {
-  if (range === 'day') return 4;
-  if (range === 'month') return 5;
+  if (range === 'day') return 6;
   return 1;
+}
+
+function monthLabelIndexes(count) {
+  if (count <= 1) {
+    return new Set([0]);
+  }
+  const last = count - 1;
+  const indexes = new Set();
+  for (let tick = 0; tick < 5; tick += 1) {
+    indexes.add(Math.round((last * tick) / 4));
+  }
+  return indexes;
+}
+
+function showsAxisLabel(index, count, every) {
+  if (index % every === 0) {
+    return true;
+  }
+  if (index !== count - 1) {
+    return false;
+  }
+  return (count - 1) % every >= Math.ceil(every / 2);
 }
 
 function buildSmoothLinePath(points) {
@@ -182,6 +209,7 @@ export function buildLineChartModel(taskItems, locale = 'en', range = 'week') {
   const scale = buildYAxisScale(rawMax);
   const step = counts.length > 1 ? PLOT.width / (counts.length - 1) : 0;
   const every = labelStep(series.range);
+  const monthLabels = series.range === 'month' ? monthLabelIndexes(counts.length) : null;
 
   const points = counts.map((value, index) => {
     const x = PLOT.left + index * step;
@@ -193,10 +221,24 @@ export function buildLineChartModel(taskItems, locale = 'en', range = 'week') {
       y,
       value,
       index,
-      showLabel: index % every === 0 || index === counts.length - 1,
+      showLabel: monthLabels ? monthLabels.has(index) : showsAxisLabel(index, counts.length, every),
       label: formatBucketLabel(date, locale, series.range),
     };
   });
+
+  if (monthLabels) {
+    let shownMonth = '';
+    for (const point of points) {
+      if (!point.showLabel) {
+        continue;
+      }
+      if (point.label.monthKey === shownMonth) {
+        point.label = { ...point.label, day: '' };
+      } else {
+        shownMonth = point.label.monthKey;
+      }
+    }
+  }
 
   const total = counts.reduce((sum, count) => sum + count, 0);
   const peak = Math.max(...counts, 0);

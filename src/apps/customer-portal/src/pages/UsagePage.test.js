@@ -44,6 +44,11 @@ describe('UsagePage', () => {
     expect(wrapper.text()).toContain('cancel');
     expect(wrapper.text()).toContain('2026-07');
     expect(wrapper.text()).toContain('36%');
+    expect(wrapper.text()).toContain('Frozen');
+    expect(wrapper.text()).toContain('100 FIBON');
+    expect(wrapper.text()).toContain('Remaining 600 FIBON');
+    expect(wrapper.find('.stat-card__detail').text()).toBe('Remaining 600 FIBON');
+    expect(wrapper.text()).toContain('Held when a task is sent. Charged on success, returned if it fails.');
     expect(wrapper.find('svg.em-line-chart').exists()).toBe(true);
     expect(wrapper.findAll('.em-bar-list__fill--done, .em-bar-list__fill--running, .em-bar-list__fill--queued, .em-bar-list__fill--cancel')).toHaveLength(4);
   });

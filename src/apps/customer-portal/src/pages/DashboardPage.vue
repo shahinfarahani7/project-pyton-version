@@ -30,6 +30,12 @@ const successRate = computed(() => {
   }
   return `${Math.round((succeededCount.value / taskItems.value.length) * 1000) / 10}%`;
 });
+const failedRate = computed(() => {
+  if (!taskItems.value.length) {
+    return '—';
+  }
+  return `${Math.round((failedCount.value / taskItems.value.length) * 1000) / 10}%`;
+});
 
 const distribution = computed(() => {
   const buckets = {};
@@ -139,9 +145,9 @@ onMounted(() => {
         icon="check"
       />
       <StatCard
-        :label="t('dashboard.failedTasks')"
-        :value="formatNumber(failedCount)"
-        :hint="t('dashboard.loadedTasks')"
+        :label="t('dashboard.failedRate')"
+        :value="failedRate"
+        :hint="`${formatNumber(failedCount)} ${t('dashboard.loadedTasks')}`"
         icon="alert"
       />
       <StatCard

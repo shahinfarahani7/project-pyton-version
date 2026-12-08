@@ -86,6 +86,7 @@ async function renderApp(initialRoute = '/login') {
 afterEach(() => {
   resetSession();
   sessionStorage.clear();
+  localStorage.removeItem('edgemint.welcome-bonus.seen-accounts');
   document.body.classList.remove('fn-bonus-open');
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -134,9 +135,9 @@ function otpFetchMock({ rejectCode = null, expiresInSeconds = 120 } = {}) {
   });
 }
 
-async function submitEmailOtp(wrapper, code = '123456') {
+async function submitEmailOtp(wrapper, code = '123456', email = 'dev-user@edgemint.local') {
   await wrapper.get('[data-testid="login-method-otp"]').trigger('click');
-  await wrapper.get('[data-testid="login-email"]').setValue('dev-user@edgemint.local');
+  await wrapper.get('[data-testid="login-email"]').setValue(email);
   await wrapper.get('[data-testid="login-email-form"]').trigger('submit');
   await vi.waitFor(() => {
     expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);
@@ -175,6 +176,35 @@ describe('customer-portal shell', () => {
     expect(wrapper.find('[data-testid="welcome-bonus"]').exists()).toBe(false);
     expect(sessionStorage.getItem('edgemint.welcome-bonus')).toBe('seen');
     expect(document.body.classList.contains('fn-bonus-open')).toBe(false);
+    expect(localStorage.getItem('edgemint.welcome-bonus.seen-accounts')).toContain('dev-user@edgemint.local');
+  });
+
+  it('shows the welcome bonus only on the first sign-in for that account', async () => {
+    vi.stubGlobal('fetch', otpFetchMock());
+    const first = await renderApp('/login');
+    await submitEmailOtp(first.wrapper);
+    await vi.waitFor(() => {
+      expect(first.wrapper.find('[data-testid="welcome-bonus"]').exists()).toBe(true);
+    });
+    await first.wrapper.get('[data-testid="welcome-bonus-continue"]').trigger('click');
+    await session.logout();
+    first.wrapper.unmount();
+
+    const second = await renderApp('/login');
+    await submitEmailOtp(second.wrapper);
+    await vi.waitFor(() => {
+      expect(session.authenticated).toBe(true);
+    });
+    expect(second.wrapper.find('[data-testid="welcome-bonus"]').exists()).toBe(false);
+    await session.logout();
+    second.wrapper.unmount();
+
+    const other = await renderApp('/login');
+    await submitEmailOtp(other.wrapper, '123456', 'other@edgemint.local');
+    await vi.waitFor(() => {
+      expect(other.wrapper.find('[data-testid="welcome-bonus"]').exists()).toBe(true);
+    });
+    other.wrapper.unmount();
   });
 
   it('redirects authenticated users away from login after email OTP', async () => {
