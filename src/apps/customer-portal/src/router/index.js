@@ -9,6 +9,7 @@ import DashboardPage from '../pages/DashboardPage.vue';
 import FilesPage from '../pages/FilesPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
 import MorePage from '../pages/MorePage.vue';
+import SupportPage from '../pages/SupportPage.vue';
 import TaskChatPage from '../pages/TaskChatPage.vue';
 import TaskDetailPage from '../pages/TaskDetailPage.vue';
 import UsagePage from '../pages/UsagePage.vue';
@@ -48,6 +49,7 @@ const router = createRouter({
         { path: 'api-keys', name: 'api-keys', component: ApiKeysPage, meta: { titleKey: 'nav.apiKeys', hideBottomNav: true } },
         { path: 'wallet', redirect: { name: 'billing' } },
         { path: 'account', name: 'account', component: AccountPage, meta: { titleKey: 'nav.account', hideBottomNav: true } },
+        { path: 'support', name: 'support', component: SupportPage, meta: { titleKey: 'nav.support', hideBottomNav: true } },
       ],
     },
     {

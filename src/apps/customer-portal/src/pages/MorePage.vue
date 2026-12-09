@@ -22,6 +22,12 @@ const menuSections = [
       { name: 'account', labelKey: 'nav.account', icon: 'team', permission: null },
     ],
   },
+  {
+    titleKey: 'more.help',
+    items: [
+      { name: 'support', labelKey: 'nav.support', icon: 'mail', permission: null },
+    ],
+  },
 ];
 
 const visibleSections = menuSections

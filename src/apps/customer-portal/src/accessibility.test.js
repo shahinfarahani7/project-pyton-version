@@ -16,6 +16,7 @@ import DashboardPage from './pages/DashboardPage.vue';
 import FilesPage from './pages/FilesPage.vue';
 import LoginPage from './pages/LoginPage.vue';
 import MorePage from './pages/MorePage.vue';
+import SupportPage from './pages/SupportPage.vue';
 import TaskDetailPage from './pages/TaskDetailPage.vue';
 import TaskChatPage from './pages/TaskChatPage.vue';
 import UsagePage from './pages/UsagePage.vue';
@@ -97,6 +98,7 @@ function createTestRouter(initialRoute = '/login') {
           { path: 'api-keys', name: 'api-keys', component: ApiKeysPage },
           { path: 'wallet', redirect: { name: 'billing' } },
           { path: 'account', name: 'account', component: AccountPage },
+          { path: 'support', name: 'support', component: SupportPage },
         ],
       },
     ],

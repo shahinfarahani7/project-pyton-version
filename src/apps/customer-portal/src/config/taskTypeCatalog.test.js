@@ -26,6 +26,23 @@ describe('filterTaskTypeCategories', () => {
   it('keeps the label of a non-executable type for existing tasks', () => {
     expect(formatTaskType('image.remove_background', 'en')).toBe('Remove background');
   });
+
+  it('names offered task types without referring to a model', () => {
+    const labels = ['en', 'fa'].flatMap((locale) =>
+      filterTaskTypeCategories('', locale).flatMap((category) => [
+        locale === 'fa' ? category.labelFa : category.labelEn,
+        ...category.types.map((entry) => (locale === 'fa' ? entry.labelFa : entry.labelEn)),
+      ]),
+    );
+    expect(labels.length).toBeGreaterThan(10);
+    for (const label of labels) {
+      expect(label).not.toMatch(/gemma|qwen|\bmodel\b|مدل|\bLLM\b/i);
+    }
+    expect(formatTaskType('text.direct', 'en')).toBe('Free-form request');
+    expect(formatTaskType('text.direct', 'fa')).toBe('درخواست آزاد');
+    expect(listedValues('')).toContain('text.summarize');
+    expect(listedValues('')).toContain('document.ocr');
+  });
 });
 
 describe('resolveTaskTypeForIntake', () => {

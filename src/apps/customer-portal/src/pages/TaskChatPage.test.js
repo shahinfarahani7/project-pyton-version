@@ -49,6 +49,18 @@ describe('TaskChatPage', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('What would you like to work on?');
+    expect(wrapper.get('.em-chat-welcome__hints').text()).toContain('Documents');
+    expect(wrapper.get('.em-chat-welcome__hints').text()).toContain('Writing');
+    expect(wrapper.get('.em-chat-welcome__hints').text()).toContain('Analysis');
+    const morePanel = wrapper.get('.em-chat-welcome__more-panel');
+    expect(wrapper.get('.em-chat-welcome__more-btn').text()).toBe('More');
+    const hintRow = wrapper.get('.em-chat-welcome__hints').element;
+    expect(hintRow.lastElementChild.classList.contains('em-chat-welcome__more')).toBe(true);
+    expect(hintRow.firstElementChild.textContent).toContain('Documents');
+    expect(morePanel.text()).toContain('Text summarize');
+    expect(morePanel.text()).toContain('Document OCR');
+    expect(morePanel.text()).not.toContain('Remove background');
+    expect(morePanel.text()).not.toMatch(/gemma|qwen|\bmodel\b|مدل|\bLLM\b/i);
     expect(wrapper.text()).toContain('This task costs 40 FIBON');
     expect(wrapper.text()).toContain('1000 FIBON available');
     await wrapper.get('textarea').setValue('سلام');

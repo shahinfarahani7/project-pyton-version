@@ -35,6 +35,12 @@ const navGroups = [
       { name: 'files', labelKey: 'nav.files', icon: 'file', permission: 'customer.tasks:read' },
     ],
   },
+  {
+    labelKey: 'nav.groupHelp',
+    items: [
+      { name: 'support', labelKey: 'nav.support', icon: 'mail', permission: null },
+    ],
+  },
 ];
 
 const accountItem = { name: 'account', labelKey: 'nav.account', icon: 'team' };
@@ -47,6 +53,7 @@ const pageSubtitles = {
   'api-keys': 'shell.keysSubtitle',
   files: 'shell.filesSubtitle',
   account: 'shell.accountSubtitle',
+  support: 'shell.supportSubtitle',
   more: 'shell.moreSubtitle',
   'task-detail': 'shell.detailSubtitle',
 };

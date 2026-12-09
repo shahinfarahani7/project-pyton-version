@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { portalApi } from '../api/client';
 import { useSession } from '../auth/session';
@@ -34,6 +34,7 @@ const accountEmail = computed(() => String(profile.value?.email || '').trim());
 
 const step = ref('idle');
 const code = ref('');
+const otpInput = ref(null);
 const challengeId = ref('');
 const devCode = ref('');
 const resetToken = ref('');
@@ -48,6 +49,15 @@ const {
   arm: armCodeExpiry,
   clear: clearCodeExpiry,
 } = useCodeExpiry();
+
+watch(code, (value, previous) => {
+  if (value !== previous && error.value) error.value = '';
+});
+
+async function focusRejectedCode() {
+  await nextTick();
+  otpInput.value?.focusForCorrection();
+}
 
 function resetFields() {
   code.value = '';
@@ -89,9 +99,11 @@ async function confirmReset() {
   const value = code.value.trim();
   if (!/^\d{6}$/.test(value)) {
     error.value = t('login.invalidCode');
+    await focusRejectedCode();
     return;
   }
   submitting.value = true;
+  let rejected = false;
   try {
     const grant = await session.confirmPasswordReset({
       email: accountEmail.value,
@@ -104,10 +116,12 @@ async function confirmReset() {
     confirmPassword.value = '';
     step.value = 'password';
   } catch (err) {
+    rejected = true;
     error.value = err instanceof Error ? err.message : t('login.resetFailed');
   } finally {
     submitting.value = false;
   }
+  if (rejected) await focusRejectedCode();
 }
 
 async function completeReset() {
@@ -183,7 +197,7 @@ function startAgain() {
         </p>
         <label class="md-field">
           {{ t('login.otp') }}
-          <OtpCodeInput v-model="code" test-id="account-reset-otp" />
+          <OtpCodeInput ref="otpInput" v-model="code" test-id="account-reset-otp" />
         </label>
         <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
         <button type="submit" class="md-btn md-btn-filled" data-testid="account-reset-verify" :disabled="submitting || codeExpired">

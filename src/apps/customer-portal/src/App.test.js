@@ -12,6 +12,7 @@ import DashboardPage from './pages/DashboardPage.vue';
 import FilesPage from './pages/FilesPage.vue';
 import LoginPage from './pages/LoginPage.vue';
 import MorePage from './pages/MorePage.vue';
+import SupportPage from './pages/SupportPage.vue';
 import TaskDetailPage from './pages/TaskDetailPage.vue';
 import TaskChatPage from './pages/TaskChatPage.vue';
 import UsagePage from './pages/UsagePage.vue';
@@ -55,6 +56,7 @@ function createTestRouter(initialRoute = '/login') {
           { path: 'api-keys', name: 'api-keys', component: ApiKeysPage },
           { path: 'wallet', redirect: { name: 'billing' } },
           { path: 'account', name: 'account', component: AccountPage },
+          { path: 'support', name: 'support', component: SupportPage },
         ],
       },
     ],
@@ -407,7 +409,25 @@ describe('customer-portal shell', () => {
       expect(document.body.textContent).toContain('The code is invalid or expired.');
     });
     expect(session.authenticated).toBe(false);
-    expect(wrapper.find('[data-testid="login-otp"]').exists()).toBe(true);
+    const input = wrapper.get('[data-testid="login-otp"]');
+    expect(input.element.value).toBe('000000');
+    expect(document.activeElement).toBe(input.element);
+    expect(input.element.selectionStart).toBe(0);
+    expect(input.element.selectionEnd).toBe(6);
+
+    input.element.setSelectionRange(0, 0);
+    await input.trigger('keydown', { key: 'Backspace' });
+    expect(input.element.value).toBe('00000');
+    expect(wrapper.findAll('[data-testid="login-otp-cell"]').map((cell) => cell.text()).join('')).toBe('00000');
+    expect(document.body.textContent).not.toContain('The code is invalid or expired.');
+
+    input.element.value = '123456';
+    input.element.setSelectionRange(6, 6);
+    await input.trigger('input');
+    await wrapper.get('[data-testid="login-otp-form"]').trigger('submit');
+    await vi.waitFor(() => {
+      expect(session.authenticated).toBe(true);
+    });
   });
 
   it('asks for the password only after the emailed code is confirmed', async () => {

@@ -8,9 +8,14 @@ import BrandLockup from '../components/BrandLockup.vue';
 import StrokeIcon from '../components/ui/StrokeIcon.vue';
 import TaskSubmitForm from '../components/TaskSubmitForm.vue';
 import { useTaskEventStream } from '../composables/useTaskEventStream';
-import { mapTaskInputError } from '../config/taskTypeCatalog';
-import { t } from '../i18n';
-import { formatFibon, taskListTitle, taskStatusGroup } from '../utils/format';
+import {
+  categoryLabel,
+  filterTaskTypeCategories,
+  mapTaskInputError,
+  taskTypeLabel,
+} from '../config/taskTypeCatalog';
+import { resolveLocale, t } from '../i18n';
+import { formatFibon, formatTaskType, taskListTitle, taskStatusGroup } from '../utils/format';
 import { taskAwaitingResult, taskResultDownloadName, taskResultState } from '../utils/taskResult';
 import { trackEvent } from '../telemetry';
 
@@ -118,6 +123,8 @@ const visibleHistory = computed(() => {
   return sidebarTurns.value.filter((turn) => turnTitle(turn).toLowerCase().includes(query));
 });
 const selectedTurn = computed(() => turns.value.find((turn) => turn.localId === selectedId.value) ?? null);
+const locale = computed(() => resolveLocale());
+const offeredCategories = computed(() => filterTaskTypeCategories('', locale.value));
 
 async function selectTurn(turn) {
   selectedId.value = turn.localId;
@@ -499,6 +506,17 @@ onUnmounted(stopPoll);
             <span><StrokeIcon name="file" />{{ t('tasks.hintDocuments') }}</span>
             <span><StrokeIcon name="tasks" />{{ t('tasks.hintWriting') }}</span>
             <span><StrokeIcon name="chart" />{{ t('tasks.hintAnalysis') }}</span>
+            <div class="em-chat-welcome__more">
+              <button type="button" class="em-chat-welcome__more-btn">{{ t('tasks.moreTypes') }}</button>
+              <div class="em-chat-welcome__more-panel">
+                <div v-for="category in offeredCategories" :key="category.id" class="em-chat-welcome__more-group">
+                  <span class="em-chat-welcome__more-label">{{ categoryLabel(category, locale) }}</span>
+                  <ul>
+                    <li v-for="entry in category.types" :key="entry.value">{{ taskTypeLabel(entry, locale) }}</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -514,7 +532,7 @@ onUnmounted(stopPoll);
             <div class="em-chat__answer">
               <div class="em-chat__assistant-label">
                 <BrandLockup class="fn-logo--assistant" />
-                <span v-if="selectedTurn.task?.taskType" class="em-chat__assistant-type">{{ selectedTurn.task.taskType }}</span>
+                <span v-if="selectedTurn.task?.taskType" class="em-chat__assistant-type">{{ formatTaskType(selectedTurn.task.taskType, locale) }}</span>
               </div>
               <div
                 v-if="copyableAnswer(selectedTurn) || selectedTurn.error"

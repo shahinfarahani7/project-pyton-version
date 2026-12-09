@@ -72,8 +72,8 @@
         },
         {
           "value": "text.direct",
-          "labelEn": "Direct model prompt",
-          "labelFa": "ارسال مستقیم به مدل",
+          "labelEn": "Free-form request",
+          "labelFa": "درخواست آزاد",
           "inputMode": "document",
           "resourceEnvelopeRef": "TaskResourceEnvelope/text-summarize@1.0.0",
           "retryClass": "stronger_worker",
@@ -565,8 +565,8 @@
     },
     {
       "id": "llmValidation",
-      "labelEn": "LLM validation",
-      "labelFa": "اعتبارسنجی LLM",
+      "labelEn": "Result checks",
+      "labelFa": "بررسی نتیجه",
       "types": [
         {
           "value": "llm.summary_verification",

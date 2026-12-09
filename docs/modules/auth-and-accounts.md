@@ -54,6 +54,7 @@ Sign-up before 2026-12-01 (commit `08a6125` and earlier) took the password in st
 | `EDGEMINT_OTP_SMTP_PORT` | Optional override, 1–65535 |
 | `EDGEMINT_OTP_SMTP_USERNAME` / `_PASSWORD` | Login requires `starttls` or `ssl`; a password without a username is rejected |
 | `EDGEMINT_OTP_SMTP_FROM` | Must contain an address; default `EdgeMint <noreply@edgemint.local>` |
+| `EDGEMINT_SUPPORT_INBOX` | Inbox for the customer-portal support form. Default `support@fibonai.app`. Uses the SMTP settings above. A malformed value or missing SMTP server makes `POST /v1/support-messages` return `SUPPORT_EMAIL_UNAVAILABLE` |
 | `EDGEMINT_OTP_EXPOSE_DEV_CODE` | Default `false`. When `true` **and** environment is `development`/`test`, the code is returned as `devCode` and shown under the login form. Settings refuse `true` in `staging`/`production` (`OTP_DEV_CODE_EXPOSURE_FORBIDDEN`) |
 
 An invalid SMTP configuration is logged and the request still succeeds with `emailDispatched=false`. SMTP runs in a thread pool (`run_in_threadpool`), timeout 10 s.

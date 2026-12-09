@@ -276,4 +276,5 @@ export const portalApi = {
     }),
   invoices: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/invoices`),
   disputes: (workspaceId) => fetchJson(`/v1/workspaces/${workspaceId}/disputes`),
+  sendSupportMessage: (body) => fetchJson('/v1/support-messages', { method: 'POST', body }),
 };

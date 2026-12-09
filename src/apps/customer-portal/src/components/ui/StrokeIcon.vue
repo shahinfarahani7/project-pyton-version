@@ -21,6 +21,7 @@ const icons = {
   arrow: 'M4 12h15 M14 7l5 5-5 5',
   upload: 'M12 16V3 M7 8l5-5 5 5 M3 16v5h18v-5',
   download: 'M12 2v13 M7 10l5 5 5-5 M3 16v5h18v-5',
+  mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
 };
 
 defineProps({

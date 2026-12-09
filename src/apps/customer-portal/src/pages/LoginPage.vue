@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { authApi } from '../api/client';
@@ -17,6 +17,7 @@ const router = useRouter();
 const email = ref('');
 const password = ref('');
 const code = ref('');
+const otpInput = ref(null);
 const challengeId = ref('');
 const devCode = ref('');
 const method = ref('password');
@@ -34,6 +35,21 @@ const {
   arm: armCodeExpiry,
   clear: clearCodeExpiry,
 } = useCodeExpiry();
+
+watch(code, (value, previous) => {
+  if (value !== previous && error.value) error.value = '';
+});
+
+function otpControl() {
+  const target = otpInput.value;
+  if (Array.isArray(target)) return target.find(Boolean) ?? null;
+  return target;
+}
+
+async function focusRejectedCode() {
+  await nextTick();
+  otpControl()?.focusForCorrection();
+}
 
 function redirectTarget() {
   const redirect = router.currentRoute.value.query.redirect;
@@ -68,9 +84,11 @@ async function verifyCode() {
   const value = code.value.trim();
   if (!/^\d{6}$/.test(value)) {
     error.value = t('login.invalidCode');
+    await focusRejectedCode();
     return;
   }
   submitting.value = true;
+  let rejected = false;
   try {
     trackEvent('portal.login.otp.verify');
     await session.loginWithEmailOtp({
@@ -80,10 +98,12 @@ async function verifyCode() {
     });
     await router.replace(redirectTarget());
   } catch (err) {
+    rejected = true;
     error.value = err instanceof Error ? err.message : t('login.verifyFailed');
   } finally {
     submitting.value = false;
   }
+  if (rejected) await focusRejectedCode();
 }
 
 function changeEmail() {
@@ -169,9 +189,11 @@ async function confirmSignUp() {
   const value = code.value.trim();
   if (!/^\d{6}$/.test(value)) {
     error.value = t('login.invalidCode');
+    await focusRejectedCode();
     return;
   }
   submitting.value = true;
+  let rejected = false;
   try {
     trackEvent('portal.signup.confirm');
     const grant = await session.confirmSignUp({
@@ -185,10 +207,12 @@ async function confirmSignUp() {
     confirmPassword.value = '';
     step.value = 'signup-password';
   } catch (err) {
+    rejected = true;
     error.value = err instanceof Error ? err.message : t('login.signupFailed');
   } finally {
     submitting.value = false;
   }
+  if (rejected) await focusRejectedCode();
 }
 
 async function completeSignUp() {
@@ -246,9 +270,11 @@ async function confirmReset() {
   const value = code.value.trim();
   if (!/^\d{6}$/.test(value)) {
     error.value = t('login.invalidCode');
+    await focusRejectedCode();
     return;
   }
   submitting.value = true;
+  let rejected = false;
   try {
     trackEvent('portal.password_reset.confirm');
     const grant = await session.confirmPasswordReset({
@@ -262,10 +288,12 @@ async function confirmReset() {
     confirmPassword.value = '';
     step.value = 'reset-password';
   } catch (err) {
+    rejected = true;
     error.value = err instanceof Error ? err.message : t('login.resetFailed');
   } finally {
     submitting.value = false;
   }
+  if (rejected) await focusRejectedCode();
 }
 
 async function completeReset() {
@@ -384,7 +412,7 @@ async function signInWithPassword() {
           </p>
           <label class="md-field">
             {{ t('login.otp') }}
-            <OtpCodeInput v-model="code" test-id="login-signup-otp" />
+            <OtpCodeInput ref="otpInput" v-model="code" test-id="login-signup-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
           <button type="submit" class="md-btn md-btn-filled" data-testid="login-signup-verify" :disabled="submitting || codeExpired">
@@ -498,7 +526,7 @@ async function signInWithPassword() {
           </p>
           <label class="md-field">
             {{ t('login.otp') }}
-            <OtpCodeInput v-model="code" test-id="login-reset-otp" />
+            <OtpCodeInput ref="otpInput" v-model="code" test-id="login-reset-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
           <button type="submit" class="md-btn md-btn-filled" data-testid="login-reset-verify" :disabled="submitting || codeExpired">
@@ -673,7 +701,7 @@ async function signInWithPassword() {
           </p>
           <label class="md-field">
             {{ t('login.otp') }}
-            <OtpCodeInput v-model="code" test-id="login-otp" />
+            <OtpCodeInput ref="otpInput" v-model="code" test-id="login-otp" />
           </label>
           <p v-if="error" class="md-alert md-alert--error" role="alert">{{ error }}</p>
           <button type="submit" class="md-btn md-btn-filled" data-testid="login-verify" :disabled="submitting || codeExpired">

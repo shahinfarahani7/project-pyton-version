@@ -179,9 +179,13 @@ def reset_email_otp_challenges() -> None:
     )
 
 
+def is_email_address(value: str) -> bool:
+    return bool(value) and len(value) <= 254 and _EMAIL_RE.fullmatch(value) is not None
+
+
 def normalize_email(value: str) -> str:
     email = value.strip().lower()
-    if not email or len(email) > 254 or _EMAIL_RE.fullmatch(email) is None:
+    if not is_email_address(email):
         raise EmailOtpError("Enter a valid email address.", status=422)
     return email
 
@@ -234,7 +238,7 @@ def smtp_config_from_env(environ: Mapping[str, str], *, environment: str) -> Smt
     if username and security == "none":
         raise ValueError("SMTP login requires EDGEMINT_OTP_SMTP_SECURITY=starttls or ssl")
     sender = environ.get("EDGEMINT_OTP_SMTP_FROM", "").strip() or DEFAULT_OTP_SENDER
-    if _EMAIL_RE.fullmatch(parseaddr(sender)[1]) is None:
+    if not is_email_address(parseaddr(sender)[1]):
         raise ValueError("EDGEMINT_OTP_SMTP_FROM must contain an email address")
     return SmtpConfig(
         host=host,
@@ -374,10 +378,8 @@ def build_otp_message(
     return message
 
 
-def deliver_otp_email(
-    recipient: str, code: str, *, config: SmtpConfig, purpose: str = LOGIN_PURPOSE
-) -> None:
-    message = build_otp_message(recipient, code, sender=config.sender, purpose=purpose)
+def send_smtp_message(message: EmailMessage, *, config: SmtpConfig) -> None:
+    """Send one message with the same connection rules as sign-in codes."""
     smtp: smtplib.SMTP
     if config.security == "ssl":
         smtp = smtplib.SMTP_SSL(
@@ -394,6 +396,13 @@ def deliver_otp_email(
         if config.username:
             smtp.login(config.username, config.password)
         smtp.send_message(message)
+
+
+def deliver_otp_email(
+    recipient: str, code: str, *, config: SmtpConfig, purpose: str = LOGIN_PURPOSE
+) -> None:
+    message = build_otp_message(recipient, code, sender=config.sender, purpose=purpose)
+    send_smtp_message(message, config=config)
 
 
 def request_email_otp(

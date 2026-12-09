@@ -93,6 +93,11 @@ class DevCreateApiKeyRequest(BaseModel):
     allowedCidrs: list[str] = Field(default_factory=list, max_length=20)
 
 
+class SupportMessageRequest(BaseModel):
+    subject: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=4000)
+
+
 _API_KEY_HEADER = "X-EdgeMint-Key"
 
 
@@ -745,3 +750,54 @@ async def workspace_disputes(
 ) -> dict:
     _ensure_workspace_access(session, workspace_id)
     return fixtures.dev_disputes(workspace_id)
+
+
+def _support_profile(session: BrowserSessionRecord) -> dict[str, Any]:
+    profile = email_otp.profile_for_principal(session.principal_id)
+    if profile is not None:
+        return profile
+    if fixtures.is_dev_principal(session.principal_id):
+        return fixtures.dev_principal()
+    return {
+        "displayName": "Portal User",
+        "email": None,
+    }
+
+
+@router.post("/v1/support-messages", status_code=202)
+async def submit_support_message(
+    body: SupportMessageRequest,
+    session: BrowserSessionRecord = Depends(require_dev_portal_session),
+) -> dict[str, bool]:
+    from edgemint.dev.support_mail import (
+        CustomerSupportMessage,
+        SupportDeliveryError,
+        deliver_customer_support,
+        normalize_support_text,
+    )
+
+    try:
+        subject, message = normalize_support_text(body.subject, body.message)
+    except SupportDeliveryError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+    profile = _support_profile(session)
+    raw_email = profile.get("email")
+    request = CustomerSupportMessage(
+        subject=subject,
+        body=message,
+        customer_name=str(profile.get("displayName") or "Portal User"),
+        customer_email=raw_email if isinstance(raw_email, str) else None,
+        principal_id=str(session.principal_id),
+        workspace_id=str(session.workspace_id),
+    )
+    settings = get_settings()
+    try:
+        await asyncio.to_thread(
+            deliver_customer_support,
+            request,
+            environment=settings.environment,
+            principal_id=session.principal_id,
+        )
+    except SupportDeliveryError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+    return {"accepted": True}
