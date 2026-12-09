@@ -3,6 +3,8 @@ from pathlib import Path
 import yaml,json,sys,collections,re
 from jsonschema import Draft202012Validator
 ROOT=Path(__file__).resolve().parents[1]; DSL=ROOT/'dsl'; errors=[]; docs=[]
+if str(ROOT/'src'/'backend') not in sys.path:
+    sys.path.insert(0, str(ROOT/'src'/'backend'))
 for p in sorted(DSL.rglob('*.yaml')):
     if 'schemas' in p.parts: continue
     try:d=yaml.safe_load(p.read_text(encoding='utf-8'))

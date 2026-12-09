@@ -28,7 +28,7 @@ def test_has_permission_supports_namespace_wildcard() -> None:
 
 def test_operation_policies_cover_all_contracts() -> None:
     policies = load_operation_policies()
-    assert len(policies) == 143
+    assert len(policies) == 145
     assert "searchTasks" in policies
     assert isinstance(policies["searchTasks"], PermissionPolicy)
     assert policies["uploadWorkerAppEvents"].permissions == ("worker.health:write",)

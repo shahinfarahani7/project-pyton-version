@@ -17,9 +17,9 @@
 | 6 — Adaptive Execution | 14 | 14 | 0 | 0 |
 | 7 — Production Proof | 28 | 28 | 0 | 0 |
 | 8 — v2 Audit Integration | 31 | 31 | 0 | 0 |
-| 9 — Audit Remediation | 23 | 22 | 0 | 1 |
+| 9 — Audit Remediation | 24 | 22 | 1 | 1 |
 | **Total (Phase 0–7)** | **187** | **187** | **0** | **0** |
-| **Total (incl. Phase 8–9)** | **241** | **240** | **0** | **1** |
+| **Total (incl. Phase 8–9)** | **242** | **240** | **1** | **1** |
 
 ## Dependency notes
 
@@ -292,3 +292,4 @@
 - [x] **P9-PKG-G** — Model package: progress card stages, bytes, speed, time left; package events; backup exclusions — evidence: `src/apps/worker/lib/ui/tabs/worker_models_tab.dart`, `src/apps/worker/test/ui/model_package_progress_card_test.dart` (5 passed), `src/apps/worker/android/app/src/main/res/xml/data_extraction_rules.xml` (IMPLEMENTED_DEV_ONLY)
 - [ ] **P9-PKG-H** — Model package: physical-device acceptance with the 55-chunk reference package — BLOCKED: no device connected; runbook and prepared test `src/apps/worker/integration_test/model_package_device_test.dart` (NOT RUN), `docs/modules/model-package-delivery.md`
 - [x] **P9-PKG-I** — Model package: production Ed25519 key compiled in, v1 package published at `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`, worker app 5.0.15 (40115) built with the package path on; release signing pinned to the installed certificate (no silent new debug key) — evidence: `src/apps/worker/test/config/model_package_config_test.dart` (published signature verifies, one changed byte rejected), fixture `src/apps/worker/test/fixtures/model_package/production/gemma-4-e4b-it-v1.manifest.sig`, `src/apps/worker/android/app/build.gradle.kts` (`verifyReleaseSigningCertificate`), `docs/modules/model-package-delivery.md` sync log (IMPLEMENTED_DEV_ONLY; on-device install NOT_RUN)
+- [ ] **P9-CICD-A** — Stage CI/CD: PR master to stage, signed APK built on GitHub runners and published as a `stage-*` prerelease, server pull agent deploys backend and APK; CI `startup_failure` fixed (`supply-chain.yml` asked for `packages: write`) — in progress: `.github/workflows/stage.yml`, `deploy/stage/`, `docs/modules/stage-cicd.md`; first promotion NOT RUN (GitHub secrets pending)

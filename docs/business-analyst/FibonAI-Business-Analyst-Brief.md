@@ -6,8 +6,8 @@
 | **Audience** | Business analysts, product owners, compliance reviewers, partners |
 | **Product brand** | FibonAI (public) |
 | **Platform name (internal)** | EdgeMint |
-| **Version** | 1.1 |
-| **Date** | 2026-11-17 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-07 |
 | **Business model (white paper)** | [FibonAI-Business-Model.md](../business/FibonAI-Business-Model.md) — token credit, 3-phone consensus, no customer-facing prices |
 | **Source of truth for engineering conflicts** | [EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../EDGE-MINT-TARGET-ARCHITECTURE-v2.md), [production/canonical-decisions.yaml](../../production/canonical-decisions.yaml) |
 | **Companion (technical summary)** | [PROJECT-OVERVIEW.md](../PROJECT-OVERVIEW.md) |
@@ -21,7 +21,7 @@ This brief explains **what FibonAI is as a business**, **who uses it**, **how wo
 
 It does **not** replace legal terms, the full architecture specification, or signed production evidence.
 
-> **Two layers to keep apart.** The **business model** (from the white paper, see [FibonAI-Business-Model.md](../business/FibonAI-Business-Model.md)) uses free monthly task credit, token-backed credit and FibonAI token rewards, and **never shows prices to customers**. The **current build and frozen engineering docs** (GA1) still implement an internal EUR quote and EUR worker rewards with tokens disabled. Gaps are listed in §12 and in the business model's conflict table. Requirements for the token model need an architecture v3 revision and legal sign-off.
+> **Two layers to keep apart.** The **business model** (from the white paper, see [FibonAI-Business-Model.md](../business/FibonAI-Business-Model.md)) uses a free first month, then token-backed monthly credit and FibonAI token rewards, and **never shows prices to customers**. The **current build and frozen engineering docs** (GA1) still implement an internal EUR quote and EUR worker rewards with tokens disabled. Gaps are listed in §12 and in the business model's conflict table. Requirements for the token model need an architecture v3 revision and legal sign-off.
 
 ---
 
@@ -29,7 +29,7 @@ It does **not** replace legal terms, the full architecture specification, or sig
 
 FibonAI is a **decentralized AI execution network** with a distinctive model:
 
-1. Requesters get **free task requests every month**; after that they get **monthly credit with FibonAI tokens**. **No price is shown to customers** — only credits.
+1. New requesters get their **first month free** (API included); after that they get **monthly credit with FibonAI tokens**. **No price is shown to customers** — only credits.
 2. Each request gets a **quick assessment** of difficulty and time, then is sent to **at least 3 opted-in phones** (edge workers).
 3. The platform **compares the answers by consensus** and returns the agreed result. Phones that answered correctly earn **FibonAI tokens**.
 4. FibonAI keeps **no central store of confidential customer data**, and **every step is auditable** (assignments, validation, credits, rewards).
@@ -52,7 +52,7 @@ People and organizations need document, vision, and language AI (OCR, extraction
 
 | Value | How FibonAI delivers it |
 | --- | --- |
-| **Free to start** | Free task requests every month; launch offer of 1 month free with a free API |
+| **Free to start** | First month free with a free API; no ongoing monthly free allowance |
 | **Simple credit** | Customers see credits left and credits used (difficulty class × base task), never a price |
 | **Trusted results** | Every task is checked by at least 3 phones; only the consensus answer is returned |
 | **Privacy** | No central store of confidential data; minimal payloads; encrypted transfer |
@@ -74,7 +74,7 @@ Internal teams run routing, fraud review, reconciliation, worker support, billin
 | Stakeholder | Persona examples | Primary goals |
 | --- | --- | --- |
 | **Customer organization** | Finance ops, integration engineer, compliance officer | Submit work, manage credit, prove who ran what and where |
-| **Customer user (public)** | Person translating a text or editing a photo | Simple upload → result, within free monthly credit |
+| **Customer user (public)** | Person translating a text or editing a photo | Simple upload → result, free in the first month |
 | **Worker** | Android app user | Control when device works; earn tokens for correct tasks; understand rewards are not guaranteed |
 | **Operator** | Support, fraud, finance, SRE | Resolve failures, reconcile rewards, enforce policy |
 | **Treasury / governance** | Token holders above a threshold | Decide on burning, development, or reward support |
@@ -102,7 +102,7 @@ Aligned with [system-scope.md](../00-executive/system-scope.md) and canonical GA
 | Task catalog (OCR, docs, vision, NLP, etc.) | Yes | **56 catalog types**; not all have unique on-device handlers yet |
 | Worker app (Android-first) | Yes | Consent, earnings UI, gamification (no gambling mechanics) |
 | Edge-preferred routing + cloud fallback | Yes | Fallback must be recorded |
-| Customer credit (current build: EUR credits; business model: free monthly + token credit) | Yes | Integer units only; never shown as a price |
+| Customer credit (current build: EUR credits; business model: first month free, then token credit) | Yes | Integer units only; never shown as a price |
 | Worker rewards (current build: EUR off-chain; business model: FibonAI tokens) | Yes | Token rewards need architecture v3 + legal |
 | Operations console | Yes | Audit, fraud, reconciliation |
 | Public token sale / on-chain settlement | **No (GA1)** | Business model plans exchange listing; needs v3 + legal |
@@ -191,8 +191,8 @@ Full detail: [FibonAI-Business-Model.md](../business/FibonAI-Business-Model.md) 
 
 | Element | Business model | Current build (GA1, frozen docs) |
 | --- | --- | --- |
-| What the customer sees | **Credits only** — free requests left this month, credits a task uses. **No price** | EUR quote before run |
-| Free tier | A set number of free task requests per month; launch offer 1 month free + free API | — |
+| What the customer sees | **Credits only** — credits left, credits a task uses. **No price** | EUR quote before run |
+| Free offer | First month free + free API; no ongoing monthly free allowance | — |
 | Beyond free | Monthly credit (more or unlimited requests) via FibonAI token / account subscription | Prepaid EUR compute credits, Stripe Billing |
 | Credit per task | \(T = K \times T_{base}\) (difficulty class × base task) | PriceBook + quote modifiers |
 | Precision | Integer units; no floating point | Integer micro-EUR |
@@ -295,7 +295,7 @@ Treat customer-facing SLAs as **blocked** until production gate and agreed UAT s
 | **Lease / fence** | Exclusive right to execute; fence prevents stale workers overwriting results |
 | **Verification** | Platform decision that result meets quality/integrity rules |
 | **Cloud fallback** | Running on approved cloud when edge cannot meet policy/SLA |
-| **Task credit** | Customer allowance: free monthly requests plus token-backed monthly credit (current build: prepaid EUR balance) |
+| **Task credit** | Customer allowance: free first month, then token-backed monthly credit (current build: prepaid EUR balance) |
 | **Reward micros** | Current build only: worker payable EUR amount, not a token |
 | **Workspace** | Customer tenancy boundary for data and billing |
 | **Edge / worker** | Opted-in device executing signed models |
@@ -339,3 +339,4 @@ Full definitions: [glossary.md](../00-executive/glossary.md).
 | --- | --- | --- | --- |
 | 1.0 | 2026-10-28 | Prepared from PROJECT-OVERVIEW + canonical scope | Initial BA brief |
 | 1.1 | 2026-11-17 | Updated from the FibonAI white paper | No customer-facing prices; credit + token model; 3-worker consensus; BR-11…BR-13 |
+| 1.2 | 2026-12-07 | Product owner decision | Free offer is the first month only |

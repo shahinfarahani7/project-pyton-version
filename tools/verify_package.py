@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,10 +20,16 @@ EXCLUDED_DIRECTORY_NAMES = {
     ".dart_tool",
     ".terraform",
     ".tmp_e2e",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".gradle",
+    ".kotlin",
     "__pycache__",
     "node_modules",
     "build",
     "dist",
+    "coverage",
+    "htmlcov",
 }
 EXCLUDED_LOCAL_FILES = {".env", ".env.docker", "tmp-cookies.txt", "tmp_cookies.txt"}
 
@@ -34,6 +41,15 @@ def is_distributable(relative: str) -> bool:
     if parts[-1] in EXCLUDED_LOCAL_FILES or parts[-1].startswith(".tmp"):
         return False
     return not any(part in EXCLUDED_DIRECTORY_NAMES for part in parts[:-1])
+
+
+def repository_files() -> list[Path]:
+    output = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+    )
+    relatives = [item for item in output.decode("utf-8").split("\0") if item]
+    return [ROOT / relative for relative in relatives]
 
 
 def sha256_file(path: Path) -> str:
@@ -77,7 +93,7 @@ def main() -> int:
         if sha256_file(target)!=digest: errors.append(f"checksum mismatch:{relative}")
     actual={
         p.relative_to(ROOT).as_posix()
-        for p in ROOT.rglob("*")
+        for p in repository_files()
         if p.is_file() and p != CHECKSUMS and is_distributable(p.relative_to(ROOT).as_posix())
     }
     if set(listed)!=actual:

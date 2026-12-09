@@ -122,13 +122,80 @@
               },
               "type": "array"
             },
+            "permittedCloudRegions": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "prohibitedDestinations": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "regionEnforcement": {
+              "type": "boolean"
+            },
+            "requireDataOwnerProcessingConsent": {
               "type": "boolean"
             }
           },
           "required": [
             "allowedExecutionPolicies",
             "regionEnforcement"
+          ],
+          "type": "object"
+        },
+        "trustProfiles": {
+          "additionalProperties": false,
+          "properties": {
+            "cloud_provider": {
+              "additionalProperties": false,
+              "properties": {
+                "permittedRegions": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "requiresAttestation": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "requiresAttestation",
+                "permittedRegions"
+              ],
+              "type": "object"
+            },
+            "edge_worker": {
+              "additionalProperties": false,
+              "properties": {
+                "allowedDeviceStatuses": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "minimumTrustMilli": {
+                  "type": "integer"
+                },
+                "requiresAttestation": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "requiresAttestation",
+                "minimumTrustMilli",
+                "allowedDeviceStatuses"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "edge_worker",
+            "cloud_provider"
           ],
           "type": "object"
         },

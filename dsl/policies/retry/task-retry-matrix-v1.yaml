@@ -4,7 +4,7 @@ metadata:
   name: task-retry-matrix-v1
   version: 1.0.0
   status: active
-  description: Section 43/55 retry routing defaults for all 56 catalog task types
+  description: Section 43/55 retry routing defaults for all 59 catalog task types
   owners:
   - platform
   - ml
@@ -61,6 +61,11 @@ spec:
     executable: true
     qualityFailureRetryClass: stronger_worker
     maxAutomaticRetries: 2
+  - taskType: document.classify
+    retryClass: immediate_other_worker
+    executable: true
+    qualityFailureRetryClass: stronger_worker
+    maxAutomaticRetries: 2
   - taskType: document.extract
     retryClass: immediate_other_worker
     executable: true
@@ -68,6 +73,11 @@ spec:
     maxAutomaticRetries: 2
   - taskType: document.ocr
     retryClass: immediate_other_worker
+    executable: true
+    qualityFailureRetryClass: stronger_worker
+    maxAutomaticRetries: 2
+  - taskType: document.summarize
+    retryClass: stronger_worker
     executable: true
     qualityFailureRetryClass: stronger_worker
     maxAutomaticRetries: 2
@@ -281,6 +291,11 @@ spec:
     qualityFailureRetryClass: stronger_worker
     maxAutomaticRetries: 2
   - taskType: text.classify
+    retryClass: stronger_worker
+    executable: true
+    qualityFailureRetryClass: stronger_worker
+    maxAutomaticRetries: 2
+  - taskType: text.direct
     retryClass: stronger_worker
     executable: true
     qualityFailureRetryClass: stronger_worker

@@ -62,6 +62,9 @@ for path in root.rglob("Dockerfile"):
         image = line.strip().split()[1]
         if image.startswith("${") and image.endswith("}"):
             continue
+        # scratch is the empty rootfs pseudo-image; it has no registry digest to pin.
+        if image == "scratch":
+            continue
         if "@sha256:" not in image:
             errors.append(
                 f"{path.relative_to(root)}:FROM image is not digest-pinned or fail-closed variable:{image}"

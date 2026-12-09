@@ -1,0 +1,42 @@
+apiVersion: edgemint.io/v1
+kind: OperationContract
+metadata:
+  name: operation-getworkercalibrationprofile
+  version: 1.0.0
+  status: active
+  owners:
+  - platform
+  description: Normative implementation contract for getWorkerCalibrationProfile.
+spec:
+  operationId: getWorkerCalibrationProfile
+  api: worker
+  method: GET
+  path: /workers/{workerId}/calibration
+  summary: Get worker device calibration profile
+  classification: supporting_query
+  permissions:
+  - worker.registration:read
+  idempotency:
+    required: false
+    scope: not applicable to safe read; Request-Id is tracing only
+  tenantBoundary: organization/workspace for customer API; attested worker/device for worker API; MFA operator or mTLS service
+    identity for operations API
+  transaction:
+    mode: read_only
+    isolation: read_only_repeatable_read
+    writes: []
+    domainEvents: []
+    auditRequired: false
+  responseStatuses:
+  - '200'
+  - '401'
+  - '404'
+  useCaseRefs: []
+  errorCodes:
+  - AUTH_INVALID_CREDENTIAL
+  - TENANT_RESOURCE_NOT_FOUND
+  contractSources:
+    openapi: contracts/openapi/edgemint-worker-api.yaml::GET /workers/{workerId}/calibration
+    request: OpenAPI requestBody/parameters for getWorkerCalibrationProfile
+    response: OpenAPI responses for getWorkerCalibrationProfile
+    errors: dsl/catalog/errors/error-catalog-v2.yaml

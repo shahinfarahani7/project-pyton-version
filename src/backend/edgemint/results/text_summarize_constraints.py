@@ -207,6 +207,8 @@ def validate_summarize_data(
     if not isinstance(key_points, list):
         violations.append("keyPoints must be an array")
     else:
+        if len(key_points) == 0 and (constraints is None or constraints.key_point_count is None):
+            violations.append("keyPoints must contain at least one entry")
         seen: set[str] = set()
         for index, item in enumerate(key_points):
             if not isinstance(item, str):

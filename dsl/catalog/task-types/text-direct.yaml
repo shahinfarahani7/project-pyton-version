@@ -74,4 +74,10 @@ spec:
   defaultVerification: standard
   retention:
     inputHours: 24
-    resultHours: 24
+    resultDays: 1
+    workerTemporaryMinutes: 15
+  idempotencyScope: workspace+operation+key
+  editableAfterSubmit: false
+  safety:
+    contentPolicy: customer-acceptable-use-v1
+    humanReviewAllowed: true

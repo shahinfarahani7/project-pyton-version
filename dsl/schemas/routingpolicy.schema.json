@@ -447,6 +447,33 @@
             "evidenceValidation"
           ]
         },
+        "taskRunBudget": {
+          "additionalProperties": false,
+          "properties": {
+            "countersResetOnNewAttempt": {
+              "type": "boolean"
+            },
+            "maxAttempts": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxCloudFallbacks": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxTotalAssignments": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "maxAttempts",
+            "maxTotalAssignments",
+            "maxCloudFallbacks",
+            "countersResetOnNewAttempt"
+          ],
+          "type": "object"
+        },
         "queueSelection": {
           "type": "object"
         },
@@ -462,6 +489,7 @@
         "fencing",
         "score",
         "timeouts",
+        "taskRunBudget",
         "assignmentMode",
         "perTaskWorkerConfirmation",
         "workerOptInAuthority",

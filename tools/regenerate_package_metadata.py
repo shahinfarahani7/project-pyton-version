@@ -6,6 +6,7 @@ import collections
 import hashlib
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,10 +22,16 @@ EXCLUDED_DIRECTORY_NAMES = {
     ".dart_tool",
     ".terraform",
     ".tmp_e2e",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".gradle",
+    ".kotlin",
     "__pycache__",
     "node_modules",
     "build",
     "dist",
+    "coverage",
+    "htmlcov",
 }
 EXCLUDED_LOCAL_FILES = {".env", ".env.docker", "tmp-cookies.txt", "tmp_cookies.txt"}
 
@@ -56,11 +63,21 @@ def line_count(path: Path) -> int | None:
         return None
 
 
+def repository_files() -> list[Path]:
+    """Tracked files plus untracked files Git would add. Ignores local caches."""
+    output = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+    )
+    relatives = [item for item in output.decode("utf-8").split("\0") if item]
+    return [ROOT / relative for relative in relatives]
+
+
 def package_files(excluded: set[str]) -> list[Path]:
     return sorted(
         (
             path
-            for path in ROOT.rglob("*")
+            for path in repository_files()
             if path.is_file()
             and is_distributable(path.relative_to(ROOT).as_posix())
             and path.relative_to(ROOT).as_posix() not in excluded
@@ -71,14 +88,11 @@ def package_files(excluded: set[str]) -> list[Path]:
 
 def clean_generated_junk() -> None:
     for directory in list(ROOT.rglob("__pycache__")):
-        if directory.is_dir():
+        if directory.is_dir() and ".git" not in directory.parts:
             shutil.rmtree(directory)
     for file in list(ROOT.rglob("*.pyc")) + list(ROOT.rglob("*.pyo")) + list(ROOT.rglob("*.tsbuildinfo")):
-        file.unlink(missing_ok=True)
-    for pattern in ["node_modules", "src/apps/*/dist", ".terraform"]:
-        for directory in ROOT.glob(pattern):
-            if directory.is_dir():
-                shutil.rmtree(directory)
+        if ".git" not in file.parts:
+            file.unlink(missing_ok=True)
 
 
 def main() -> int:
@@ -110,9 +124,9 @@ def main() -> int:
         f"- Non-integrity content files: `{len(content)}`\n"
         f"- Text lines: `{text_lines}`\n"
         f"- Semantic vector lines: `{vector_lines}`\n"
-        "- OpenAPI operations and operation samples: `141`\n"
+        "- OpenAPI operations and operation samples: `145`\n"
         "- Typed CloudEvent contracts and examples: `186`\n"
-        "- Cursor operation execution units: `141`\n"
+        "- Cursor operation execution units: `145`\n"
         "- Cursor work packages: `27`\n"
         "- Canonical database: `PostgreSQL 18 only`\n"
         "- Canonical realtime transport: `Secure WebSocket only`\n"

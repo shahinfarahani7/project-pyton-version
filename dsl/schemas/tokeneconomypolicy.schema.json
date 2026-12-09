@@ -1,0 +1,263 @@
+{
+  "$id": "https://schemas.edgemint.example/v1/tokeneconomypolicy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "edgemint.io/v1"
+    },
+    "kind": {
+      "const": "TokenEconomyPolicy"
+    },
+    "metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        },
+        "owners": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "evaluation",
+            "active",
+            "deprecated",
+            "retired",
+            "blocked"
+          ],
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "status",
+        "owners"
+      ],
+      "type": "object"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "allocations": {
+          "additionalProperties": false,
+          "properties": {
+            "parentCompanyAndTokenHolders": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "participants": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "participants",
+            "parentCompanyAndTokenHolders"
+          ],
+          "type": "object"
+        },
+        "distributionBps": {
+          "additionalProperties": false,
+          "properties": {
+            "fullConsensusParticipantPool": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "fullConsensusTreasury": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "governanceRecycleParticipant": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "governanceRecycleTreasury": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "partialPairEachParticipant": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "partialPairTreasury": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "fullConsensusParticipantPool",
+            "fullConsensusTreasury",
+            "partialPairEachParticipant",
+            "partialPairTreasury",
+            "governanceRecycleParticipant",
+            "governanceRecycleTreasury"
+          ],
+          "type": "object"
+        },
+        "emission": {
+          "additionalProperties": false,
+          "properties": {
+            "exponentDenominator": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "exponentNumerator": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "model": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "series": {
+              "additionalProperties": false,
+              "properties": {
+                "firstTerm": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "secondTerm": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "firstTerm",
+                "secondTerm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "model",
+            "exponentNumerator",
+            "exponentDenominator",
+            "series"
+          ],
+          "type": "object"
+        },
+        "participation": {
+          "additionalProperties": false,
+          "properties": {
+            "minimumFreeStorageBytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "minimumRamBytes": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "minimumRamBytes",
+            "minimumFreeStorageBytes"
+          ],
+          "type": "object"
+        },
+        "requester": {
+          "additionalProperties": false,
+          "properties": {
+            "monthlyFreeRequestCap": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "monthlyFreeRequestCap"
+          ],
+          "type": "object"
+        },
+        "task": {
+          "additionalProperties": false,
+          "properties": {
+            "baseTaskAtomic": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "defaultDifficultyGrade": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "baseTaskAtomic",
+            "defaultDifficultyGrade"
+          ],
+          "type": "object"
+        },
+        "token": {
+          "additionalProperties": false,
+          "properties": {
+            "atomicUnitsPerToken": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxSupply": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "minting": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "symbol": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "symbol",
+            "maxSupply",
+            "atomicUnitsPerToken",
+            "minting"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "token",
+        "allocations",
+        "emission",
+        "distributionBps",
+        "participation",
+        "requester",
+        "task"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "EdgeMint TokenEconomyPolicy",
+  "type": "object"
+}

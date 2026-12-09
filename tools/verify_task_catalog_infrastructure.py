@@ -20,9 +20,9 @@ vision_consistency = (ROOT / "src/apps/worker/lib/validation/vision_consistency_
 vision_normalizer = (ROOT / "src/apps/worker/lib/validation/vision_output_normalizer.dart").read_text()
 
 checks = {
-    "catalog_has_56_unique_types": len(types) == len(values) == 56,
+    "catalog_has_59_unique_types": len(types) == len(values) == 59,
     "all_input_modes_known": {item["inputMode"] for item in types} <= {"text", "image", "document", "flex"},
-    "all_resource_envelope_refs_bound": len(types) == 56 and all(
+    "all_resource_envelope_refs_bound": len(types) == 59 and all(
         isinstance(item.get("resourceEnvelopeRef"), str) and item["resourceEnvelopeRef"].startswith("TaskResourceEnvelope/")
         for item in types
     ),

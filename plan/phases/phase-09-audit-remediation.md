@@ -1,6 +1,6 @@
 # Phase 9 — Audit Remediation (F01–F19)
 
-> **Authority:** [docs/EdgeMint-Repository-Audit-47608d5.md](../../docs/EdgeMint-Repository-Audit-47608d5.md)
+> **Authority:** [docs/archive/fa/EdgeMint-Repository-Audit-47608d5.md](../../docs/archive/fa/EdgeMint-Repository-Audit-47608d5.md)
 > **Last updated:** 2026-12-05
 
 ## Summary
@@ -291,6 +291,7 @@
 **Evidence:**
 - Commands (2026-12-06, `src/apps/worker`): `flutter test` → 905 passed, 2 skipped (flag-gated), 3 failed (the pre-existing three); package files with the package flag → 141 passed; `AGENTS.md` task/runtime gate → only the pre-existing summarize progress failure; `flutter analyze` → 126 issues, the same set as before the work (0 errors). Validators in an isolated copy: see `docs/modules/model-package-delivery.md` sync log.
 - Prepared, NOT RUN: `src/apps/worker/integration_test/model_package_device_test.dart`, `src/apps/worker/integration_test/support/serve_model_package.py`, runbook in `docs/modules/model-package-delivery.md`.
+- First production install (2026-12-07, phone `dev_H75XSEVFWTJY8AYX0AST98K2KH`, app 5.0.15, from `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`): `worker_app_events` shows `model.package.authenticated` and `model.package.resumed` (08:29:01 UTC), 55 `model.verify.passed`, then `model.package.verified` (catalog SHA-256), `model.package.activated`, `model.package.installed` and `model.ready` (08:37:42). Kill/reboot, memory and storage checks still NOT RUN.
 
 **Known gaps:** MDL-017 to MDL-021 with real kills and reboot, MDL-030 to MDL-032, MDL-041, MDL-042 on a device, decoder and process memory on the reference phone, storage use. (Production key and origin: closed in P9-PKG-I.)
 
@@ -309,3 +310,18 @@
 - Origin (via the office proxy): `manifest.json` byte-exact, no `Content-Encoding` with `Accept-Encoding: gzip, br`, strong `ETag`, `Content-Length`, 206 with matching bytes, 304 on `If-None-Match`, 416 past the end, 404 for the directory and a missing chunk; all 55 chunks re-hashed on the server against the manifest.
 
 **Known gaps:** on-device package install, kill/reboot recovery and memory (P9-PKG-H). The Docker APK build does not pass the package defines.
+
+### P9-CICD-A — Stage CI/CD
+
+**Status:** in_progress
+
+**Classification:** IMPLEMENTED_DEV_ONLY — workflow and agent written and statically checked; no GitHub run and no server deployment through them yet.
+
+**Scope:** `stage-release` workflow on push to `stage` (worker analyze and tests, signed APK, prerelease `stage-<sha>` with `stage-release.json`); systemd pull agent on the server that fast-forwards `/opt/edgemint`, rebuilds app services, publishes the APK and records the deployed commit. APK certificate `83da58af…47c5` checked in the workflow (keystore hash and `keytool`), in Gradle, with `apksigner`, and again by the agent. Fixed the `startup_failure` of every CI run: reusable `supply-chain.yml` requested `packages: write`, which `ci.yml` does not grant.
+
+**Evidence:**
+- `python3 tools/validate_ci_policy.py` → passed; YAML parse of `stage.yml` and `supply-chain.yml` → passed; `actionlint` NOT RUN (not installed).
+- `bash -n` and ShellCheck 0.10.0 on `deploy/stage/edgemint-stage-agent.sh` → passed; `--print-apk-cert /tmp/FibonAi-5.0.15-40115.apk` → `83da58af…47c5`; corrupted copy → exit 1.
+- Runbook: `docs/modules/stage-cicd.md`.
+
+**Known gaps:** GitHub secrets and branch protection are set by the repository owner; first promotion, agent run on the server and phone update over 5.0.15 NOT RUN.

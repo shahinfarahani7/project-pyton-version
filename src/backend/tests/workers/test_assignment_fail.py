@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
-
 from edgemint.building_blocks.eventing.transactional_outbox import OutboxEvent
 from edgemint.security.tokens import hash_session_token
 from edgemint.workers.assignments import AssignmentCommandService
@@ -19,14 +18,21 @@ from edgemint.workers.failure_codes import (
 
 
 class _MappingResult:
-    def __init__(self, row: dict[str, object] | None) -> None:
+    def __init__(self, row: dict[str, object] | None, *, scalar: object = True) -> None:
         self._row = row
+        self._scalar = scalar
 
     def mappings(self) -> _MappingResult:
         return self
 
     def first(self) -> dict[str, object] | None:
         return self._row
+
+    def scalar_one(self) -> object:
+        return self._scalar
+
+    def scalar_one_or_none(self) -> object | None:
+        return self._scalar
 
 
 def _running_row(*, fence: int = 7) -> dict[str, object]:

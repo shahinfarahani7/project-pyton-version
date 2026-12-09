@@ -359,18 +359,18 @@ def assert_invariants(report: ScenarioReport) -> None:
 
 def format_report(report: ScenarioReport) -> str:
     lines = [
-        "سناریو: 100 دستگاه آماده، 500 تسک",
-        f"تخصیص‌شده: {len(report.assignments)}",
-        f"مانده در صف: {len(report.queued)}",
+        "scenario: 100 ready devices, 500 tasks",
+        f"assigned: {len(report.assignments)}",
+        f"still queued: {len(report.queued)}",
         "",
-        "سطح | دستگاه | اجاره | سنگین",
+        "tier | devices | leases | heavy",
     ]
     for tier in ("T1", "T2", "T3", "T4"):
         group = [device for device in report.devices if device.tier == tier]
         leases = sum(len(device.leases) for device in group)
         heavy = sum(device.heavy_leases for device in group)
         lines.append(f"{tier} | {len(group)} | {leases} | {heavy}")
-    lines.extend(["", "تسک | کل | تخصیص | صف"])
+    lines.extend(["", "task | total | assigned | queue"])
     for runtime, count, *_rest in _TASK_PLAN:
         assigned = sum(1 for item in report.assignments if item.runtime == runtime)
         lines.append(f"{runtime} | {count} | {assigned} | {count - assigned}")
@@ -381,9 +381,9 @@ def format_report(report: ScenarioReport) -> str:
     lines.extend(
         [
             "",
-            f"بیشترین RAM اشغال‌شده: {busiest}% (سقف سناریو {_RAM_CEILING_PERCENT} درصد)",
-            "بودجهٔ CPU و RAM و سقف همزمانی سطح دستگاه رد نشده است.",
-            "تسک سنگین، بین گزینه‌های هم‌امتیاز، به سطح قوی‌تر رفته است.",
+            f"peak RAM occupancy: {busiest}% (scenario ceiling {_RAM_CEILING_PERCENT} percent)",
+            "CPU/RAM budgets and per-tier concurrency caps were respected.",
+            "Among equal scores, heavy tasks preferred the stronger tier.",
         ]
     )
     return "\n".join(lines)

@@ -4,8 +4,8 @@
   "useCaseScenarios": 120,
   "allScenarios": 215,
   "openApiOperations": 145,
-  "operationContracts": 143,
-  "sqlTables": 99,
+  "operationContracts": 145,
+  "sqlTables": 117,
   "rows": [
     {
       "requirement": "req-bill-001",
@@ -839,14 +839,6 @@
       ]
     },
     {
-      "operationId": "activateContributionBoost",
-      "api": "worker",
-      "method": "POST",
-      "path": "/worker-contribution/boosts",
-      "classification": "supporting_command",
-      "useCases": []
-    },
-    {
       "operationId": "activateEconomyKillSwitch",
       "api": "operations",
       "method": "POST",
@@ -1329,7 +1321,7 @@
       "api": "worker",
       "method": "GET",
       "path": "/policy/resource-contribution",
-      "classification": null,
+      "classification": "supporting_query",
       "useCases": []
     },
     {
@@ -1409,7 +1401,7 @@
       "api": "worker",
       "method": "GET",
       "path": "/workers/{workerId}/calibration",
-      "classification": null,
+      "classification": "supporting_query",
       "useCases": []
     },
     {
@@ -1463,6 +1455,14 @@
       "useCases": [
         "uc-003-invite-workspace-member"
       ]
+    },
+    {
+      "operationId": "linkWorkerAccount",
+      "api": "worker",
+      "method": "POST",
+      "path": "/worker/account-link",
+      "classification": "supporting_command",
+      "useCases": []
     },
     {
       "operationId": "listApiKeys",
@@ -2057,14 +2057,6 @@
       "useCases": []
     },
     {
-      "operationId": "syncWorkerContribution",
-      "api": "worker",
-      "method": "POST",
-      "path": "/worker-contribution:sync",
-      "classification": "supporting_command",
-      "useCases": []
-    },
-    {
       "operationId": "testWebhookEndpoint",
       "api": "public",
       "method": "POST",
@@ -2087,9 +2079,15 @@
       "path": "/workspaces/{workspaceId}",
       "classification": "supporting_command",
       "useCases": []
+    },
+    {
+      "operationId": "uploadWorkerAppEvents",
+      "api": "worker",
+      "method": "POST",
+      "path": "/workers/{workerId}/logs:batch",
+      "classification": "supporting_command",
+      "useCases": []
     }
   ],
-  "errors": [
-    "OperationContract/OpenAPI mismatch missing=['getResourceContributionPolicy', 'getWorkerCalibrationProfile'] extra=[]"
-  ]
+  "errors": []
 }

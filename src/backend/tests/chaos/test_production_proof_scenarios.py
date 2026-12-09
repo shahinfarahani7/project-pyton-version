@@ -87,7 +87,7 @@ def test_p7_chaos_20_workers_load_invariant() -> None:
 
 def test_p7_chaos_56_task_catalog_execution_matrix() -> None:
     reports = validate_catalog_sync()
-    assert len(reports) == 56
+    assert len(reports) == 59
     incomplete = [report for report in reports if report.executable and not report.contract_complete]
     assert incomplete == []
     golden = ROOT / "tools" / "validate_catalog_closure.py"

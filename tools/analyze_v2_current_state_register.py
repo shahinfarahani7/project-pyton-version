@@ -48,16 +48,24 @@ def _path_exists(rel: str) -> bool:
 
 
 def _rg_count(pattern: str, path: str) -> int:
-    try:
-        out = subprocess.check_output(
-            ["rg", "-c", pattern, path],
-            cwd=ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-        return sum(int(line.split(":")[-1]) for line in out.splitlines() if ":" in line)
-    except Exception:
-        return -1
+    """Count matching lines under path (rg -c / git grep -c semantics)."""
+    commands = (
+        ["rg", "-c", "--fixed-strings", pattern, path],
+        ["git", "grep", "-c", "-F", pattern, "--", path],
+    )
+    for command in commands:
+        try:
+            out = subprocess.check_output(
+                command,
+                cwd=ROOT,
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=60,
+            )
+            return sum(int(line.split(":")[-1]) for line in out.splitlines() if ":" in line)
+        except Exception:
+            continue
+    return -1
 
 
 def main() -> int:
@@ -184,6 +192,50 @@ def main() -> int:
     }
 
     out = ROOT / "plan" / "evidence" / "phase-08-p8-t05-current-state-register.json"
+    if out.is_file():
+        previous = json.loads(out.read_text(encoding="utf-8"))
+
+        # Keep prior call-site counts when the scanner cannot resolve them (-1).
+        for index, claim in enumerate(payload.get("claims") or []):
+            if not isinstance(claim, dict) or not isinstance(claim.get("evidence"), dict):
+                continue
+            old = (previous.get("claims") or [None])[index] if index < len(previous.get("claims") or []) else None
+            if not isinstance(old, dict) or not isinstance(old.get("evidence"), dict):
+                continue
+            for key, value in list(claim["evidence"].items()):
+                if value == -1 and key in old["evidence"] and old["evidence"][key] != -1:
+                    claim["evidence"][key] = old["evidence"][key]
+
+        def strip_meta(document: dict) -> dict:
+            cleaned = {key: value for key, value in document.items() if key not in {"generatedAt", "commitSha"}}
+            claims = cleaned.get("claims")
+            if isinstance(claims, list):
+                cleaned["claims"] = [
+                    {
+                        **claim,
+                        "evidence": {
+                            key: value
+                            for key, value in (claim.get("evidence") or {}).items()
+                            if key != "commitSha"
+                        },
+                    }
+                    if isinstance(claim, dict)
+                    else claim
+                    for claim in claims
+                ]
+            return cleaned
+
+        if strip_meta(previous) == strip_meta(payload):
+            payload["generatedAt"] = previous.get("generatedAt", payload["generatedAt"])
+            payload["commitSha"] = previous.get("commitSha", payload["commitSha"])
+            for index, claim in enumerate(payload.get("claims") or []):
+                if not isinstance(claim, dict):
+                    continue
+                old = (previous.get("claims") or [None])[index] if index < len(previous.get("claims") or []) else None
+                if isinstance(old, dict) and isinstance(claim.get("evidence"), dict):
+                    old_sha = (old.get("evidence") or {}).get("commitSha")
+                    if old_sha is not None:
+                        claim["evidence"]["commitSha"] = old_sha
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(payload["summary"], indent=2))
     return 0

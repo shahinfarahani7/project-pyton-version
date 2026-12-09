@@ -17,7 +17,7 @@ Adaptive profiles (30%/50%), device calibration in production loop, certified OC
 - **Objective:** Enforce 30% as default user-approved contribution (Sections 15, 64, 68).
 - **Impacted paths:** consent policy config, scheduler budgets, worker enforcer
 - **Acceptance criteria:** New workers default to 30%; documented in canonical decisions if needed.
-- **Evidence:** `plan/evidence/phase-06-p6-t01-30-percent-default-policy.json`; `production/canonical-decisions.yaml`; `tests/routing/test_adaptive_execution.py`
+- **Evidence:** `plan/evidence/phase-06-p6-t01-30-percent-default-policy.json`; `production/canonical-decisions.yaml`; `src/backend/tests/routing/test_adaptive_execution.py`
 - **Rollback:** N/A — policy value not architectural variant.
 
 ---
@@ -29,7 +29,7 @@ Adaptive profiles (30%/50%), device calibration in production loop, certified OC
 - **Objective:** 50% requires explicit opt-in; server stores consent level (Section 15).
 - **Impacted paths:** worker settings UI, backend consent API
 - **Acceptance criteria:** Cannot reach 50% without recorded opt-in event.
-- **Evidence:** `plan/evidence/phase-06-p6-t02-50-percent-opt-in-policy.json`; `database/sql/024_worker_contribution_opt_in_events.sql`; `tests/workers/test_consent_opt_in.py`
+- **Evidence:** `plan/evidence/phase-06-p6-t02-50-percent-opt-in-policy.json`; `database/sql/024_worker_contribution_opt_in_events.sql`; `src/backend/tests/workers/test_consent_opt_in.py`
 - **Rollback:** N/A.
 
 ---
@@ -41,7 +41,7 @@ Adaptive profiles (30%/50%), device calibration in production loop, certified OC
 - **Objective:** Calibration profiles updated from predicted vs observed telemetry (Sections 33–34).
 - **Impacted paths:** calibration service, telemetry ingestion
 - **Acceptance criteria:** At least one calibration update cycle demonstrated in test.
-- **Evidence:** `plan/evidence/phase-06-p6-t03-device-calibration-loop.json`; `calibration_feedback.py`; `tests/workers/test_calibration_feedback.py`
+- **Evidence:** `plan/evidence/phase-06-p6-t03-device-calibration-loop.json`; `calibration_feedback.py`; `src/backend/tests/workers/test_calibration_feedback.py`
 - **Rollback:** Freeze calibration updates.
 
 ---
@@ -53,7 +53,7 @@ Adaptive profiles (30%/50%), device calibration in production loop, certified OC
 - **Objective:** OCR may run concurrently with heavy inference only when certified (Section 30).
 - **Impacted paths:** exclusive groups, OCR scheduler rules
 - **Acceptance criteria:** Certification flag per device/profile; uncertified devices serialize.
-- **Evidence:** `plan/evidence/phase-06-p6-t04-certified-ocr-concurrency.json`; `routing/device_certification.py`; `tests/routing/test_adaptive_execution.py`
+- **Evidence:** `plan/evidence/phase-06-p6-t04-certified-ocr-concurrency.json`; `routing/device_certification.py`; `src/backend/tests/routing/test_adaptive_execution.py`
 - **Rollback:** Disable concurrent OCR globally.
 
 ---
@@ -77,7 +77,7 @@ Adaptive profiles (30%/50%), device calibration in production loop, certified OC
 - **Objective:** Cost/reservation estimates use calibration-adjusted prediction (Section 34).
 - **Impacted paths:** Task Cost Estimator, reservation ledger
 - **Acceptance criteria:** Predictions change when calibration updates; bounded delta.
-- **Evidence:** `plan/evidence/phase-06-p6-t06-dynamic-resource-prediction.json`; `routing/calibration.py`; `tests/routing/test_adaptive_execution.py`
+- **Evidence:** `plan/evidence/phase-06-p6-t06-dynamic-resource-prediction.json`; `routing/calibration.py`; `src/backend/tests/routing/test_adaptive_execution.py`
 - **Rollback:** Static estimates only.
 
 ---

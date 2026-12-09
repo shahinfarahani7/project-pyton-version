@@ -32,8 +32,8 @@ def test_t15_taxonomy_axes_overlap_is_documented() -> None:
     snapshot = build_catalog_reconciliation_snapshot()
     axes = snapshot.taxonomy_axes
     assert axes["flexAxis"] == 9
-    assert axes["uniqueTotal"] == 56
-    assert axes["qwenAxis"] + axes["flexAxis"] + axes["visionAxis"] > 56
+    assert axes["uniqueTotal"] == 59
+    assert axes["qwenAxis"] + axes["flexAxis"] + axes["visionAxis"] > 59
     assert "overlap" in snapshot.taxonomy_axis_overlap_note.lower()
 
 
@@ -60,7 +60,7 @@ def test_t15_queue_admission_rejects_unknown_task_type() -> None:
 
 def test_t15_catalog_closure_sync_still_complete() -> None:
     reports = validate_catalog_sync()
-    assert len(reports) == 56
+    assert len(reports) == 59
     incomplete = [report for report in reports if report.executable and not report.contract_complete]
     assert incomplete == []
 

@@ -1,7 +1,7 @@
 # Phase 8 — Architecture v2 Audit Integration
 
 > **Architecture ref:** Sections 72–77, extended §69, revised §65–70  
-> **Authority:** [EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md)  
+> **Authority:** [EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../../docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md)  
 > **Depends on:** Phase 7 complete (v1-plan scope)  
 > **Blocks:** v2 production closure (§69 additional items, §73 policy readiness)
 

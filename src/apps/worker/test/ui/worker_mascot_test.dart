@@ -69,6 +69,65 @@ void main() {
     });
   });
 
+  group('MascotFrameClock', () {
+    const frame = Duration(milliseconds: 42);
+    Duration ms(int value) => Duration(milliseconds: value);
+
+    test('plays frames at the clip rate when on time', () {
+      final clock = MascotFrameClock();
+      expect(clock.isDue(Duration.zero), isTrue);
+      clock.frameShown(Duration.zero, frame);
+      expect(clock.isDue(ms(41)), isFalse);
+      expect(clock.isDue(ms(42)), isTrue);
+    });
+
+    test('absorbs small delays without drifting', () {
+      final clock = MascotFrameClock()..frameShown(Duration.zero, frame);
+      clock.frameShown(ms(50), frame);
+      expect(clock.isDue(ms(83)), isFalse);
+      expect(clock.isDue(ms(84)), isTrue);
+    });
+
+    test('after a long stall it does not replay missed frames at refresh rate', () {
+      // Regression: the sleep loop raced after the app returned from background, because every
+      // missed frame was due at once and one was shown per vsync until the schedule caught up.
+      final clock = MascotFrameClock()..frameShown(Duration.zero, frame);
+      const resumed = Duration(minutes: 10);
+      var shown = 0;
+      for (var now = resumed; now < resumed + ms(420); now += ms(8)) {
+        if (clock.isDue(now)) {
+          clock.frameShown(now, frame);
+          shown++;
+        }
+      }
+      expect(shown, inInclusiveRange(9, 11), reason: '420 ms at 42 ms per frame, ticked at 120 Hz');
+    });
+
+    test('slow decoding slows the clip down instead of bursting afterwards', () {
+      final clock = MascotFrameClock();
+      var now = Duration.zero;
+      final gaps = <Duration>[];
+      var last = Duration.zero;
+      for (var i = 0; i < 20; i++) {
+        now += ms(70);
+        expect(clock.isDue(now), isTrue);
+        clock.frameShown(now, frame);
+        gaps.add(now - last);
+        last = now;
+      }
+      now += ms(8);
+      expect(clock.isDue(now), isFalse, reason: 'no catch-up burst once decoding is fast again');
+      expect(gaps.every((gap) => gap >= frame), isTrue);
+    });
+
+    test('reset starts a new clip from zero', () {
+      final clock = MascotFrameClock()..frameShown(ms(500), frame);
+      expect(clock.isDue(ms(10)), isFalse);
+      clock.reset();
+      expect(clock.isDue(Duration.zero), isTrue);
+    });
+  });
+
   group('WorkerMascotAnimation', () {
     String shownStill(WidgetTester tester) {
       final image = tester.widget<Image>(find.byType(Image));

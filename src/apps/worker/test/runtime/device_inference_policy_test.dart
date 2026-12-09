@@ -8,6 +8,7 @@ import 'package:edgemint_worker/runtime/gemma_generation_output_limit.dart';
 import 'package:edgemint_worker/runtime/long_form_execution_budget.dart';
 import 'package:edgemint_worker/runtime/model_admission_policy.dart';
 import 'package:edgemint_worker/runtime/model_selection_policy.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -496,6 +497,28 @@ void main() {
     );
     expect(chosen.selectedContextTokens, 4096);
     expect(chosen.hardMaxStages, 12);
+  });
+
+  test('production selection only evaluates shipped models', () {
+    final lines = <String>[];
+    final original = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) => lines.add(message ?? '');
+    addTearDown(() => debugPrint = original);
+
+    // Phone dev_H75X… on 2026-12-07: ~3.7 GB free, no benchmark yet. Every
+    // device snapshot used to log five rejections for the unshipped model.
+    final chosen = selection.select(
+      device: measured(availableRamMb: 3750),
+      request: const ModelSelectionRequest(taskType: 'text.direct'),
+    );
+    debugPrint = original;
+
+    expect(chosen.admitted, isTrue);
+    expect(chosen.selectedModelId, gemma.modelId);
+    expect(lines.where((l) => l.contains('model.admission.accepted')), isNotEmpty);
+    expect(lines.where((l) => l.contains('model.admission.rejected')), isEmpty);
+    expect(lines.where((l) => l.contains(larger.modelId)), isEmpty);
+    expect(InferenceModelCatalog.productionCandidates, [gemma]);
   });
 
   test('a larger model is rejected on LOW and admitted on HIGH when memory passes', () {

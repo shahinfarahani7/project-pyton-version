@@ -182,7 +182,7 @@ function createScreenUi() {
     ctx.fillText('document.ocr', 54, 592);
     ctx.fillStyle = '#9ea4ad';
     ctx.font = `400 18px ${UI_FONT}`;
-    ctx.fillText('invoice-0042.pdf · EU region', 54, 624);
+    ctx.fillText('invoice-0042.pdf · private', 54, 624);
     roundRectPath(ctx, 54, 660, W - 108, 12, 6);
     ctx.fillStyle = '#23272d';
     ctx.fill();

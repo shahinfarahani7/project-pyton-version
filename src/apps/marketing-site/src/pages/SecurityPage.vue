@@ -1,50 +1,92 @@
 <script setup>
-import CtaBand from '../components/CtaBand.vue';
-import SectionHeading from '../components/SectionHeading.vue';
+import { RouterLink } from 'vue-router';
+
+import EmFinalCta from '../components/EmFinalCta.vue';
+import EmPageHero from '../components/EmPageHero.vue';
 import { securityFeatures } from '../content/site.js';
+import '../home.css';
+import '../pages.css';
+
+const sees = ['The input needed for this one task', 'The task type and the model to run', 'A deadline to return the answer'];
+const neverSees = ['Your name, company, or workspace', 'Your other tasks or files', 'The other phones\u2019 answers'];
+
+const architecture = [
+  'PostgreSQL system of record',
+  'Transactional outbox',
+  'Signed webhooks',
+  'Retries & dead-letter queue',
+  'Row-level security',
+  'Signed, checked models',
+  '3-phone consensus',
+  'Recorded routing decisions',
+  'Credit reconciliation',
+];
 </script>
 
 <template>
-  <div class="page">
-    <section class="page-hero">
-      <div class="container container--narrow">
-        <p class="page-hero__eyebrow">Security</p>
-        <h1 class="page-hero__title">Production security by default</h1>
-        <p class="page-hero__lead">
-          FibonAI is designed for regulated workloads: tenant isolation, signed artifacts, durable audit logs, and
-          explicit — never silent — routing decisions.
-        </p>
+  <div class="em-home em-page">
+    <EmPageHero
+      align="center"
+      eyebrow="Security"
+      :lines="['Secure By Default.', 'Visible By Design.']"
+      lead="Tenant isolation, checked models, private inputs, and routing decisions that are recorded, never silent."
+    >
+      <RouterLink class="em-pill em-pill--solid" :to="{ name: 'contact' }">Contact security <span class="em-pill__chev">›</span></RouterLink>
+      <RouterLink class="em-pill em-pill--ghost" :to="{ name: 'legal', params: { slug: 'dpa' } }">Data processing <span class="em-pill__chev">›</span></RouterLink>
+      <template #below>
+        <div class="sec-shield" aria-hidden="true">
+          <span class="sec-shield__ring sec-shield__ring--3"><em>workspace</em></span>
+          <span class="sec-shield__ring sec-shield__ring--2"><em>consensus</em></span>
+          <span class="sec-shield__ring sec-shield__ring--1"><em>model check</em></span>
+          <span class="sec-shield__core">⛨</span>
+        </div>
+      </template>
+    </EmPageHero>
+
+    <section v-reveal class="em-section">
+      <div class="container">
+        <p class="em-eyebrow">Privacy</p>
+        <h2 class="em-title">What A Phone<br />Actually Sees.</h2>
+        <div class="sec-compare">
+          <div class="sec-compare__col sec-compare__col--sees">
+            <h3>A worker phone sees</h3>
+            <ul><li v-for="item in sees" :key="item">{{ item }}</li></ul>
+          </div>
+          <div class="sec-compare__col sec-compare__col--never">
+            <h3>A worker phone never sees</h3>
+            <ul><li v-for="item in neverSees" :key="item">{{ item }}</li></ul>
+          </div>
+        </div>
+        <p class="sec-compare__note">Temporary inputs are deleted from the phone within 15 minutes.</p>
       </div>
     </section>
 
-    <section class="section">
+    <section v-reveal class="em-section">
       <div class="container">
-        <div class="card-grid card-grid--2">
-          <article v-for="item in securityFeatures" :key="item.title" class="feature-card feature-card--tall">
-            <h2>{{ item.title }}</h2>
+        <p class="em-eyebrow">Controls</p>
+        <h2 class="em-title">Six Layers,<br />All On By Default.</h2>
+        <div class="sec-bento">
+          <article v-for="(item, index) in securityFeatures" :key="item.title" class="em-card sec-bento__cell" :class="`sec-bento__cell--${index}`" v-reveal="index * 60">
+            <span class="sec-bento__glyph" aria-hidden="true">{{ item.glyph }}</span>
+            <h3>{{ item.title }}</h3>
             <p>{{ item.body }}</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section section--alt">
-      <div class="container container--narrow prose">
-        <SectionHeading title="Architecture highlights" align="left" />
-        <ul class="check-list">
-          <li>PostgreSQL 18 as the single system of record — transactional outbox/inbox for events</li>
-          <li>Secure WebSocket relay with acknowledgement, replay, and dead-letter queues</li>
-          <li>OIDC/PKCE for customer and operations portals</li>
-          <li>Device-bound keys and platform attestation for worker enrollment</li>
-          <li>Progressive canary releases with automatic rollback on SLO breach</li>
-          <li>Fraud, reconciliation, and emergency controls in the operations console</li>
+    <section v-reveal class="em-section em-section--tight">
+      <div class="container">
+        <p class="em-eyebrow">Under the hood</p>
+        <ul class="sec-arch" aria-label="Architecture highlights">
+          <li v-for="item in architecture" :key="item">{{ item }}</li>
         </ul>
       </div>
     </section>
 
-    <CtaBand
-      title="Security questionnaire?"
-      body="Contact our team for architecture diagrams, DPA materials, and penetration test summaries under NDA."
+    <EmFinalCta
+      title="Security Questionnaire?"
+      lead="Contact our team for architecture details and data processing materials."
       cta-label="Contact security"
     />
   </div>

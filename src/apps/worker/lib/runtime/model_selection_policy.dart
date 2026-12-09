@@ -146,7 +146,10 @@ abstract final class InferenceModelCatalog {
     peakEstimatedMemoryByContextMb: {2048: 5200, 4096: 6400},
   );
 
-  static const productionCandidates = [gemma4E4bGpu, futureLarger];
+  /// Only shipped models. Every device snapshot re-runs admission for each
+  /// candidate and logs the result, so an unshipped model would be rejected
+  /// (and reported as MODEL_ADMISSION_REJECTED) every few seconds.
+  static const productionCandidates = [gemma4E4bGpu];
 }
 
 class ModelSelectionPolicy {
