@@ -592,6 +592,38 @@ def update_dev_task_execution(
     return updated
 
 
+_TERMINAL_PORTAL_LIFECYCLE = frozenset(
+    {"succeeded", "completed", "failed", "cancelled", "canceled", "expired"}
+)
+
+
+def mark_dev_task_running(task_id: str) -> bool:
+    """Show a submitted task as running once a worker is executing it.
+
+    Returns False when the portal has no such task. A finished task stays
+    finished, and a task that is already running does not emit another event.
+    """
+    task = dev_task_by_id(task_id)
+    if task is None:
+        return False
+    status = str(task.get("lifecycleStatus") or "").lower()
+    if status in _TERMINAL_PORTAL_LIFECYCLE or status == "running":
+        return True
+    return update_dev_task_execution(
+        task_id,
+        lifecycle_status="running",
+        execution_status="running",
+    )
+
+
+def sync_portal_tasks_running_from_workers() -> None:
+    """Reflect tasks a worker is already executing as running in the portal."""
+    from edgemint.dev.assignment_bridge import fetch_running_task_ids_from_worker
+
+    for task_id in fetch_running_task_ids_from_worker():
+        mark_dev_task_running(task_id)
+
+
 def dev_webhooks(workspace_id: UUID) -> dict[str, Any]:
     if workspace_id == DEV_WORKSPACE_PRIMARY:
         items = [

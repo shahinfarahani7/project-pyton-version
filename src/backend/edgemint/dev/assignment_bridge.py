@@ -61,6 +61,40 @@ def fetch_open_assignment_task_ids_from_worker() -> set[str]:
     return set(task_ids_with_open_dev_assignments())
 
 
+def running_task_ids_from_deliveries(deliveries: Any) -> set[str]:
+    """Task ids a worker has claimed and has not finished."""
+    if not isinstance(deliveries, dict):
+        return set()
+    running: set[str] = set()
+    for task_id, rows in deliveries.items():
+        if not isinstance(rows, list):
+            continue
+        if any(isinstance(row, dict) and row.get("state") == "running" for row in rows):
+            running.add(str(task_id))
+    return running
+
+
+def fetch_running_task_ids_from_worker() -> set[str]:
+    """Ask worker-registry which portal tasks a phone is executing.
+
+    Docker injects an HTTP proxy that turns this internal call into a 404,
+    so the client ignores that proxy.
+    """
+    url = f"{_WORKER_REGISTRY}/internal/dev/assignments"
+    try:
+        with httpx.Client(timeout=1.0, trust_env=False) as client:
+            response = client.get(url)
+            response.raise_for_status()
+            body = response.json()
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError):
+        from edgemint.dev.worker_assignments import delivery_ledger
+
+        return running_task_ids_from_deliveries(delivery_ledger())
+    if not isinstance(body, dict):
+        return set()
+    return running_task_ids_from_deliveries(body.get("deliveries"))
+
+
 def fetch_pending_assignments_from_worker() -> list[dict[str, Any]]:
     """Return assignments still queued on worker-registry (survives api-gateway restart)."""
     url = f"{_WORKER_REGISTRY}/internal/dev/assignments"

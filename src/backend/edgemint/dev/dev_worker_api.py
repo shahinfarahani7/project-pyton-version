@@ -183,6 +183,16 @@ async def report_worker_task_failure(task_id: str, payload: DevTaskFailureReques
         raise HTTPException(404, "TASK_NOT_FOUND")
 
 
+@router.post("/internal/dev/tasks/{task_id}/running", status_code=204)
+async def report_worker_task_running(task_id: str) -> None:
+    """Mark a portal task running when a worker has taken it or started it."""
+    if not _dev_enabled():
+        raise HTTPException(503, "DEV_WORKER_API_DISABLED")
+    if fixtures.mark_dev_task_running(task_id):
+        return
+    raise HTTPException(404, "TASK_NOT_FOUND")
+
+
 @router.post("/internal/dev/tasks/{task_id}/ensure-input", status_code=204)
 async def ensure_worker_task_input(task_id: str, payload: DevEnsureTaskInputRequest) -> None:
     if not _dev_enabled():

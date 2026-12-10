@@ -742,6 +742,7 @@ if _dev_worker_assignments_enabled():
             return Response(status_code=204)
         task_id = assignment.get("taskId") or assignment["assignmentId"]
         await _ensure_task_input(task_id, assignment["taskType"])
+        await _notify_portal_task_running(task_id)
         return JSONResponse(assignment, status_code=200)
 
     @app.post("/assignments/{assignment_id}:started", tags=["dev-assignments"])
@@ -750,7 +751,8 @@ if _dev_worker_assignments_enabled():
         token: WorkerBearerToken,
         idempotency_key: str = Header(alias="Idempotency-Key"),
     ) -> JSONResponse:
-        _ = (assignment_id, token, idempotency_key)
+        _ = (token, idempotency_key)
+        await _notify_portal_task_running(assignment_id)
         return JSONResponse(
             dev_worker_assignments.command_receipt("devAssignmentStarted"),
             status_code=200,
@@ -821,6 +823,21 @@ if _dev_worker_assignments_enabled():
         errorCode: str = "WORKER_EXECUTION_FAILED"
         retryable: bool = True
         diagnostics: dict | None = None
+
+    async def _notify_portal_task_running(task_id: str) -> None:
+        """Tell api-gateway to show this task as running. Portal state lives there."""
+        try:
+            async with httpx.AsyncClient(timeout=3.0, trust_env=False) as client:
+                response = await client.post(
+                    f"{_API_GATEWAY}/internal/dev/tasks/{task_id}/running",
+                )
+                if response.status_code < 300:
+                    return
+        except httpx.HTTPError:
+            pass
+        from edgemint.dev import fixtures
+
+        fixtures.mark_dev_task_running(task_id)
 
     async def _notify_portal_task_failed(task_id: str, error_code: str) -> None:
         try:

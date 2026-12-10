@@ -2224,8 +2224,17 @@ html[lang="fa"] .em-drawer--open .em-drawer__panel {
 
 .em-task-cancel-btn {
   min-height: 2rem;
-  padding: 0.25rem 0.65rem;
+  margin-top: 0.35rem;
+  padding: 9px 13px;
   color: var(--md-error);
+  background: color-mix(in srgb, var(--md-error) 14%, #101216);
+  border: 1px solid color-mix(in srgb, var(--md-error) 55%, transparent);
+}
+
+.em-task-cancel-btn:hover:not(:disabled) {
+  color: var(--md-error);
+  background: color-mix(in srgb, var(--md-error) 24%, #101216);
+  border-color: var(--md-error);
 }
 
 .em-task-cancel-btn:disabled {

@@ -589,7 +589,7 @@ onUnmounted(stopPoll);
               <button
                 v-if="canCancel(selectedTurn)"
                 type="button"
-                class="md-btn md-btn-text em-task-cancel-btn"
+                class="md-btn md-btn-outlined em-task-cancel-btn"
                 :disabled="cancellingTaskId === selectedTurn.task.id"
                 @click="cancelTurn(selectedTurn)"
               >

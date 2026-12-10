@@ -386,6 +386,7 @@ async def list_task_types(
 @router.get("/v1/workspaces/{workspace_id}/tasks")
 async def list_tasks(workspace_id: UUID, request: Request, response: Response) -> dict:
     await _authorize_task_workspace(request, response, workspace_id, write=False)
+    await asyncio.to_thread(fixtures.sync_portal_tasks_running_from_workers)
     return task_type_catalog.enrich_task_list(fixtures.dev_tasks(workspace_id))
 
 
@@ -501,6 +502,7 @@ async def _create_task_body(request: Request, workspace_id: UUID) -> dict:
 @router.get("/v1/workspaces/{workspace_id}/tasks/{task_id}")
 async def get_task(workspace_id: UUID, task_id: str, request: Request, response: Response) -> dict:
     await _authorize_task_workspace(request, response, workspace_id, write=False)
+    await asyncio.to_thread(fixtures.sync_portal_tasks_running_from_workers)
     task = fixtures.dev_task(workspace_id, task_id)
     if task is None:
         raise HTTPException(404, "TASK_NOT_FOUND")
