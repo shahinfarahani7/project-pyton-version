@@ -394,6 +394,12 @@ class WorkerAppController extends ChangeNotifier {
 
   double appUpdateProgress = 0;
 
+  /// Bytes of the APK already stored, including a resumed partial file.
+  int appUpdateBytesDone = 0;
+
+  /// Published APK size. Zero until a download starts.
+  int appUpdateBytesTotal = 0;
+
   String? appUpdateError;
 
   String? appUpdateNotice;
@@ -1637,6 +1643,8 @@ class WorkerAppController extends ChangeNotifier {
         appUpdatePhase = WorkerAppUpdatePhase.available;
         appUpdateError = null;
         appUpdateProgress = 0;
+        appUpdateBytesDone = 0;
+        appUpdateBytesTotal = 0;
       }
       if (decision.model == null) {
         _clearModelUpdateOffer();
@@ -1671,6 +1679,8 @@ class WorkerAppController extends ChangeNotifier {
     _appUpdateInFlight = true;
     appUpdatePhase = WorkerAppUpdatePhase.downloading;
     appUpdateProgress = 0;
+    appUpdateBytesDone = 0;
+    appUpdateBytesTotal = release.sizeBytes;
     appUpdateError = null;
     appUpdateNotice = null;
     notifyListeners();
@@ -1686,6 +1696,7 @@ class WorkerAppController extends ChangeNotifier {
       final directory = Directory('$root${Platform.pathSeparator}app-updates');
       final savedBytes = await savedWorkerAppUpdateBytes(directory);
       if (savedBytes > 0 && savedBytes < release.sizeBytes && !_disposed) {
+        appUpdateBytesDone = savedBytes;
         appUpdateProgress = savedBytes / release.sizeBytes;
         notifyListeners();
       }
@@ -1696,6 +1707,7 @@ class WorkerAppController extends ChangeNotifier {
       final File file;
       if (cached != null) {
         file = cached;
+        appUpdateBytesDone = release.sizeBytes;
         appUpdateProgress = 1;
         notifyListeners();
       } else {
@@ -1704,16 +1716,18 @@ class WorkerAppController extends ChangeNotifier {
           release: release,
           destinationDirectory: directory,
           client: _http,
-          onProgress: (progress) {
+          onProgress: (written, total) {
             if (_disposed) {
               return;
             }
-            final percent = (progress * 100).floor();
-            if (percent == lastPercent) {
+            final percent = total <= 0 ? 0 : (written * 100 ~/ total);
+            if (percent == lastPercent && written != total) {
               return;
             }
             lastPercent = percent;
-            appUpdateProgress = progress;
+            appUpdateBytesDone = written;
+            appUpdateBytesTotal = total;
+            appUpdateProgress = total <= 0 ? 0 : written / total;
             notifyListeners();
           },
         );
@@ -1722,6 +1736,8 @@ class WorkerAppController extends ChangeNotifier {
         return;
       }
       appUpdatePhase = WorkerAppUpdatePhase.installing;
+      appUpdateBytesDone = release.sizeBytes;
+      appUpdateBytesTotal = release.sizeBytes;
       appUpdateProgress = 1;
       notifyListeners();
       final prompt = await _platform.installDownloadedApk(file.path);
@@ -1861,6 +1877,8 @@ class WorkerAppController extends ChangeNotifier {
     appUpdateMandatory = false;
     appUpdateFromPlay = false;
     appUpdateProgress = 0;
+    appUpdateBytesDone = 0;
+    appUpdateBytesTotal = 0;
     appUpdateError = null;
     appUpdateNotice = null;
     _awaitingInstallPermission = false;
@@ -4159,6 +4177,8 @@ class WorkerAppController extends ChangeNotifier {
     appUpdatePhase = WorkerAppUpdatePhase.available;
     appUpdateError = null;
     appUpdateProgress = 0;
+    appUpdateBytesDone = 0;
+    appUpdateBytesTotal = 0;
     appUpdateNotice = null;
   }
 

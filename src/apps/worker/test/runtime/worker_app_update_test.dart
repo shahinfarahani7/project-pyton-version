@@ -353,7 +353,22 @@ void main() {
     expect(controller.appUpdateMandatory, isTrue);
     expect(controller.blocksAppUntilUpdate, isTrue);
 
+    final progress = <(int, int, double)>[];
+    controller.addListener(() {
+      if (controller.appUpdatePhase != WorkerAppUpdatePhase.downloading) {
+        return;
+      }
+      progress.add((
+        controller.appUpdateBytesDone,
+        controller.appUpdateBytesTotal,
+        controller.appUpdateProgress,
+      ));
+    });
+
     await controller.installOfferedAppUpdate();
+    expect(progress, isNotEmpty);
+    expect(progress.first.$2, bytes.length);
+    expect(progress.last, (bytes.length, bytes.length, 1));
     expect(platform.installedApkPath, endsWith('worker-update.apk'));
     expect(controller.appUpdatePhase, WorkerAppUpdatePhase.available);
     expect(controller.appUpdateError, isNull);
@@ -365,6 +380,83 @@ void main() {
       await File(platform.installedApkPath!).readAsBytes(),
       bytes,
     );
+  });
+
+  test('app update download publishes received bytes and percent', () async {
+    final bytes = List<int>.generate(4000, (index) => index % 251);
+    final digest = sha256.convert(bytes).toString();
+    final dir = await Directory.systemTemp.createTemp('worker-app-update-progress');
+    addTearDown(() async {
+      if (dir.existsSync()) {
+        await dir.delete(recursive: true);
+      }
+    });
+    final catalog = utf8.encode(
+      jsonEncode({
+        'versionName': '5.1.0',
+        'versionCode': 40200,
+        'downloadPath': '/worker-app/release/apk',
+        'sha256': digest,
+        'sizeBytes': bytes.length,
+        'mandatory': true,
+      }),
+    );
+    final client = MockClient.streaming((request, _) async {
+      if (request.url.path == '/worker-app/release') {
+        return http.StreamedResponse(
+          Stream<List<int>>.value(catalog),
+          200,
+          contentLength: catalog.length,
+        );
+      }
+      if (request.url.path == '/worker-app/release/apk') {
+        return http.StreamedResponse(
+          Stream<List<int>>.fromIterable([
+            bytes.sublist(0, 1000),
+            bytes.sublist(1000, 2500),
+            bytes.sublist(2500),
+          ]),
+          200,
+          contentLength: bytes.length,
+        );
+      }
+      return http.StreamedResponse(
+        Stream<List<int>>.value(utf8.encode('missing')),
+        404,
+      );
+    });
+    addTearDown(client.close);
+    final controller = WorkerAppController(
+      config: WorkerConfig(baseUrl: Uri.parse('http://127.0.0.1:8081')),
+      httpClient: client,
+      platform: NoopWorkerRuntimeChannel(
+        installedAppVersion: installed,
+        storePath: dir.path,
+      ),
+      encryptedStore: InMemoryEncryptedStore(),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.refreshAppUpdate();
+    final seen = <(int, int, double)>[];
+    controller.addListener(() {
+      if (controller.appUpdatePhase != WorkerAppUpdatePhase.downloading) {
+        return;
+      }
+      seen.add((
+        controller.appUpdateBytesDone,
+        controller.appUpdateBytesTotal,
+        controller.appUpdateProgress,
+      ));
+    });
+
+    await controller.installOfferedAppUpdate();
+    expect(seen, [
+      (0, 4000, 0),
+      (1000, 4000, 0.25),
+      (2500, 4000, 0.625),
+      (4000, 4000, 1),
+    ]);
   });
 
   test('a failed install keeps the apk and the installed version removes it', () async {

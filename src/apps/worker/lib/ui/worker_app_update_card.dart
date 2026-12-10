@@ -19,6 +19,9 @@ class WorkerAppUpdateCard extends StatelessWidget {
     final busy =
         phase == WorkerAppUpdatePhase.downloading ||
         phase == WorkerAppUpdatePhase.installing;
+    final downloadAmount = phase == WorkerAppUpdatePhase.downloading
+        ? _appUpdateDownloadAmount(controller)
+        : null;
     final title = switch (phase) {
       WorkerAppUpdatePhase.downloading =>
         'Downloading update ${(controller.appUpdateProgress * 100).toStringAsFixed(0)}%',
@@ -110,7 +113,7 @@ class WorkerAppUpdateCard extends StatelessWidget {
                 style: const TextStyle(color: WorkerColors.onSurfaceVariant),
               ),
             ],
-            if (busy)
+            if (busy) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: ClipRRect(
@@ -125,6 +128,15 @@ class WorkerAppUpdateCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (downloadAmount != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    downloadAmount,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+            ],
             if (!busy)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -144,3 +156,16 @@ class WorkerAppUpdateCard extends StatelessWidget {
     );
   }
 }
+
+/// Same whole-megabyte amount as the model download card.
+String? _appUpdateDownloadAmount(WorkerAppController controller) {
+  final total = controller.appUpdateBytesTotal;
+  if (total <= 0) {
+    return null;
+  }
+  final done = controller.appUpdateBytesDone.clamp(0, total);
+  final amount = '${_megabytes(done)} of ${_megabytes(total)} MB';
+  return amount;
+}
+
+String _megabytes(int bytes) => (bytes / 1000000).round().toString();

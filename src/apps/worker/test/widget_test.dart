@@ -176,13 +176,17 @@ void main() {
     expect(find.text('Version 9.9.9'), findsOneWidget);
     expect(find.text('Faster mission startup'), findsOneWidget);
     expect(find.text('Update app'), findsOneWidget);
+    expect(find.textContaining('MB'), findsNothing);
 
     controller.appUpdatePhase = WorkerAppUpdatePhase.downloading;
     controller.appUpdateProgress = 0.4;
+    controller.appUpdateBytesDone = 18000000;
+    controller.appUpdateBytesTotal = 45000000;
     controller.notifyListeners();
     await tester.pump();
 
     expect(find.text('Downloading update 40%'), findsOneWidget);
+    expect(find.text('18 of 45 MB'), findsOneWidget);
     expect(find.text('Update app'), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
 

@@ -383,7 +383,7 @@ Future<File> downloadWorkerAppRelease({
   required WorkerAppRelease release,
   required Directory destinationDirectory,
   required http.Client client,
-  void Function(double progress)? onProgress,
+  void Function(int bytesWritten, int bytesTotal)? onProgress,
 }) async {
   final uri = workerAppReleaseDownloadUri(config: config, release: release);
   await destinationDirectory.create(recursive: true);
@@ -461,7 +461,7 @@ Future<File> downloadWorkerAppRelease({
       }
       await output.writeFrom(chunk);
       written += chunk.length;
-      onProgress?.call(written / release.sizeBytes);
+      onProgress?.call(written, release.sizeBytes);
     }
     await output.flush();
     await output.close();
