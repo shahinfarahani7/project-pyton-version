@@ -562,6 +562,25 @@ async def create_operations_handoff(request: Request) -> OperationsHandoffRespon
     return OperationsHandoffResponse(handoffCode=code, expiresInSeconds=expires_in, role=role)
 
 
+@app.get("/auth/sessions/current", response_model=SessionResponse, tags=["auth"])
+async def current_browser_session(request: Request, response: Response) -> SessionResponse:
+    """Return the cookie session so a portal refresh can stay signed in."""
+    from edgemint.dev.email_otp import email_for_principal, role_for_principal
+    from edgemint.dev.portal_api import require_dev_portal_session
+
+    record = await require_dev_portal_session(request, response)
+    email = email_for_principal(record.principal_id)
+    admin_role = await _operations_admin_role(email)
+    return SessionResponse(
+        sessionPublicId=record.public_id,
+        workspaceId=record.workspace_id,
+        authorizationGeneration=record.authorization_generation,
+        expiresAt=record.absolute_expires_at,
+        role=role_for_principal(record.principal_id),
+        operationsAdmin=admin_role is not None,
+    )
+
+
 @app.post("/auth/sessions/renew", response_model=SessionResponse, tags=["auth"])
 async def renew_browser_session(request: Request, response: Response) -> SessionResponse:
     """Slide a worker sign-in to a fresh month. The customer portal does not call this."""

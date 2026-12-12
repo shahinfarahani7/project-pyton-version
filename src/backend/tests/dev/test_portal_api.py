@@ -164,6 +164,60 @@ def test_api_key_rate_limit_blocks_the_next_request(monkeypatch: pytest.MonkeyPa
         fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, other["id"])
 
 
+def test_current_session_rejects_a_missing_cookie(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from edgemint.dev import email_otp, portal_api
+
+    async def skip_hydrate() -> None:
+        return None
+
+    monkeypatch.setattr(email_otp, "hydrate_local_accounts", skip_hydrate)
+    monkeypatch.setattr(
+        portal_api,
+        "get_settings",
+        lambda: SimpleNamespace(environment="test", worker_session_ttl_seconds=3600),
+    )
+    response = TestClient(api_gateway.app).get("/auth/sessions/current")
+    assert response.status_code == 401
+
+
+def test_current_session_returns_the_cookie_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from edgemint.dev import portal_api
+    from edgemint.security.tokens import BrowserSessionRecord
+
+    record = BrowserSessionRecord(
+        session_id=UUID(int=1),
+        public_id="ses_current",
+        principal_id=fixtures.DEV_PRINCIPAL_ID,
+        workspace_id=fixtures.DEV_WORKSPACE_PRIMARY,
+        authorization_generation=3,
+        risk_state="clear",
+        revoked=False,
+        absolute_expires_at=datetime.now(UTC) + timedelta(hours=1),
+        idle_expires_at=datetime.now(UTC) + timedelta(minutes=30),
+    )
+
+    async def fake_require(_request: object, _response: object) -> BrowserSessionRecord:
+        return record
+
+    async def not_an_admin(_email: str | None) -> None:
+        return None
+
+    monkeypatch.setattr(portal_api, "require_dev_portal_session", fake_require)
+    monkeypatch.setattr(api_gateway, "_operations_admin_role", not_an_admin)
+    response = TestClient(api_gateway.app).get("/auth/sessions/current")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["sessionPublicId"] == "ses_current"
+    assert body["workspaceId"] == str(fixtures.DEV_WORKSPACE_PRIMARY)
+    assert body["authorizationGeneration"] == 3
+    assert body["role"] == "customer"
+    assert body["operationsAdmin"] is False
+
+
 @requires_postgres
 def test_dev_portal_routes_require_session(gateway_client: TestClient) -> None:
     response = gateway_client.get("/v1/workspaces")
@@ -181,6 +235,10 @@ def test_dev_portal_lists_workspace_data(gateway_client: TestClient) -> None:
         },
     )
     assert login.status_code == 200, login.text
+    current = gateway_client.get("/auth/sessions/current")
+    assert current.status_code == 200, current.text
+    assert current.json()["sessionPublicId"] == login.json()["sessionPublicId"]
+    assert current.json()["workspaceId"] == login.json()["workspaceId"]
 
     workspaces = gateway_client.get("/v1/workspaces")
     assert workspaces.status_code == 200
