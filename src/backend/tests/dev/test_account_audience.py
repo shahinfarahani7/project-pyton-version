@@ -105,6 +105,31 @@ def test_customer_portal_accepts_a_portal_session(gateway: dict[str, Any]) -> No
     assert response.json()["paidAvailableFibonAtomic"] == 0
 
 
+def test_admin_handoff_uses_the_development_admin_when_the_admin_tables_fail(
+    gateway: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sign-in already treats a failed admin-table query as the env admin list. Handoff must too."""
+    from edgemint.dev.fixtures import DEV_PRINCIPAL_ID, DEV_WORKSPACE_PRIMARY
+    from edgemint.operations import portal_admin
+
+    monkeypatch.setattr(
+        api_gateway,
+        "settings",
+        Settings(_env_file=None, environment="development", jwt_signing_secret="x" * 32),
+    )
+    gateway["record"] = _record(DEV_PRINCIPAL_ID, DEV_WORKSPACE_PRIMARY, "portal")
+
+    async def broken_admin_tables(*_args: object, **_kwargs: object) -> str:
+        raise RuntimeError("undefined table public.operations_admin_revocations")
+
+    monkeypatch.setattr(portal_admin, "resolve_admin_role", broken_admin_tables)
+    response = _client().post("/auth/operations-handoff")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["role"] == "operator.approver"
+    assert body["handoffCode"]
+
+
 def test_admin_handoff_rejects_an_app_account(gateway: dict[str, Any]) -> None:
     identity = email_otp.register_local_account("phone-admin@example.com", "phone-password", audience="app")
     gateway["record"] = _record(identity.principal_id, identity.workspace_id, "app")

@@ -4145,6 +4145,8 @@ class WorkerAppController extends ChangeNotifier {
         state == AppLifecycleState.detached) {
       unawaited(WorkerEventRecorder.instance?.persistNow());
     }
+    // paused is the screen turning off. The assignment loop keeps polling.
+    // The foreground service holds the CPU and Wi-Fi until the screen is back.
     if (state == AppLifecycleState.resumed && !_disposed) {
       unawaited(refreshDeviceNetwork());
       if (isDeviceOffline) {
@@ -4153,6 +4155,7 @@ class WorkerAppController extends ChangeNotifier {
       if (available) {
         // Android may have stopped the watch service. Bring it back while
         // the activity is allowed to start a foreground service.
+        unawaited(_platform.allowExecutionWhileLocked());
         unawaited(_platform.startAssignmentWatch());
       }
       _kickAssignmentLoopIfStalled();

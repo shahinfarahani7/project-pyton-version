@@ -538,7 +538,6 @@ async def create_operations_handoff(request: Request) -> OperationsHandoffRespon
     from edgemint.operations.admin_handoff import issue_admin_handoff
 
     await hydrate_local_accounts()
-    from edgemint.operations.portal_admin import resolve_admin_role
 
     session_token = BrowserSessionStore.read_session_cookie(
         request.cookies, environment=settings.environment
@@ -555,7 +554,9 @@ async def create_operations_handoff(request: Request) -> OperationsHandoffRespon
                 ACCOUNT_AUDIENCE_MISMATCH, status=403, detail="app accounts cannot open the admin panel"
             )
         email = email_for_principal(record.principal_id)
-        role = await resolve_admin_role(connection, settings, email) if email else None
+    # Same decision as sign-in. A failed admin-table query must not 500 after the
+    # portal already told this account it may open the console.
+    role = await _operations_admin_role(email)
     if email is None or role is None:
         raise_auth_error("AUTH_SCOPE_REQUIRED", status=403, detail="not an operations admin")
     code, expires_in = issue_admin_handoff(email=email, role=role, settings=settings)

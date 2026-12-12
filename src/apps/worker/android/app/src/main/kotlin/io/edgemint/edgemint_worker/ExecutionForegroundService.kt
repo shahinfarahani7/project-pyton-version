@@ -5,11 +5,16 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -21,9 +26,26 @@ import androidx.lifecycle.LifecycleOwner
 
 class ExecutionForegroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var enteredForeground = false
     private var stopping = false
+    private var screenReceiverRegistered = false
     private var shownAssignmentId = "unknown"
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val refreshLocks = Runnable {
+        if (!stopping) {
+            holdExecutionLocks(forceRefresh = true)
+        }
+    }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (!ScreenOffExecution.isScreenOff(intent?.action) || stopping) {
+                return
+            }
+            Log.i(TAG, "Screen off; continuing the current task")
+            holdForScreenOff()
+        }
+    }
 
     val isStopping: Boolean
         get() = stopping
@@ -36,21 +58,27 @@ class ExecutionForegroundService : Service() {
         ensureChannel()
         // Meet the system deadline before any later command work.
         enterForeground(waitingNotification())
+        if (!stopping) {
+            registerScreenOffReceiver()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = notificationFor(intent)
+        startQueued = false
+        val delivered = pendingIntent ?: intent
+        pendingIntent = null
+        val notification = notificationFor(delivered)
         if (!enterForeground(notification)) {
             return START_NOT_STICKY
         }
         if (
             stopRequested ||
-            ExecutionForegroundCommands.shouldStopAfterForeground(intent?.action, watching)
+            ExecutionForegroundCommands.shouldStopAfterForeground(delivered?.action, watching)
         ) {
             shutdown()
             return START_NOT_STICKY
         }
-        acquireTaskWakeLock()
+        holdExecutionLocks(forceRefresh = false)
         return START_STICKY
     }
 
@@ -69,7 +97,8 @@ class ExecutionForegroundService : Service() {
         if (instance == this) {
             instance = null
         }
-        releaseTaskWakeLock()
+        releaseExecutionLocks()
+        unregisterScreenOffReceiver()
         if (enteredForeground) {
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -81,6 +110,13 @@ class ExecutionForegroundService : Service() {
         super.onDestroy()
     }
 
+    fun holdForScreenOff() {
+        if (stopping) {
+            return
+        }
+        holdExecutionLocks(forceRefresh = true)
+    }
+
     fun showTask(assignmentId: String, taskType: String) {
         if (stopping) {
             return
@@ -90,7 +126,7 @@ class ExecutionForegroundService : Service() {
         if (!enterForeground(buildNotification(assignmentId, taskType, 0))) {
             return
         }
-        acquireTaskWakeLock()
+        holdExecutionLocks(forceRefresh = false)
     }
 
     fun showProgress(progressMilli: Int, detail: String) {
@@ -101,7 +137,7 @@ class ExecutionForegroundService : Service() {
         if (!enterForeground(buildNotification(shownAssignmentId, detail, progressMilli))) {
             return
         }
-        acquireTaskWakeLock()
+        holdExecutionLocks(forceRefresh = false)
     }
 
     fun showWaiting() {
@@ -112,7 +148,7 @@ class ExecutionForegroundService : Service() {
         if (!enterForeground(waitingNotification())) {
             return
         }
-        acquireTaskWakeLock()
+        holdExecutionLocks(forceRefresh = false)
     }
 
     fun shutdown() {
@@ -121,7 +157,9 @@ class ExecutionForegroundService : Service() {
         }
         stopping = true
         stopRequested = true
-        releaseTaskWakeLock()
+        pendingIntent = null
+        releaseExecutionLocks()
+        unregisterScreenOffReceiver()
         if (enteredForeground) {
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -156,33 +194,118 @@ class ExecutionForegroundService : Service() {
         return waitingNotification()
     }
 
-    private fun acquireTaskWakeLock() {
-        if (wakeLock?.isHeld == true) {
+    private fun holdExecutionLocks(forceRefresh: Boolean) {
+        if (stopping) {
             return
         }
-        try {
+        val locks = ScreenOffExecution.locksToHold(serviceActive = true)
+        var refreshedCpu = false
+        if (ScreenOffLock.Cpu in locks && (forceRefresh || wakeLock?.isHeld != true)) {
+            refreshedCpu = replaceCpuWakeLock()
+        }
+        if (ScreenOffLock.Wifi in locks && (forceRefresh || wifiLock?.isHeld != true)) {
+            replaceWifiLock()
+        }
+        if (refreshedCpu) {
+            scheduleLockRefresh()
+        }
+    }
+
+    private fun replaceCpuWakeLock(): Boolean {
+        return try {
             val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-            wakeLock = powerManager.newWakeLock(
+            val fresh = powerManager.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
                 "edgemint:task-execution",
             ).apply {
                 setReferenceCounted(false)
-                acquire(MAX_WAKE_LOCK_MS)
+                acquire(ScreenOffExecution.wakeLockHoldMs)
             }
+            val previous = wakeLock
+            wakeLock = fresh
+            releaseHeld(previous)
+            true
         } catch (error: RuntimeException) {
             Log.w(TAG, "Could not acquire the task wake lock", error)
+            false
         }
     }
 
-    private fun releaseTaskWakeLock() {
-        val held = wakeLock
-        wakeLock = null
-        if (held?.isHeld == true) {
+    private fun replaceWifiLock() {
+        try {
+            val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+            val fresh = wifi.createWifiLock(
+                ScreenOffExecution.wifiLockMode(Build.VERSION.SDK_INT),
+                "edgemint:task-network",
+            ).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            val previous = wifiLock
+            wifiLock = fresh
+            releaseHeld(previous)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Could not acquire the task wifi lock", error)
+        }
+    }
+
+    private fun releaseHeld(lock: PowerManager.WakeLock?) {
+        if (lock?.isHeld == true) {
             try {
-                held.release()
+                lock.release()
             } catch (error: RuntimeException) {
                 Log.w(TAG, "Could not release the task wake lock", error)
             }
+        }
+    }
+
+    private fun releaseHeld(lock: WifiManager.WifiLock?) {
+        if (lock?.isHeld == true) {
+            try {
+                lock.release()
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Could not release the task wifi lock", error)
+            }
+        }
+    }
+
+    private fun releaseExecutionLocks() {
+        mainHandler.removeCallbacks(refreshLocks)
+        val cpu = wakeLock
+        val wifi = wifiLock
+        wakeLock = null
+        wifiLock = null
+        releaseHeld(cpu)
+        releaseHeld(wifi)
+    }
+
+    private fun scheduleLockRefresh() {
+        mainHandler.removeCallbacks(refreshLocks)
+        mainHandler.postDelayed(refreshLocks, ScreenOffExecution.refreshDelayMs())
+    }
+
+    private fun registerScreenOffReceiver() {
+        if (screenReceiverRegistered) {
+            return
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenReceiver, filter)
+        }
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenOffReceiver() {
+        if (!screenReceiverRegistered) {
+            return
+        }
+        screenReceiverRegistered = false
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (error: IllegalArgumentException) {
+            Log.w(TAG, "Screen-off receiver was already unregistered", error)
         }
     }
 
@@ -214,6 +337,7 @@ class ExecutionForegroundService : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
@@ -242,6 +366,7 @@ class ExecutionForegroundService : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
@@ -253,7 +378,6 @@ class ExecutionForegroundService : Service() {
         const val EXTRA_TASK_TYPE = "taskType"
         const val EXTRA_PROGRESS = "progressMilli"
         const val EXTRA_DETAIL = "detail"
-        private const val MAX_WAKE_LOCK_MS = 6L * 60L * 60L * 1000L
 
         @Volatile
         private var instance: ExecutionForegroundService? = null
@@ -263,6 +387,26 @@ class ExecutionForegroundService : Service() {
 
         @Volatile
         private var stopRequested = false
+
+        @Volatile
+        private var startQueued = false
+
+        @Volatile
+        private var pendingIntent: Intent? = null
+
+        fun holdThroughScreenOff(context: Context) {
+            when (
+                ScreenOffExecution.onActivityPause(
+                    watching = watching,
+                    serviceActive = liveService() != null,
+                    startQueued = startQueued,
+                )
+            ) {
+                ScreenOffPause.Ignore -> Unit
+                ScreenOffPause.RefreshLocks -> liveService()?.holdForScreenOff()
+                ScreenOffPause.StartWatch -> watch(context)
+            }
+        }
 
         fun allowWhileLocked(context: Context) {
             try {
@@ -361,35 +505,7 @@ class ExecutionForegroundService : Service() {
         private fun dispatch(context: Context, intent: Intent) {
             val running = liveService()
             if (running != null) {
-                when (intent.action) {
-                    ExecutionForegroundCommands.WATCH,
-                    ExecutionForegroundCommands.FINISH_TASK,
-                    -> {
-                        if (
-                            ExecutionForegroundCommands.shouldStopAfterForeground(
-                                intent.action,
-                                watching,
-                            )
-                        ) {
-                            running.shutdown()
-                        } else {
-                            running.showWaiting()
-                        }
-                    }
-                    else -> {
-                        val assignmentId = intent.getStringExtra(EXTRA_ASSIGNMENT_ID)
-                        val progress = intent.getIntExtra(EXTRA_PROGRESS, -1)
-                        if (!assignmentId.isNullOrBlank()) {
-                            val taskType = intent.getStringExtra(EXTRA_TASK_TYPE) ?: "mission"
-                            running.showTask(assignmentId, taskType)
-                        } else if (progress >= 0) {
-                            val detail = intent.getStringExtra(EXTRA_DETAIL) ?: "running"
-                            running.showProgress(progress, detail)
-                        } else {
-                            running.showWaiting()
-                        }
-                    }
-                }
+                deliver(running, intent)
                 return
             }
             if (
@@ -400,11 +516,51 @@ class ExecutionForegroundService : Service() {
             ) {
                 return
             }
+            if (startQueued) {
+                pendingIntent = intent
+                return
+            }
+            startQueued = true
+            pendingIntent = intent
             try {
                 val app = context.applicationContext
                 ContextCompat.startForegroundService(app, intent)
             } catch (error: Exception) {
+                startQueued = false
+                pendingIntent = null
                 Log.w(TAG, "Foreground start was rejected", error)
+            }
+        }
+
+        private fun deliver(running: ExecutionForegroundService, intent: Intent) {
+            when (intent.action) {
+                ExecutionForegroundCommands.WATCH,
+                ExecutionForegroundCommands.FINISH_TASK,
+                -> {
+                    if (
+                        ExecutionForegroundCommands.shouldStopAfterForeground(
+                            intent.action,
+                            watching,
+                        )
+                    ) {
+                        running.shutdown()
+                    } else {
+                        running.showWaiting()
+                    }
+                }
+                else -> {
+                    val assignmentId = intent.getStringExtra(EXTRA_ASSIGNMENT_ID)
+                    val progress = intent.getIntExtra(EXTRA_PROGRESS, -1)
+                    if (!assignmentId.isNullOrBlank()) {
+                        val taskType = intent.getStringExtra(EXTRA_TASK_TYPE) ?: "mission"
+                        running.showTask(assignmentId, taskType)
+                    } else if (progress >= 0) {
+                        val detail = intent.getStringExtra(EXTRA_DETAIL) ?: "running"
+                        running.showProgress(progress, detail)
+                    } else {
+                        running.showWaiting()
+                    }
+                }
             }
         }
     }

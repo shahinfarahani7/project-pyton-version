@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:edgemint_worker/config/worker_config.dart';
 import 'package:edgemint_worker/platform/worker_runtime_channel.dart';
 import 'package:edgemint_worker/runtime/encrypted_store.dart';
+import 'package:edgemint_worker/runtime/process_lifecycle_coordinator.dart';
 import 'package:edgemint_worker/worker_app_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +90,39 @@ void main() {
     await client.firstPoll.future.timeout(const Duration(seconds: 5));
     expect(client.nextCalls, greaterThanOrEqualTo(1));
     expect(controller.debugAssignmentLoopGeneration, greaterThanOrEqualTo(1));
+  });
+
+  test('assignment polling continues while the screen is off', () async {
+    final client = _AssignmentLoopClient(failSecondHealth: false);
+    final controller = WorkerAppController(
+      config: WorkerConfig(baseUrl: Uri.parse('http://127.0.0.1:9')),
+      httpClient: client,
+      encryptedStore: InMemoryEncryptedStore(),
+      platform: NoopWorkerRuntimeChannel(),
+    );
+    addTearDown(controller.dispose);
+
+    controller.assignmentPollInterval = const Duration(milliseconds: 20);
+    controller.backendOnline = true;
+    controller.modelPhase = ModelInstallPhase.ready;
+    controller.workerEnrolled = true;
+    controller.updateWorkerAccessToken('dev-token');
+    controller.startAutoAssignmentLoop();
+
+    await client.firstPoll.future.timeout(const Duration(seconds: 5));
+    final pollsBeforeScreenOff = client.nextCalls;
+    final generation = controller.debugAssignmentLoopGeneration;
+
+    controller.handleAppLifecycleState(AppLifecycleState.inactive);
+    controller.handleAppLifecycleState(AppLifecycleState.paused);
+
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(client.nextCalls, greaterThan(pollsBeforeScreenOff));
+    expect(controller.debugAssignmentLoopGeneration, generation);
+    expect(
+      controller.processLifecycleTelemetry['phase'],
+      ProcessLifecyclePhase.suspended.name,
+    );
   });
 
   test('a heartbeat does not poll while the worker is turned off', () async {
