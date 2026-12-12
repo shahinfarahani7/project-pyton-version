@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,7 @@ OPERATOR_SESSION_AUDIENCE = "edgemint-operations"
 OPERATOR_SESSION_TTL = timedelta(hours=8)
 CSRF_HEADER = "X-CSRF-Token"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,11 +121,21 @@ def verify_operator_session(token: str, *, settings: Settings | None = None) -> 
 
 
 async def current_admin_role(email: str) -> str | None:
+    """Role for an admin email. A failed table read uses the environment list, same as sign-in."""
     from edgemint.building_blocks.database import transaction
-    from edgemint.operations.portal_admin import resolve_admin_role
+    from edgemint.operations.portal_admin import admin_roles, normalize_admin_email, resolve_admin_role
 
-    async with transaction(isolation="READ COMMITTED") as connection:
-        return await resolve_admin_role(connection, get_settings(), email)
+    settings = get_settings()
+    try:
+        normalized = normalize_admin_email(email)
+    except ValueError:
+        return None
+    try:
+        async with transaction(isolation="READ COMMITTED") as connection:
+            return await resolve_admin_role(connection, settings, normalized)
+    except Exception:
+        _log.warning("admin role lookup failed; using the environment list", exc_info=True)
+        return admin_roles(settings).get(normalized)
 
 
 async def require_operator(request: Request) -> OperatorSession:
