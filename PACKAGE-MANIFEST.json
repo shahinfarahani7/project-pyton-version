@@ -19,8 +19,8 @@
     "rule": "CHECKSUMS.sha256 covers PACKAGE-MANIFEST.json and every other distributable file except itself."
   },
   "counts": {
-    "manifestEntries": 3825,
-    "distributionFilesIncludingIntegrity": 3827
+    "manifestEntries": 3833,
+    "distributionFilesIncludingIntegrity": 3835
   },
   "files": [
     {
@@ -73,9 +73,9 @@
     },
     {
       "path": ".env.docker.example",
-      "sizeBytes": 3176,
-      "sha256": "a23e0e7eb6b1c71cd1d280719e2fd3460a98c515520aa7ce3fe23d2ba9c97890",
-      "lines": 62
+      "sizeBytes": 3292,
+      "sha256": "bb027af0ffa3a3d1d2a8774ce97f01f7785277cabf558e02e1e009452dab0d77",
+      "lines": 64
     },
     {
       "path": ".env.example",
@@ -97,33 +97,33 @@
     },
     {
       "path": ".github/branch-protection-policy.json",
-      "sizeBytes": 975,
-      "sha256": "31c7847852a2b98bda4b5f894d1a508c9055b1813d3df7aeed8ae6b71b59c64e",
-      "lines": 39
+      "sizeBytes": 677,
+      "sha256": "d2f5afad4620c3a00155052ec4cc0ee3d98cd738c3eaa112bbfae119433e1a18",
+      "lines": 29
     },
     {
       "path": ".github/workflows/build-artifacts.yml",
-      "sizeBytes": 2005,
-      "sha256": "2a602bcf32db4ef0dc617e18961ff8a9524d02a987ae172af5c9dd8517a01279",
-      "lines": 56
+      "sizeBytes": 2031,
+      "sha256": "1e2fe678e2ea18837064eac58ae98ceb5e249845c33d41da588bf35c433980e4",
+      "lines": 55
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sizeBytes": 2214,
-      "sha256": "d78fc1d6545d08bcbdfba0c1850f4ce6fcd00c2beeac6a2dd0a27196c76bb755",
-      "lines": 59
+      "sizeBytes": 2212,
+      "sha256": "898bac1976c58e47f0b01655fec691c3bfb7f6db709fca2ee08a6d7d1129a9db",
+      "lines": 62
     },
     {
       "path": ".github/workflows/gitops-promote.yml",
-      "sizeBytes": 1973,
-      "sha256": "ec808581992fb57555e4b6366b7536adca8b4b8b36205c9dd88de0a28e7dbaee",
-      "lines": 56
+      "sizeBytes": 2107,
+      "sha256": "b73440c581af7a5ec1705540d9b88e8784d8fdb167e1c9a8be07594551c91f9f",
+      "lines": 59
     },
     {
       "path": ".github/workflows/integration-ephemeral.yml",
-      "sizeBytes": 168,
-      "sha256": "e4766f025c9978eed03dcd8cc04c2cedcf7c9cfbc483c855d46ce7c591d78fd3",
-      "lines": 8
+      "sizeBytes": 256,
+      "sha256": "aefa58450a48e27f7b7dad3c67b44d552d7153ecadab3320ee207ff4a9fb6246",
+      "lines": 10
     },
     {
       "path": ".github/workflows/integration.yml",
@@ -133,21 +133,21 @@
     },
     {
       "path": ".github/workflows/release.yml",
-      "sizeBytes": 2603,
-      "sha256": "96c7261abe0355ce7a3790ebedeb6de700c3f7faeef31310702938f664f945e8",
-      "lines": 67
+      "sizeBytes": 2713,
+      "sha256": "bb096f19c6c996024fdc66632efda01391916ea4f995740f88fea57ca34e3863",
+      "lines": 70
     },
     {
       "path": ".github/workflows/stage.yml",
-      "sizeBytes": 21972,
-      "sha256": "9f21182678f5cc7f90716056ad4d87af5da981d4ecde20fddc8a8df4d892b97e",
-      "lines": 504
+      "sizeBytes": 25623,
+      "sha256": "42f679ef4c8418eb115331c5dcede0892630206561b46f1e7e6fc9d1685ddf8a",
+      "lines": 573
     },
     {
       "path": ".github/workflows/supply-chain.yml",
-      "sizeBytes": 478,
-      "sha256": "663596dae55d04c45df00f300f892abc24bcc3e13668c3b55e8c5af98f74e060",
-      "lines": 14
+      "sizeBytes": 569,
+      "sha256": "31231088be41f99e71adfce80a6815e679f8d2c1c5bba97fa634698351bf27fa",
+      "lines": 17
     },
     {
       "path": ".gitignore",
@@ -206,7 +206,7 @@
     {
       "path": "FILE-CATALOG.md",
       "sizeBytes": 1611,
-      "sha256": "d26cfa0285e9e05328c18fcba53b2438ff6d21bd752b956a18c3a47d0f4766f2",
+      "sha256": "b31cfb9c2164243e63650e06e5b8d1ff2cc5f641a1de69e61fcd12366c6c0bf5",
       "lines": 65
     },
     {
@@ -230,7 +230,7 @@
     {
       "path": "PACK-STATS.md",
       "sizeBytes": 1444,
-      "sha256": "ee7b0b0ab0599456af0302e96f0b016200850e121a7b30a4f41483bb9979648e",
+      "sha256": "addc2116e7b546b714273e027661cd0ceb0a06beadc36cb65b2b3ea4a6c2c5bf",
       "lines": 79
     },
     {
@@ -415,9 +415,9 @@
     },
     {
       "path": "compose.backend.yaml",
-      "sizeBytes": 10184,
-      "sha256": "9050cc58dc9c4e3c05880009b5fbbcb99832f951e4b57e46cf755fba7a519fd0",
-      "lines": 314
+      "sizeBytes": 10257,
+      "sha256": "85ebd5b390ceb46c1d53cbfa03b5fdb9a95dafb894338b3c2fa213e2db3456a9",
+      "lines": 315
     },
     {
       "path": "compose.dev-hotfix.yaml",
@@ -3691,9 +3691,9 @@
     },
     {
       "path": "docs/modules/auth-and-accounts.md",
-      "sizeBytes": 10796,
-      "sha256": "b837c55b291dab67f826b39af6cc0f6ce1410eab89eb423f52a66b3b10f60964",
-      "lines": 106
+      "sizeBytes": 11042,
+      "sha256": "2373792f0a0e5e60b23050e22bbd743d668cd12b7042c13b85b1a6b29c51faf6",
+      "lines": 107
     },
     {
       "path": "docs/modules/fibon-credit-and-billing.md",
@@ -3715,9 +3715,9 @@
     },
     {
       "path": "docs/modules/stage-cicd.md",
-      "sizeBytes": 7574,
-      "sha256": "b427df3259c62aa570e73a498f192c93865cb7779bb926399f51fe4e2a11508b",
-      "lines": 84
+      "sizeBytes": 8674,
+      "sha256": "19bcf924294c5765aae15f76c3d47e2d0f660beb664a88eb90f8f9f2dac6b95b",
+      "lines": 90
     },
     {
       "path": "docs/modules/worker-app-diagnostics.md",
@@ -13351,9 +13351,9 @@
     },
     {
       "path": "src/apps/customer-portal/src/App.test.js",
-      "sizeBytes": 26236,
-      "sha256": "db4e511bd8579cc4f39d4ca8ee8355958e285a934af284234301e593f63c2d0c",
-      "lines": 602
+      "sizeBytes": 28451,
+      "sha256": "f658840b7baee8c13a2bf9d66d6584cfdb177248a620a13259d9b4e3060a1059",
+      "lines": 652
     },
     {
       "path": "src/apps/customer-portal/src/App.vue",
@@ -13363,15 +13363,15 @@
     },
     {
       "path": "src/apps/customer-portal/src/accessibility.test.js",
-      "sizeBytes": 6968,
-      "sha256": "dc2d098e638a5dbbd6fbf6f05eae1f15e4e828be5bbe09a7118b54437cad8287",
-      "lines": 191
+      "sizeBytes": 7091,
+      "sha256": "d64ea0c0244c6322cf90b585f31ddabb17e28dc3b8372a07a96ae94668b20cf2",
+      "lines": 193
     },
     {
       "path": "src/apps/customer-portal/src/api/client.js",
-      "sizeBytes": 9259,
-      "sha256": "7555c2aeafab73064de70a5ddb381fdc3b611f368d07b976ab322e8c567d9c8e",
-      "lines": 279
+      "sizeBytes": 9352,
+      "sha256": "c201cf37147f8fc2ed81700c4f4c5ec55f6de62e540660037fc3bda0a647b9b3",
+      "lines": 280
     },
     {
       "path": "src/apps/customer-portal/src/api/client.test.js",
@@ -13405,15 +13405,15 @@
     },
     {
       "path": "src/apps/customer-portal/src/auth/session.js",
-      "sizeBytes": 4176,
-      "sha256": "36b2dfa7fb5787c06f20f113c0bb6e89d9997e13fb326e013874191a7f0eb033",
+      "sizeBytes": 4266,
+      "sha256": "dcab55a43deb9b3b0603cb693007dd050a758647fd1806eb92ae85d8306d581a",
       "lines": 130
     },
     {
       "path": "src/apps/customer-portal/src/auth/welcomeBonus.js",
-      "sizeBytes": 502,
-      "sha256": "8a9692bd85d6773b81b9af52332de1d004aaaefd70bd3ab063864d0b443f4e9e",
-      "lines": 25
+      "sizeBytes": 1912,
+      "sha256": "d1f22efb86889ee79cc90e17e99a3947e1ea575072f9e1e9793498611a1361b3",
+      "lines": 75
     },
     {
       "path": "src/apps/customer-portal/src/components/ApiKeyUsageGuide.vue",
@@ -13429,9 +13429,9 @@
     },
     {
       "path": "src/apps/customer-portal/src/components/AppShell.vue",
-      "sizeBytes": 9588,
-      "sha256": "faa5554ea1296841decb1174c5bc24293ea9dd67f6e54a8d3024898634693944",
-      "lines": 302
+      "sizeBytes": 9768,
+      "sha256": "c67a13c185737f18d377e4b9de0c5ddc03aabb71de1d9733947fbb4ba41babc9",
+      "lines": 309
     },
     {
       "path": "src/apps/customer-portal/src/components/BrandLockup.vue",
@@ -13452,10 +13452,16 @@
       "lines": 67
     },
     {
+      "path": "src/apps/customer-portal/src/components/OtpCodeInput.test.js",
+      "sizeBytes": 4509,
+      "sha256": "6e660a4fc8a99139fb9c250cd8743c23f83dee2898f0d71f0c7298de34e0f48d",
+      "lines": 137
+    },
+    {
       "path": "src/apps/customer-portal/src/components/OtpCodeInput.vue",
-      "sizeBytes": 1606,
-      "sha256": "cd8429a1d9d9f92d0b00b554d3178d3c3fd4cfa88cdcd7deb4e9c3386b6cdcb2",
-      "lines": 54
+      "sizeBytes": 6931,
+      "sha256": "32e957f8d0cd3318e77ea1be83a2d02d0075616769dbd70633a4189f0e53a176",
+      "lines": 239
     },
     {
       "path": "src/apps/customer-portal/src/components/OtpExpiryTimer.vue",
@@ -13507,21 +13513,21 @@
     },
     {
       "path": "src/apps/customer-portal/src/components/UsageTrendChart.test.js",
-      "sizeBytes": 2020,
-      "sha256": "66c9af64b65200be1ae5bbe3e1dd7fb2bab7083af472914724f9842d102dc36e",
-      "lines": 49
+      "sizeBytes": 5155,
+      "sha256": "9fb7aafa329ebcf38d200bfa5ddd05ea08d7d4157191c646029f93f1d66dd292",
+      "lines": 117
     },
     {
       "path": "src/apps/customer-portal/src/components/UsageTrendChart.vue",
-      "sizeBytes": 9722,
-      "sha256": "089851bea50e0510b7e04a859dd0648272cc586e08b0a1b194707105572ad11f",
-      "lines": 292
+      "sizeBytes": 13154,
+      "sha256": "50ec60444615eec3aa808704745901cc1bfc66f79cf220e540dae502a89be277",
+      "lines": 394
     },
     {
       "path": "src/apps/customer-portal/src/components/WelcomeBonusDialog.vue",
-      "sizeBytes": 1918,
-      "sha256": "229f26be86ef3f1750413f51b8b6942124db5a9b6477810989937e46eb46c979",
-      "lines": 72
+      "sizeBytes": 1976,
+      "sha256": "b50e8b997775607bd39824d2f78763cca848a2aba7528b59c4bce9916885ed43",
+      "lines": 73
     },
     {
       "path": "src/apps/customer-portal/src/components/WorkspaceSwitcher.vue",
@@ -13561,9 +13567,9 @@
     },
     {
       "path": "src/apps/customer-portal/src/components/ui/StatCard.vue",
-      "sizeBytes": 557,
-      "sha256": "cf3ef4217067c500ef76c0a1fe31b7e1eb77fa4f768e4622c347b63a809f3068",
-      "lines": 21
+      "sizeBytes": 662,
+      "sha256": "6630367fd3a642012699ca0efe02dd2d2d290ef9c0090dbf6d0ed4b6145d3fb9",
+      "lines": 23
     },
     {
       "path": "src/apps/customer-portal/src/components/ui/StatusChip.vue",
@@ -13573,9 +13579,9 @@
     },
     {
       "path": "src/apps/customer-portal/src/components/ui/StrokeIcon.vue",
-      "sizeBytes": 1322,
-      "sha256": "00cc9b7919f435b2ab9a24ec748524434f80630b1269a0889abe9aaf7e63ca31",
-      "lines": 35
+      "sizeBytes": 1360,
+      "sha256": "3970fb6b58fd4ba22569a210154c203c69bb06b9b0206a08b3d68f7e4c0b713a",
+      "lines": 36
     },
     {
       "path": "src/apps/customer-portal/src/composables/useAsyncResource.js",
@@ -13609,15 +13615,15 @@
     },
     {
       "path": "src/apps/customer-portal/src/config/taskTypeCatalog.test.js",
-      "sizeBytes": 1634,
-      "sha256": "d702c90f69864710d689406199f4b70ad620a1463a85fc827b57a41b177c7113",
-      "lines": 47
+      "sizeBytes": 2433,
+      "sha256": "f34e3f4802adf9f342c563a1d2bfc0dc67d53a4dce633245d6076c4e3eaee951",
+      "lines": 64
     },
     {
       "path": "src/apps/customer-portal/src/i18n/index.js",
-      "sizeBytes": 58264,
-      "sha256": "a82d55b926944ba6d9255385a425b0b5c96666aeb41f8afd873439d1814d0f45",
-      "lines": 1033
+      "sizeBytes": 60866,
+      "sha256": "0c27521b6978964ddf68359ec6847379715fec029f3168d4f47072869e3b917c",
+      "lines": 1075
     },
     {
       "path": "src/apps/customer-portal/src/main.js",
@@ -13627,9 +13633,9 @@
     },
     {
       "path": "src/apps/customer-portal/src/pages/AccountPage.vue",
-      "sizeBytes": 8971,
-      "sha256": "5dadc8422043ae9aa6798dc2b2a66e357d7bf9e51eaa884d0eaf6b1660cac7cd",
-      "lines": 273
+      "sizeBytes": 9349,
+      "sha256": "d0895ee53862760ef9ef26638e27598a1f255e2a0f60d57eada673e37ea6c02c",
+      "lines": 287
     },
     {
       "path": "src/apps/customer-portal/src/pages/ApiKeysPage.vue",
@@ -13639,21 +13645,21 @@
     },
     {
       "path": "src/apps/customer-portal/src/pages/BillingPage.test.js",
-      "sizeBytes": 6994,
-      "sha256": "6d7e810755fc61885ca2c19a9150c81368700899b68760451f627b8979ae7f71",
-      "lines": 181
+      "sizeBytes": 7199,
+      "sha256": "d3852b56ba132c00d38b82668d8f7c709d6e46a9a9723c246f4c489e32d2a4b9",
+      "lines": 184
     },
     {
       "path": "src/apps/customer-portal/src/pages/BillingPage.vue",
-      "sizeBytes": 8875,
-      "sha256": "455e7133130904f2459cd4f7779f7516620c2469d0e6e8565d6636f5e770524a",
-      "lines": 262
+      "sizeBytes": 9020,
+      "sha256": "d9306965c9e202f172f03e0a4c357b37532176d12e65b572e9bf34d46a3e1155",
+      "lines": 263
     },
     {
       "path": "src/apps/customer-portal/src/pages/DashboardPage.vue",
-      "sizeBytes": 8524,
-      "sha256": "9e012036996036b09362c8c961a110d430ef043f03b5c050a04dc4e12be45806",
-      "lines": 226
+      "sizeBytes": 8722,
+      "sha256": "601fced45fab6aa6a17dc0922fae89ef8ef2ede84093eb27a8aa50d12e327c78",
+      "lines": 232
     },
     {
       "path": "src/apps/customer-portal/src/pages/FilesPage.test.js",
@@ -13669,27 +13675,39 @@
     },
     {
       "path": "src/apps/customer-portal/src/pages/LoginPage.vue",
-      "sizeBytes": 25052,
-      "sha256": "b031d6f47f751a59695a0296e6562ef3243324aaab599b0485696270d0d39829",
-      "lines": 712
+      "sizeBytes": 25839,
+      "sha256": "bd0986356d744e64d96d27bf0de83bac2896ee9c7a69399a0f7335cdd5c0fd6b",
+      "lines": 740
     },
     {
       "path": "src/apps/customer-portal/src/pages/MorePage.vue",
-      "sizeBytes": 1596,
-      "sha256": "7db91ba62887a725b94a18361b6328d34e90d780884781c0e3b4aff546ab126e",
-      "lines": 54
+      "sizeBytes": 1736,
+      "sha256": "1773e82cdfda7a45d891a2cbc7f8ee2463768895b736010a8e00ebeea9537d4a",
+      "lines": 60
+    },
+    {
+      "path": "src/apps/customer-portal/src/pages/SupportPage.test.js",
+      "sizeBytes": 2696,
+      "sha256": "b47c247e8485f57dad674215f716aea9ae85077c7e10102f89ac186bb3f4babd",
+      "lines": 61
+    },
+    {
+      "path": "src/apps/customer-portal/src/pages/SupportPage.vue",
+      "sizeBytes": 3363,
+      "sha256": "2f0720d092d2a8ef4488c7d5f5259b1a70f05826c1907bbbf2ba78a9933d8b21",
+      "lines": 115
     },
     {
       "path": "src/apps/customer-portal/src/pages/TaskChatPage.test.js",
-      "sizeBytes": 6993,
-      "sha256": "0aa492c8e350bc10bed5e6b3700d4d5522563e9c6a975cad7a4370a97d1a104d",
-      "lines": 195
+      "sizeBytes": 7874,
+      "sha256": "005bf8b5af0afe299a6ab9ab40119f98578f2101339031ea602509f4f738e610",
+      "lines": 207
     },
     {
       "path": "src/apps/customer-portal/src/pages/TaskChatPage.vue",
-      "sizeBytes": 20184,
-      "sha256": "1725eea08c0810b90a4ca0ba1ea87920800a6ed8e1a00a79bdb9c0d9f43b5a12",
-      "lines": 595
+      "sizeBytes": 21097,
+      "sha256": "304ab4c6e2662b8f404234a4544901f1e74d85c8079175f2eee1d445b5d75317",
+      "lines": 613
     },
     {
       "path": "src/apps/customer-portal/src/pages/TaskDetailPage.vue",
@@ -13699,15 +13717,15 @@
     },
     {
       "path": "src/apps/customer-portal/src/pages/UsagePage.test.js",
-      "sizeBytes": 2096,
-      "sha256": "85998dd98c6d9b352aa25db1b7ffe755a801e44e603aa062d1c3c7689c46d0db",
-      "lines": 50
+      "sizeBytes": 2448,
+      "sha256": "a8934c91a69ac36b0b9504fc49ef02efbba3df1106ed6d85c41a338a58ce33c9",
+      "lines": 55
     },
     {
       "path": "src/apps/customer-portal/src/pages/UsagePage.vue",
-      "sizeBytes": 7928,
-      "sha256": "2f36b292a87e89efebd29269301efaf7372db73cfe02cc5f9a52286f2619c11e",
-      "lines": 221
+      "sizeBytes": 8203,
+      "sha256": "cf60281b9b8302317ea2be1d0639a9b5c0a4112c9211fa6da01c8742a2182e87",
+      "lines": 228
     },
     {
       "path": "src/apps/customer-portal/src/pages/WalletPage.test.js",
@@ -13717,15 +13735,15 @@
     },
     {
       "path": "src/apps/customer-portal/src/router/index.js",
-      "sizeBytes": 2829,
-      "sha256": "3e52169b62b8b308cdce3c48275943ee019f01fc490f79dc30eeaedf876e6fa7",
-      "lines": 76
+      "sizeBytes": 3007,
+      "sha256": "9beda8346574de86d138bd61e35da069fe8925d58e1e89af749e60964e6775a1",
+      "lines": 78
     },
     {
       "path": "src/apps/customer-portal/src/styles.css",
-      "sizeBytes": 95073,
-      "sha256": "3672212531c2816d1c56fe919eeefd533801f1b4a690870f6923d8cbe964f55b",
-      "lines": 5351
+      "sizeBytes": 99074,
+      "sha256": "af032f1643f16a4bb0f65bcf8e733e0acb8e28443c0ae710d030d5d650e8200d",
+      "lines": 5558
     },
     {
       "path": "src/apps/customer-portal/src/telemetry/index.js",
@@ -13741,15 +13759,15 @@
     },
     {
       "path": "src/apps/customer-portal/src/utils/chartHelpers.js",
-      "sizeBytes": 6378,
-      "sha256": "d8c620d2d29298c09e2c54d5525149b6497dd8bb32cb9f4baf9d03846152fe41",
-      "lines": 239
+      "sizeBytes": 7578,
+      "sha256": "cbfc193501605d6a111bb8637ba9228292584e56fd604adf63fda196781d1475",
+      "lines": 281
     },
     {
       "path": "src/apps/customer-portal/src/utils/chartHelpers.test.js",
-      "sizeBytes": 1973,
-      "sha256": "a8d284b8ed00025b5be569de32888f8d8835de979445de8f679c5f341a92f211",
-      "lines": 51
+      "sizeBytes": 2773,
+      "sha256": "f2061e9289b250002aa82ce47bc6a61c9decc22b7dea131201a7e824e01faeee",
+      "lines": 62
     },
     {
       "path": "src/apps/customer-portal/src/utils/format.js",
@@ -17365,8 +17383,8 @@
     },
     {
       "path": "src/apps/worker/lib/runtime/worker_app_update.dart",
-      "sizeBytes": 17866,
-      "sha256": "c82ea5d05091038c6e1db35bd16bb604d50b0c6857e923be99f14f0f337472ed",
+      "sizeBytes": 17882,
+      "sha256": "f4e49dec1995da1697d14ceb08823f02f59a0db32e8a94059c2f7065812fcb7b",
       "lines": 578
     },
     {
@@ -17659,9 +17677,9 @@
     },
     {
       "path": "src/apps/worker/lib/ui/worker_app_update_card.dart",
-      "sizeBytes": 5346,
-      "sha256": "6a250801e755f8bbc561ddb4d7803b1f38e26f1634df6f9d7f99468cd63e88a0",
-      "lines": 146
+      "sizeBytes": 6231,
+      "sha256": "f5993e51088681b439e08322822778b5d24f1ae0c748e2935a4b1760e85e9d39",
+      "lines": 171
     },
     {
       "path": "src/apps/worker/lib/ui/worker_login_screen.dart",
@@ -17755,9 +17773,9 @@
     },
     {
       "path": "src/apps/worker/lib/worker_app_controller.dart",
-      "sizeBytes": 133646,
-      "sha256": "bf3b290d5ce11c5ab0dc39932bf491a6be3aef82702731eb38125be2795151b4",
-      "lines": 4370
+      "sizeBytes": 134422,
+      "sha256": "4017b2e433e4f262fde1cb480f511e641724902b316d65bda5c0821038316fef",
+      "lines": 4390
     },
     {
       "path": "src/apps/worker/pubspec.lock",
@@ -18433,9 +18451,9 @@
     },
     {
       "path": "src/apps/worker/test/runtime/worker_app_update_test.dart",
-      "sizeBytes": 20020,
-      "sha256": "70f9c9984dd6177a71fbd2d8fd96c68d8490adfeeaa419e7a68f249655ac4dac",
-      "lines": 610
+      "sizeBytes": 22824,
+      "sha256": "31b2f65056a537066f967b203af5dc859260ff9513cbbdc165f0ff3ddedc801e",
+      "lines": 702
     },
     {
       "path": "src/apps/worker/test/runtime/worker_content_diagnostics_test.dart",
@@ -18649,9 +18667,9 @@
     },
     {
       "path": "src/apps/worker/test/widget_test.dart",
-      "sizeBytes": 11586,
-      "sha256": "2bb15991e243bb92415702e1a5a855cc4dafd8223d930104f5bf3de18090c62c",
-      "lines": 328
+      "sizeBytes": 11786,
+      "sha256": "9beb4dfdae14159f262ca8ca1076f57072d637cf2d49fe7b80d71a1b7fe54525",
+      "lines": 332
     },
     {
       "path": "src/apps/worker/test/worker_api_test.dart",
@@ -18949,9 +18967,9 @@
     },
     {
       "path": "src/backend/edgemint/dev/assignment_bridge.py",
-      "sizeBytes": 3611,
-      "sha256": "9cee45346bb99ae97c63e7a3c8572434c09991fe366c72917077436e9ff18447",
-      "lines": 95
+      "sizeBytes": 4903,
+      "sha256": "b2c36392b61fe542b2f2fbfae7008904acd4b4e2d296a40304cabf3fd1ef614d",
+      "lines": 129
     },
     {
       "path": "src/backend/edgemint/dev/dev_public_urls.py",
@@ -18961,15 +18979,15 @@
     },
     {
       "path": "src/backend/edgemint/dev/dev_worker_api.py",
-      "sizeBytes": 9353,
-      "sha256": "6db1c22369975094c6d225c442cbbabd2caad1998cc70fc31e555c36d00776cd",
-      "lines": 243
+      "sizeBytes": 9762,
+      "sha256": "8e019ed1c566b166cd3075fb159e77335391edbec7279e525fb73edcc0f1ce7c",
+      "lines": 253
     },
     {
       "path": "src/backend/edgemint/dev/email_otp.py",
-      "sizeBytes": 35046,
-      "sha256": "23152a5f090bafb381f1b2a793ca9e0d6b26590a3fda56dd2ea8cf4bcf5f3e5e",
-      "lines": 985
+      "sizeBytes": 35332,
+      "sha256": "9859abdd6ae71c69c31b7e1759dd3a57428687ccbde48b753b2bf2cc56f0d22e",
+      "lines": 994
     },
     {
       "path": "src/backend/edgemint/dev/fibonai_credits.py",
@@ -18979,9 +18997,9 @@
     },
     {
       "path": "src/backend/edgemint/dev/fixtures.py",
-      "sizeBytes": 25395,
-      "sha256": "b80cede8fde165ee09f086c3c094383a8cd7a6dc7525065d7899b22a738d010e",
-      "lines": 722
+      "sizeBytes": 26472,
+      "sha256": "4329f3d9f732129a3bcb14b91b0f29b209f5f5b49a59d396f644b53ad6ff93ad",
+      "lines": 754
     },
     {
       "path": "src/backend/edgemint/dev/model_artifact_proxy.py",
@@ -18991,15 +19009,21 @@
     },
     {
       "path": "src/backend/edgemint/dev/portal_api.py",
-      "sizeBytes": 27905,
-      "sha256": "6675e5227b4e9aca7c5f9316b4e7a653b1e118175d01ac333aa22a9b1fabe920",
-      "lines": 747
+      "sizeBytes": 29936,
+      "sha256": "21104dcd554c7ba5189a6c9a6c41f80517d0251c29ede4d296f9494be8b91426",
+      "lines": 805
     },
     {
       "path": "src/backend/edgemint/dev/portal_files.py",
       "sizeBytes": 2834,
       "sha256": "f6fca9ed1a0fd1293c064d92aa59e2ff8f519ded2c8f70d752a3f71500d61ccf",
       "lines": 100
+    },
+    {
+      "path": "src/backend/edgemint/dev/support_mail.py",
+      "sizeBytes": 5295,
+      "sha256": "f709ac7042b5f751dad879bdbbed1d56f9f98833ee519a87966154fdcf914c10",
+      "lines": 163
     },
     {
       "path": "src/backend/edgemint/dev/task_events.py",
@@ -20041,15 +20065,15 @@
     },
     {
       "path": "src/backend/edgemint/services/worker_registry.py",
-      "sizeBytes": 34991,
-      "sha256": "9b5fa639b403f142897cdfee0145880ab12a0164b2ded12c9e6f4d5b3db6bd51",
-      "lines": 882
+      "sizeBytes": 35686,
+      "sha256": "e06f61626cc393146ff774eacc5587b71371ba0441ef256a002befe7f2238226",
+      "lines": 899
     },
     {
       "path": "src/backend/edgemint/services/worker_registry_dev_mount.py",
-      "sizeBytes": 10500,
-      "sha256": "7a131c9d34dc7012ac4794b58b9241f448fba50c98c770727fe7019caab08119",
-      "lines": 286
+      "sizeBytes": 11195,
+      "sha256": "6c207454d23fa06d36cd48198903c96189d1ef6833274759c42ad6feb39d3743",
+      "lines": 303
     },
     {
       "path": "src/backend/edgemint/tasks/__init__.py",
@@ -20796,10 +20820,22 @@
       "lines": 198
     },
     {
+      "path": "src/backend/tests/dev/test_portal_task_running.py",
+      "sizeBytes": 6753,
+      "sha256": "f00733e65a00926e21f90c29b589f985f7f4581531330b9eccf3a75c53d4850a",
+      "lines": 175
+    },
+    {
       "path": "src/backend/tests/dev/test_runtime_compatibility_dsl.py",
       "sizeBytes": 1455,
       "sha256": "b6d160633dd6636b67ecb8098aa7421c8b19b627df7fc80aecba12e217b37209",
       "lines": 46
+    },
+    {
+      "path": "src/backend/tests/dev/test_support_mail.py",
+      "sizeBytes": 8722,
+      "sha256": "e8a15a825e87889a277ad962ce398791468cfc3cf1a86f08691d433833ebd9da",
+      "lines": 215
     },
     {
       "path": "src/backend/tests/dev/test_task_events.py",
@@ -21541,8 +21577,8 @@
     },
     {
       "path": "src/shared/task-types/catalog.json",
-      "sizeBytes": 36741,
-      "sha256": "55552b02ee24355f92350556a94973fff3c64f75015d7bb23295faa9253ccfcd",
+      "sizeBytes": 36723,
+      "sha256": "b8661e062229c9aee22b65bad18adb00a7b056b95ebbcd6a9acdf9a92d44c14d",
       "lines": 855
     },
     {
@@ -22285,9 +22321,9 @@
     },
     {
       "path": "tools/generate_compose_backend.py",
-      "sizeBytes": 6168,
-      "sha256": "76785978fa4d23cde838e7ccd0f5ad8231f575c407e2c870aa83c37931439184",
-      "lines": 171
+      "sizeBytes": 6241,
+      "sha256": "7d9a74144a34cfc6faaa2db744b3de3dfafbd33d8c11d25659adac6440e83ac1",
+      "lines": 172
     },
     {
       "path": "tools/generate_contracts.py",
@@ -22560,6 +22596,12 @@
       "lines": 3
     },
     {
+      "path": "tools/stage_release_plan.py",
+      "sizeBytes": 11168,
+      "sha256": "97e0fdc9db203116fe62ee07ef16d4b67ec4113049d6f2d5c5cf739f9a2e2af1",
+      "lines": 308
+    },
+    {
       "path": "tools/start_e2e_dev.ps1",
       "sizeBytes": 6725,
       "sha256": "eaa56ef4b5744147b303ef5c8113d46eb4a438fc29c179bf9fec181d0ab2128a",
@@ -22608,6 +22650,12 @@
       "lines": 83
     },
     {
+      "path": "tools/test_stage_release_plan.py",
+      "sizeBytes": 6723,
+      "sha256": "e1ed25e22b48c79ba2de868e6044205aec0b6098c7f8a7e42161a0f913b03b0d",
+      "lines": 171
+    },
+    {
       "path": "tools/validate_all.sh",
       "sizeBytes": 1173,
       "sha256": "1158e9ccdd505c41b84aed0edb1ce1fa04414c65853719df387122a6acc23852",
@@ -22627,9 +22675,9 @@
     },
     {
       "path": "tools/validate_ci_policy.py",
-      "sizeBytes": 3283,
-      "sha256": "ef9a750d7054bf99b668b89d6df84f6c0d5d9dd17263b6dbced489757e0de001",
-      "lines": 91
+      "sizeBytes": 4592,
+      "sha256": "34e1d4866bacdba1ea49b777f40b26e951ae3ea096c1595ed4aa0b49169b9a0b",
+      "lines": 121
     },
     {
       "path": "tools/validate_cloudevent_examples.py",
@@ -22681,8 +22729,8 @@
     },
     {
       "path": "tools/validate_evidence_contract.py",
-      "sizeBytes": 2798,
-      "sha256": "1e3cc5033269c7d8870c61b1d9f84f6e5c8924989db1ebdab79bc7e7f69b977b",
+      "sizeBytes": 2734,
+      "sha256": "d28fb3b6bd9f57b5362d91c83db4055d27f27036decd2b70149d600aa62cde71",
       "lines": 35
     },
     {

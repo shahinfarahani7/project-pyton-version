@@ -53,7 +53,7 @@ The catalog excludes only self-referential integrity files while checksums cover
 | `production` | 14 |
 | `reference` | 17 |
 | `samples` | 165 |
-| `src` | 1372 |
+| `src` | 1378 |
 | `tests` | 92 |
 | `tmp-enqueue.json` | 1 |
 | `tmp-gw-log.txt` | 1 |
@@ -62,4 +62,4 @@ The catalog excludes only self-referential integrity files while checksums cover
 | `tmp-task.json` | 1 |
 | `tmp-wg-openapi.json` | 1 |
 | `tmp-wr-log.txt` | 1 |
-| `tools` | 139 |
+| `tools` | 141 |

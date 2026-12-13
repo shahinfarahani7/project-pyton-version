@@ -6,11 +6,15 @@
 ## Flow
 
 1. Open a pull request from `master` into `stage` on GitHub and merge it (or push to `stage`).
-2. `stage-release` (`.github/workflows/stage.yml`) always runs a `changes` job. It builds the worker APK only when `src/apps/worker/**` or `.github/workflows/stage.yml` changed, or when the workflow is started with **Run workflow** (`workflow_dispatch`). Docs, `deploy/stage/**`, backend, and other paths do not rebuild the APK; the server keeps the last good release.
-3. When a build runs: worker `flutter analyze` / `flutter test`, then a signed release APK, then a prerelease `stage-<12-char sha>` with `FibonAi-<name>-<code>.apk` and `stage-release.json`.
-4. On the server, `edgemint-stage-agent.timer` runs the agent every 2 minutes. It takes the newest acceptable `stage-*` prerelease (see the signing checks below). When that commit is not yet deployed, it fast-forwards `/opt/edgemint` to that commit, rebuilds and restarts the app services, waits for health, publishes the APK through `/worker/worker-app/release`, checks `NO_PROXY=*` on `worker-gateway`, and records the commit in `/var/lib/edgemint-stage/deployed`.
+2. `stage-release` (`.github/workflows/stage.yml`) always runs a `changes` job. Nested files under `src/apps/worker/` and edits to `.github/workflows/stage.yml` build a new signed APK. **Run workflow** (`workflow_dispatch`) also builds a new APK.
+3. Changes under `src/backend/`, `src/shared/`, `src/apps/shared/`, `src/apps/customer-portal/`, `src/apps/operations-portal/`, `dsl/`, `generated/typescript/`, the root `package.json` / `package-lock.json`, or `compose.yaml` / `compose.backend.yaml` / `compose.portals.yaml` do not rebuild the APK. They publish a prerelease `stage-<12-char sha>` that reuses the previous APK bytes, `versionName`, and `versionCode`, and records the new commit. The server then fast-forwards and rebuilds services. Phones do not see a new app version.
+4. Docs and other paths publish nothing. The server stays on the last release. If no `stage-*` APK exists yet, the reuse job fails until a worker build or a manual run publishes one.
+5. When an APK build runs: worker `flutter analyze` / `flutter test`, then a signed release APK, then a prerelease `stage-<12-char sha>` with `FibonAi-<name>-<code>.apk` and `stage-release.json`.
+6. On the server, `edgemint-stage-agent.timer` runs the agent every 2 minutes. It takes the newest acceptable `stage-*` prerelease (see the signing checks below). When that commit is not yet deployed, it fast-forwards `/opt/edgemint` to that commit, rebuilds and restarts the app services, waits for health, publishes the APK through `/worker/worker-app/release` only when `versionCode` is higher, checks `NO_PROXY=*` on `worker-gateway`, and records the commit in `/var/lib/edgemint-stage/deployed`.
 
 The APK is built on GitHub because the server has 2 GB RAM and `pub.dev` answers 403 there. The server only needs outbound access to `api.github.com` and release downloads.
+
+`build-artifacts.yml`, `gitops-promote.yml`, `integration-ephemeral.yml`, `release.yml`, and `supply-chain.yml` stay in the repository with `# status: disabled` and `if: false`. They are not part of this path.
 
 ## Versioning
 
@@ -22,6 +26,8 @@ On every APK build:
 - `versionCode`: `40200 + GITHUB_RUN_NUMBER`. The job fails if that code is not greater than the last stage release’s `versionCode`.
 
 Both are passed to `flutter build apk --build-name` / `--build-number` and written into `stage-release.json`. Phones update only when `versionCode` increases.
+
+A server-stack release that reuses the APK copies those same `versionName` and `versionCode` values. It does not bump them.
 
 ## APK signing
 
@@ -54,9 +60,9 @@ Settings > Secrets and variables > Actions:
 | Secret | `FIBONAI_APP_KEY_PASSWORD` | key password |
 | Variable | `FIBONAI_APP_KEYSTORE_SHA256` | `d8f313fd23247bb85f996459dc8f0d48e741ca04c17f8ae3f97d8a7be9d0cfaf` |
 
-Settings > Actions > General > Workflow permissions: read and write (the `release` job creates releases).
+Settings > Actions > General > Workflow permissions: read and write (the `release` and `reuse-release` jobs create releases).
 
-Settings > Branches: protect `stage` (require a pull request; require the `worker-tests`, `apk` and `release` checks of `stage-release` once they have run once).
+Settings > Branches: protect `stage` and require a pull request. Leave `worker-tests`, `apk`, `release`, and `reuse-release` off the required-check list. Those jobs are skipped when that path did not change, and GitHub treats a skipped required check as not successful.
 
 ## Server
 
