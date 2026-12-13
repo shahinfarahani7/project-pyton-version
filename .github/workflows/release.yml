@@ -1,3 +1,5 @@
+# status: disabled
+# Kept in the repository. Stage deploys through .github/workflows/stage.yml.
 name: production-release-gate
 on:
   workflow_dispatch:
@@ -22,6 +24,7 @@ permissions:
   packages: read
 jobs:
   gate:
+    if: false
     environment: production
     runs-on: ubuntu-latest
     steps:

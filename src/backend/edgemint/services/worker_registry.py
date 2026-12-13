@@ -40,6 +40,18 @@ from edgemint.workers.sessions import resolve_worker_session
 _log = logging.getLogger(__name__)
 
 
+def _execution_time_ms(diagnostics: dict | None) -> int | None:
+    if not isinstance(diagnostics, dict):
+        return None
+    metrics = diagnostics.get("metrics")
+    if not isinstance(metrics, dict):
+        return None
+    elapsed = metrics.get("executionTimeMs")
+    if isinstance(elapsed, bool) or not isinstance(elapsed, int):
+        return None
+    return elapsed
+
+
 _APP_EVENT_PURGE_EVERY_SWEEPS = 120  # 120 x 30 s = hourly
 
 
@@ -587,6 +599,13 @@ if not _dev_worker_assignments_enabled():
                 retryable=payload.retryable,
                 diagnostics=payload.diagnostics,
             )
+        _log.warning(
+            "assignment failed assignment_id=%s error_code=%s retryable=%s execution_time_ms=%s",
+            assignment_id,
+            payload.errorCode,
+            payload.retryable,
+            _execution_time_ms(payload.diagnostics),
+        )
         return JSONResponse(receipt, status_code=202)
 
     @app.post("/assignments/{assignment_id}:confirmStop", tags=["assignments"], status_code=200)
@@ -848,8 +867,19 @@ if _dev_worker_assignments_enabled():
                 )
                 if response.status_code < 300:
                     return
-        except httpx.HTTPError:
-            pass
+                _log.warning(
+                    "portal task fail notify rejected task_id=%s error_code=%s status=%s",
+                    task_id,
+                    error_code,
+                    response.status_code,
+                )
+        except httpx.HTTPError as exc:
+            _log.warning(
+                "portal task fail notify failed task_id=%s error_code=%s error=%s",
+                task_id,
+                error_code,
+                type(exc).__name__,
+            )
         from edgemint.dev import fixtures
 
         fixtures.reject_dev_task_output(
@@ -881,6 +911,16 @@ if _dev_worker_assignments_enabled():
             task_id=task_id,
             device_id=device_public_id,
             error_code=payload.errorCode,
+        )
+        _log.warning(
+            "dev assignment failed assignment_id=%s error_code=%s retryable=%s "
+            "device_id=%s terminal=%s execution_time_ms=%s",
+            assignment_id,
+            payload.errorCode,
+            payload.retryable,
+            device_public_id,
+            terminal,
+            _execution_time_ms(payload.diagnostics),
         )
         if terminal:
             await _notify_portal_task_failed(task_id, payload.errorCode)

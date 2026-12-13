@@ -304,6 +304,34 @@ void main() {
     ]);
   });
 
+  testWidgets('login starts with an empty email and no development password', (
+    tester,
+  ) async {
+    final controller = _controller(
+      client: MockClient((request) async {
+        fail('server should not be called for ${request.url}');
+      }),
+    );
+    addTearDown(controller.dispose);
+    await _pumpLogin(tester, controller);
+
+    final email = tester.widget<TextField>(
+      find.byKey(const Key('worker-login-email')),
+    );
+    expect(email.controller?.text, isEmpty);
+    expect(find.text('dev-user@edgemint.local'), findsNothing);
+    expect(find.textContaining('Development password'), findsNothing);
+    expect(find.textContaining('edgemint-dev'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('worker-login-show-signup')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('worker-login-show-signin')));
+    await tester.pump();
+
+    expect(email.controller?.text, isEmpty);
+    expect(find.text('dev-user@edgemint.local'), findsNothing);
+  });
+
   testWidgets('password sign-in shows a local validation error', (
     tester,
   ) async {
@@ -315,6 +343,10 @@ void main() {
     addTearDown(controller.dispose);
     await _pumpLogin(tester, controller);
 
+    await tester.enterText(
+      find.byKey(const Key('worker-login-email')),
+      'worker@example.com',
+    );
     await tester.enterText(find.byKey(const Key('worker-login-password')), '');
     await tester.tap(find.byKey(const Key('worker-login-submit')));
     await tester.pump();

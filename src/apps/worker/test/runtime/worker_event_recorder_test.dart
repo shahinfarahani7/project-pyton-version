@@ -269,4 +269,35 @@ void main() {
     }
     expect(recorder.pending.map((e) => e.clientEventId).toSet(), hasLength(5));
   });
+
+  test('events during an assignment inherit its id until the assignment ends', () {
+    final recorder = _recorder(_Clock());
+    WorkerEventRecorder.instance = recorder;
+    recorder.bindAssignment(assignmentId: 'tsk_dev_1', taskType: 'text.direct');
+    recorder.record(
+      level: WorkerEventLevel.info,
+      phase: 'MODEL',
+      message: 'Inference session opening',
+      eventCode: 'model.inference.session_opening',
+    );
+    expect(recorder.pending.single.assignmentId, 'tsk_dev_1');
+    expect(recorder.pending.single.taskType, 'text.direct');
+    recorder.record(
+      level: WorkerEventLevel.error,
+      phase: 'ASSIGN',
+      message: 'Assignment failed',
+      eventCode: 'assignment.failed',
+      assignmentId: 'tsk_other',
+    );
+    expect(recorder.pending.last.assignmentId, 'tsk_other');
+    recorder.clearAssignment('tsk_dev_1');
+    recorder.record(
+      level: WorkerEventLevel.info,
+      phase: 'MODEL',
+      message: 'after the assignment',
+      eventCode: 'model.ready',
+    );
+    expect(recorder.pending.last.assignmentId, isNull);
+    expect(recorder.pending.last.taskType, isNull);
+  });
 }

@@ -10,11 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       worker_app: ${{ steps.filter.outputs.worker_app }}
+      server_stack: ${{ steps.filter.outputs.server_stack }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Detect worker app changes
+      - name: Detect worker app and server stack changes
         id: filter
         shell: bash
         run: |
@@ -23,6 +24,7 @@ jobs:
           # fast-forward master==stage that yields an empty diff. Diff this push.
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             echo "worker_app=true" >> "${GITHUB_OUTPUT}"
+            echo "server_stack=false" >> "${GITHUB_OUTPUT}"
             echo "workflow_dispatch: forcing APK build"
             exit 0
           fi
@@ -30,6 +32,7 @@ jobs:
           after="${{ github.sha }}"
           if [[ -z "${before}" || "${before}" =~ ^0+$ ]]; then
             echo "worker_app=true" >> "${GITHUB_OUTPUT}"
+            echo "server_stack=false" >> "${GITHUB_OUTPUT}"
             echo "no previous commit on this ref; building APK"
             exit 0
           fi
@@ -38,22 +41,11 @@ jobs:
           fi
           if ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
             echo "worker_app=true" >> "${GITHUB_OUTPUT}"
+            echo "server_stack=false" >> "${GITHUB_OUTPUT}"
             echo "previous commit ${before} unavailable; building APK"
             exit 0
           fi
-          mapfile -t changed < <(git diff --name-only "${before}" "${after}")
-          worker_app=false
-          for path in "${changed[@]}"; do
-            case "${path}" in
-              src/apps/worker/*|.github/workflows/stage.yml)
-                worker_app=true
-                break
-                ;;
-            esac
-          done
-          echo "worker_app=${worker_app}" >> "${GITHUB_OUTPUT}"
-          echo "changed ${#changed[@]} paths; worker_app=${worker_app}"
-          printf '%s\n' "${changed[@]}" | head -n 40
+          git diff --name-only "${before}" "${after}" | python3 tools/stage_release_plan.py classify --github-output "${GITHUB_OUTPUT}"
   worker-tests:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.worker_app == 'true'
@@ -502,3 +494,80 @@ jobs:
               "dist/${apk_file}" \
               dist/stage-release.json
           fi
+  reuse-release:
+    needs: changes
+    if: >-
+      github.event_name != 'workflow_dispatch'
+      && needs.changes.outputs.worker_app != 'true'
+      && needs.changes.outputs.server_stack == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env:
+      FIBONAI_CERT_SHA256: 83da58af77fd8b08bc59ce6f49f3547c64921ae4aef2e3eedda91718277247c5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish prerelease reusing the current APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY}"
+          work="${RUNNER_TEMP}/stage-reuse"
+          mkdir -p "${work}/previous" "${work}/existing"
+          gh release list \
+            --repo "${repo}" \
+            --limit 30 \
+            --json tagName,isPrerelease,createdAt \
+            > "${work}/releases.json"
+          source_tag="$(python3 tools/stage_release_plan.py select-release --releases "${work}/releases.json")"
+          echo "reusing APK from ${source_tag}"
+          gh release download "${source_tag}" \
+            --repo "${repo}" \
+            --pattern stage-release.json \
+            --dir "${work}/previous"
+          apk_file="$(python3 tools/stage_release_plan.py apk-name --manifest "${work}/previous/stage-release.json")"
+          gh release download "${source_tag}" \
+            --repo "${repo}" \
+            --pattern "${apk_file}" \
+            --dir "${work}/previous"
+          python3 tools/stage_release_plan.py reuse-manifest \
+            --previous "${work}/previous/stage-release.json" \
+            --apk "${work}/previous/${apk_file}" \
+            --commit "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --source-tag "${source_tag}" \
+            --expected-cert "${FIBONAI_CERT_SHA256}" \
+            --output "${work}/stage-release.json"
+          new_tag="stage-${GITHUB_SHA::12}"
+          if [[ "${new_tag}" == "${source_tag}" ]]; then
+            echo "Release ${new_tag} is already the newest stage release for this commit."
+            exit 0
+          fi
+          version_name="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["versionName"])' "${work}/stage-release.json")"
+          version_code="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["versionCode"])' "${work}/stage-release.json")"
+          apk_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["apkSha256"])' "${work}/stage-release.json")"
+          if gh release view "${new_tag}" --repo "${repo}" >/dev/null 2>&1; then
+            if ! gh release download "${new_tag}" \
+              --repo "${repo}" \
+              --pattern stage-release.json \
+              --dir "${work}/existing"; then
+              echo "Release ${new_tag} already exists but stage-release.json could not be downloaded. Refusing to replace the release." >&2
+              exit 1
+            fi
+            python3 tools/stage_release_plan.py same-release \
+              --existing "${work}/existing/stage-release.json" \
+              --new "${work}/stage-release.json"
+            echo "Release ${new_tag} already matches this APK; leaving the release unchanged."
+            exit 0
+          fi
+          title="Stage ${version_name} (${version_code})"
+          notes="$(printf 'commit: %s\napk sha256: %s\napk reused from: %s\n' "${GITHUB_SHA}" "${apk_sha}" "${source_tag}")"
+          gh release create "${new_tag}" \
+            --repo "${repo}" \
+            --target "${GITHUB_SHA}" \
+            --prerelease \
+            --title "${title}" \
+            --notes "${notes}" \
+            "${work}/previous/${apk_file}" \
+            "${work}/stage-release.json"

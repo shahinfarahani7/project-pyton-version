@@ -364,6 +364,23 @@ class WorkerEventRecorder {
   int get consecutiveFailures => _consecutiveFailures;
   DateTime? get retryNotBefore => _retryNotBefore;
 
+  String? _activeAssignmentId;
+  String? _activeTaskType;
+
+  /// Stamps later events with this assignment when the caller omits one.
+  /// Inference logs sit under the task that is running.
+  void bindAssignment({required String assignmentId, String? taskType}) {
+    _activeAssignmentId = assignmentId;
+    _activeTaskType = taskType;
+  }
+
+  void clearAssignment(String assignmentId) {
+    if (_activeAssignmentId == assignmentId) {
+      _activeAssignmentId = null;
+      _activeTaskType = null;
+    }
+  }
+
   /// Switches to [store] (for example once app-private storage is known),
   /// merging its persisted events ahead of the ones recorded so far.
   Future<void> useStore(WorkerEventQueueStore store) async {
@@ -424,8 +441,8 @@ class WorkerEventRecorder {
         errorType: error?.runtimeType.toString(),
         errorCode: errorCode,
         stackTrace: WorkerEventSanitizer.stack(stackTrace),
-        assignmentId: assignmentId,
-        taskType: taskType,
+        assignmentId: assignmentId ?? _activeAssignmentId,
+        taskType: taskType ?? _activeTaskType,
         durationMs: duration?.inMilliseconds,
         attributes: WorkerEventSanitizer.attributes(attributes),
       );

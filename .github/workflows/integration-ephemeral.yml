@@ -1,8 +1,10 @@
+# status: disabled
+# Kept in the repository. master CI already runs integration.yml once.
 name: integration-ephemeral
 on:
-  pull_request:
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
   integration:
+    if: false
     uses: ./.github/workflows/integration.yml

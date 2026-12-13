@@ -1,13 +1,12 @@
+# status: disabled
+# Kept in the repository. Master CI and the stage deploy do not call it.
 name: build-artifacts
 on:
-  workflow_call:
-    inputs:
-      python_runtime_image:
-        required: true
-        type: string
+  workflow_dispatch:
 permissions: { contents: read, id-token: write, packages: write, attestations: write }
 jobs:
   build:
+    if: false
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

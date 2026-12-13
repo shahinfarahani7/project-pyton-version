@@ -69,6 +69,27 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
     WorkerPipelineLog.info(WorkerPipelineLog.exec, message);
   }
 
+  /// Uploaded milestone. The message carries timings and counts, never prompt text.
+  void _trace(
+    String eventCode,
+    String message, {
+    required String stage,
+    required int inputChars,
+    String? reason,
+  }) {
+    WorkerPipelineLog.event(
+      WorkerPipelineLog.model,
+      eventCode,
+      message,
+      attributes: {
+        'backend': backend.name,
+        'stage': stage,
+        'inputChars': inputChars,
+        'reason': ?reason,
+      },
+    );
+  }
+
   String _preview(String value, {int maxLength = 1200}) {
     final normalized = value.replaceAll('\n', r'\n');
     if (normalized.length <= maxLength) {
@@ -183,6 +204,8 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
     final stopwatch = Stopwatch()..start();
     final outputTokenCap = maxOutputTokensOverride ?? maxOutputTokens;
     final multimodal = imageBytes != null && imageBytes.isNotEmpty;
+    final stageName = multimodal ? 'multimodal' : 'inference';
+    String? nativeStopReason;
 
     _log(
       '[LLM START] model=${WorkerModelCatalog.displayName} '
@@ -195,6 +218,14 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
       await onProgress?.call(resumedState == null ? 100 : 500);
 
       _log('[LLM SESSION] creating multimodal=$multimodal');
+      _trace(
+        ModelEventCodes.inferenceSessionOpening,
+        'Inference session opening elapsedMs=${stopwatch.elapsedMilliseconds} '
+        'promptChars=${prompt.length} multimodal=$multimodal '
+        'outputLimit=$outputTokenCap backend=${backend.name}',
+        stage: stageName,
+        inputChars: prompt.length,
+      );
       final chat = await model.createChat(
         temperature: temperature ?? this.temperature,
         topK: topK,
@@ -208,6 +239,14 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
         ),
       );
       _log('[LLM SESSION] created');
+      _trace(
+        ModelEventCodes.inferenceSessionReady,
+        'Inference session ready elapsedMs=${stopwatch.elapsedMilliseconds} '
+        'promptChars=${prompt.length} multimodal=$multimodal '
+        'outputLimit=$outputTokenCap',
+        stage: stageName,
+        inputChars: prompt.length,
+      );
       final passedTemperature = temperature ?? this.temperature;
       final passedTopP = topP ?? this.topP;
       final override = temperature != null || topP != null;
@@ -237,17 +276,39 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
           await chat.addQueryChunk(Message.text(text: prompt, isUser: true));
         }
         await onProgress?.call(700);
+        _trace(
+          ModelEventCodes.inferencePromptSubmitted,
+          'Prompt submitted to the native runtime '
+          'elapsedMs=${stopwatch.elapsedMilliseconds} '
+          'promptChars=${prompt.length} multimodal=$multimodal',
+          stage: stageName,
+          inputChars: prompt.length,
+        );
 
         _log(
           '[LLM INFERENCE] generation started '
           'configuredOutputLimit=$outputTokenCap',
         );
+        final generationWatch = GenerationWatch(
+          confirmNativeStop: true,
+          readSafety: _liveSafety,
+        );
+        _trace(
+          ModelEventCodes.inferenceGenerationStarted,
+          'Native generation started elapsedMs=${stopwatch.elapsedMilliseconds} '
+          'prefillTimeoutMs=${generationWatch.prefillTimeout.inMilliseconds} '
+          'silenceTimeoutMs=${generationWatch.silenceTimeout.inMilliseconds} '
+          'overallDeadlineMs=${generationWatch.overallDeadline.inMilliseconds} '
+          'stopConfirmationMs=${generationWatch.stopConfirmationTimeout.inMilliseconds} '
+          'confirmNativeStop=${generationWatch.confirmNativeStop} '
+          'outputLimit=$outputTokenCap promptChars=${prompt.length}',
+          stage: stageName,
+          inputChars: prompt.length,
+          reason: 'awaiting_first_token',
+        );
         final generation = await GemmaChunkGeneration.collect(
           shouldContinue: shouldContinue,
-          watch: GenerationWatch(
-            confirmNativeStop: true,
-            readSafety: _liveSafety,
-          ),
+          watch: generationWatch,
           pieces: chat.generateChatResponseAsync().map(
             (response) => switch (response) {
               TextResponse(:final token) => GemmaDecodePiece(token),
@@ -350,6 +411,7 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
           },
         );
       } on GenerationStopUnconfirmed catch (error) {
+        nativeStopReason = error.reason;
         WorkerInferenceGate.instance.markStopUnconfirmed(error.reason);
         throw WorkerError(
           code: WorkerErrorCode.modelNotAvailable,
@@ -393,9 +455,11 @@ class GemmaLiteRtInferenceAdapter implements InferenceAdapter {
             : 'INFERENCE_${reported.runtimeType}'.toUpperCase(),
         duration: stopwatch.elapsed,
         attributes: {
-          'stage': multimodal ? 'multimodal' : 'inference',
+          'stage': stageName,
+          'backend': backend.name,
           'inputChars': prompt.length,
           'retryable': reported is WorkerError ? reported.retryable : null,
+          'reason': ?nativeStopReason,
         },
       );
       if (classified != null) {

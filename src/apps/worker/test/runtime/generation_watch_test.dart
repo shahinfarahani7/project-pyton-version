@@ -5,7 +5,9 @@ import 'package:edgemint_worker/runtime/device_snapshot.dart';
 import 'package:edgemint_worker/runtime/gemma_generation_output_limit.dart';
 import 'package:edgemint_worker/runtime/generation_watch.dart';
 import 'package:edgemint_worker/runtime/runtime_safety_controller.dart';
+import 'package:edgemint_worker/runtime/worker_event_recorder.dart';
 import 'package:edgemint_worker/runtime/worker_inference_gate.dart';
+import 'package:edgemint_worker/runtime/worker_model_events.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -89,6 +91,79 @@ void main() {
         'retryable',
         isFalse,
       )),
+    );
+  });
+
+  test('prefill timeout records the stall before native stop fails', () async {
+    final recorder = WorkerEventRecorder(store: InMemoryWorkerEventQueueStore());
+    WorkerEventRecorder.instance = recorder;
+    addTearDown(() {
+      recorder.dispose();
+      WorkerEventRecorder.instance = null;
+    });
+    final controller = StreamController<GemmaDecodePiece>();
+    addTearDown(controller.close);
+    await expectLater(
+      GemmaChunkGeneration.collect(
+        pieces: controller.stream,
+        configuredOutputLimit: 32,
+        shouldContinue: () => true,
+        onStop: () async {},
+        watch: watch(
+          prefill: const Duration(milliseconds: 30),
+          confirm: const Duration(milliseconds: 40),
+        ),
+      ),
+      throwsA(
+        isA<GenerationStopUnconfirmed>().having(
+          (error) => error.reason,
+          'reason',
+          'prefill_timeout',
+        ),
+      ),
+    );
+    final stop = recorder.pending.singleWhere(
+      (event) => event.eventCode == ModelEventCodes.generationStopRequested,
+    );
+    expect(stop.message, contains('reason=prefill_timeout'));
+    expect(stop.message, contains('firstTokenSeen=false'));
+    expect(stop.message, contains('generatedChunks=0'));
+    expect(stop.message, contains('prefillTimeoutMs=30'));
+    expect(stop.message, contains('stopConfirmationMs=40'));
+    expect(stop.attributes['reason'], 'prefill_timeout');
+    expect(stop.attributes.containsKey('prompt'), isFalse);
+    final unconfirmed = recorder.pending.singleWhere(
+      (event) => event.eventCode == ModelEventCodes.generationStopUnconfirmed,
+    );
+    expect(unconfirmed.level, WorkerEventLevel.error);
+    expect(unconfirmed.errorCode, 'prefill_timeout');
+    expect(unconfirmed.message, contains('firstTokenSeen=false'));
+    expect(unconfirmed.message, isNot(contains('prompt=')));
+  });
+
+  test('a token before the prefill budget is not logged as prefill_timeout', () async {
+    final recorder = WorkerEventRecorder(store: InMemoryWorkerEventQueueStore());
+    WorkerEventRecorder.instance = recorder;
+    addTearDown(() {
+      recorder.dispose();
+      WorkerEventRecorder.instance = null;
+    });
+    final controller = StreamController<GemmaDecodePiece>();
+    final pending = GemmaChunkGeneration.collect(
+      pieces: controller.stream,
+      configuredOutputLimit: 32,
+      shouldContinue: () => true,
+      onStop: () async {},
+      watch: watch(prefill: const Duration(seconds: 30)),
+    );
+    controller.add(const GemmaDecodePiece('ok'));
+    await controller.close();
+    final decode = await pending;
+    expect(decode.text, 'ok');
+    expect(decode.stopReason, isNot('prefill_timeout'));
+    expect(
+      recorder.pending.map((event) => event.message).join('\n'),
+      isNot(contains('prefill_timeout')),
     );
   });
 

@@ -12,6 +12,7 @@ import '../../runtime/device_inference_plan.dart';
 import '../../runtime/device_inference_policy_config.dart';
 import '../../runtime/gemma_generation_output_limit.dart';
 import '../../runtime/model_selection_policy.dart';
+import '../../runtime/worker_pipeline_log.dart';
 import '../../telemetry/worker_task_metrics.dart';
 import 'task_handler.dart';
 
@@ -138,6 +139,22 @@ class DirectPromptHandler implements TaskHandler {
             hardMaxStages = again.hardMaxStages;
           }
         }
+        WorkerPipelineLog.event(
+          WorkerPipelineLog.exec,
+          'assignment.generation.stage_started',
+          'Direct generation stage started '
+          'stageIndex=$stageIndex '
+          'promptChars=${stagePrompt.length} '
+          'outputLimit=$stageOutputLimit '
+          'continuation=${stageIndex > 0}',
+          assignmentId: assignmentId,
+          taskType: taskType,
+          attributes: {
+            'stage': 'direct',
+            'inputChars': stagePrompt.length,
+            'reason': stageIndex == 0 ? 'initial' : 'continuation',
+          },
+        );
         final runner = runStage;
         if (runner != null) {
           return runner(stageIndex, stagePrompt, stageOutputLimit, sampling);

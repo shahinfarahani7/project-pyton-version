@@ -8,6 +8,7 @@ import 'gemma_stage_merger.dart';
 import 'generation_watch.dart';
 import 'long_form_execution_budget.dart';
 import 'long_form_section_plan.dart';
+import 'worker_model_events.dart';
 import 'worker_pipeline_log.dart';
 
 /// Output-generation cap for Gemma. This is separate from the LiteRT context
@@ -973,19 +974,65 @@ class GemmaChunkGeneration {
 
     Future<bool>? pendingMove;
 
+    void logStopRequested(String reason, {required bool confirm}) {
+      final elapsedMs = watch.now().difference(started).inMilliseconds;
+      WorkerPipelineLog.event(
+        WorkerPipelineLog.model,
+        ModelEventCodes.generationStopRequested,
+        'Generation stop requested reason=$reason '
+        'elapsedMs=$elapsedMs '
+        'firstTokenSeen=${firstToken != null} '
+        'generatedChunks=$generatedChunks '
+        'outputChars=${buffer.length} '
+        'prefillTimeoutMs=${watch.prefillTimeout.inMilliseconds} '
+        'silenceTimeoutMs=${watch.silenceTimeout.inMilliseconds} '
+        'overallDeadlineMs=${watch.overallDeadline.inMilliseconds} '
+        'stopConfirmationMs=${watch.stopConfirmationTimeout.inMilliseconds} '
+        'confirmNativeStop=${watch.confirmNativeStop} '
+        'awaitConfirmation=$confirm',
+        attributes: {
+          'reason': reason,
+          'stage': 'generation',
+          'outputChars': buffer.length,
+        },
+      );
+    }
+
+    Never failUnconfirmed(String reason) {
+      final elapsedMs = watch.now().difference(started).inMilliseconds;
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.model,
+        ModelEventCodes.generationStopUnconfirmed,
+        'Native generation did not confirm stop '
+        'reason=$reason elapsedMs=$elapsedMs '
+        'firstTokenSeen=${firstToken != null} '
+        'generatedChunks=$generatedChunks '
+        'outputChars=${buffer.length} '
+        'stopConfirmationMs=${watch.stopConfirmationTimeout.inMilliseconds}',
+        errorCode: reason,
+        attributes: {
+          'reason': reason,
+          'stage': 'generation',
+          'outputChars': buffer.length,
+        },
+      );
+      throw GenerationStopUnconfirmed(reason);
+    }
+
     Future<void> requestStop(String reason, {required bool confirm}) async {
       if (stopRequested) {
         return;
       }
       stopRequested = true;
       provisional = reason;
+      logStopRequested(reason, confirm: confirm && watch.confirmNativeStop);
       await onStop();
       if (!confirm || !watch.confirmNativeStop) {
         return;
       }
       final pending = pendingMove;
       if (pending == null) {
-        throw GenerationStopUnconfirmed(reason);
+        failUnconfirmed(reason);
       }
       try {
         final first = await pending.timeout(watch.stopConfirmationTimeout);
@@ -996,10 +1043,10 @@ class GemmaChunkGeneration {
             .moveNext()
             .timeout(watch.stopConfirmationTimeout);
         if (ended) {
-          throw GenerationStopUnconfirmed(reason);
+          failUnconfirmed(reason);
         }
       } on TimeoutException {
-        throw GenerationStopUnconfirmed(reason);
+        failUnconfirmed(reason);
       }
     }
 

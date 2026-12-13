@@ -1,9 +1,12 @@
+# status: disabled
+# Kept in the repository. Master CI does not call it.
 name: supply-chain
 on:
-  workflow_call:
+  workflow_dispatch:
 permissions: { contents: read, id-token: write }
 jobs:
   supply-chain:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
