@@ -273,6 +273,10 @@ class AssignmentCoordinator {
     _assignmentStarted = false;
     final startedAt = DateTime.now();
     _executionDeadline = assignment.deadlineFromStart(startedAt);
+    WorkerEventRecorder.instance?.bindAssignment(
+      assignmentId: assignment.assignmentId,
+      taskType: assignment.taskType,
+    );
     WorkerPipelineLog.event(
       WorkerPipelineLog.assign,
       'assignment.started',
@@ -347,6 +351,8 @@ class AssignmentCoordinator {
         return;
       }
       rethrow;
+    } finally {
+      WorkerEventRecorder.instance?.clearAssignment(assignment.assignmentId);
     }
   }
 

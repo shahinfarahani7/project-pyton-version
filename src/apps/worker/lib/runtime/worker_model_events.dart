@@ -28,6 +28,12 @@ abstract final class ModelEventCodes {
   static const loadFailed = 'model.load.failed';
   static const unload = 'model.unload';
   static const inferenceFailed = 'model.inference.failed';
+  static const inferenceSessionOpening = 'model.inference.session_opening';
+  static const inferenceSessionReady = 'model.inference.session_ready';
+  static const inferencePromptSubmitted = 'model.inference.prompt_submitted';
+  static const inferenceGenerationStarted = 'model.inference.generation_started';
+  static const generationStopRequested = 'model.generation.stop_requested';
+  static const generationStopUnconfirmed = 'model.generation.stop_unconfirmed';
 }
 
 /// Where a model setup failure happened, for the event code and error code.
