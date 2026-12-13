@@ -141,6 +141,40 @@ void main() {
     expect(unconfirmed.message, isNot(contains('prompt=')));
   });
 
+  test('prefill timeout does not wait for a hanging native cancel', () async {
+    final hung = Completer<void>();
+    final controller = StreamController<GemmaDecodePiece>(
+      onCancel: () => hung.future,
+    );
+    addTearDown(controller.close);
+    addTearDown(() {
+      if (!hung.isCompleted) {
+        hung.complete();
+      }
+    });
+    final started = Stopwatch()..start();
+    await expectLater(
+      GemmaChunkGeneration.collect(
+        pieces: controller.stream,
+        configuredOutputLimit: 32,
+        shouldContinue: () => true,
+        onStop: () async {},
+        watch: watch(
+          prefill: const Duration(milliseconds: 30),
+          confirm: const Duration(milliseconds: 40),
+        ),
+      ),
+      throwsA(
+        isA<GenerationStopUnconfirmed>().having(
+          (error) => error.reason,
+          'reason',
+          'prefill_timeout',
+        ),
+      ),
+    );
+    expect(started.elapsed, lessThan(const Duration(seconds: 1)));
+  });
+
   test('a token before the prefill budget is not logged as prefill_timeout', () async {
     final recorder = WorkerEventRecorder(store: InMemoryWorkerEventQueueStore());
     WorkerEventRecorder.instance = recorder;

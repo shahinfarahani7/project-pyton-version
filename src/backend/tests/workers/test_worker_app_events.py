@@ -16,6 +16,7 @@ from edgemint.workers.app_events import (
     MAX_STACK_CHARS,
     RETENTION,
     WorkerAppEventBatch,
+    align_client_event_times,
     ingest_worker_app_events,
     purge_expired_worker_app_events,
     redact_text,
@@ -221,6 +222,21 @@ def test_logs_batch_route_rejects_oversized_batch(registry: dict[str, Any]) -> N
     response = _post(registry["client"], "wrk_owner", {"events": events})
     assert response.status_code == 422
     assert registry["connection"].rows == {}
+
+
+def test_fast_device_clock_is_shifted_onto_server_time() -> None:
+    server_now = datetime(2026, 12, 13, 8, 15, tzinfo=UTC)
+    started = server_now + timedelta(minutes=12)
+    failed = started + timedelta(minutes=8)
+    aligned = align_client_event_times([started, failed], server_now=server_now)
+    assert aligned[1] == server_now
+    assert aligned[0] == server_now - timedelta(minutes=8)
+
+
+def test_delayed_batch_keeps_the_client_timestamps() -> None:
+    server_now = datetime(2026, 12, 13, 8, 15, tzinfo=UTC)
+    occurred = server_now - timedelta(minutes=8)
+    assert align_client_event_times([occurred], server_now=server_now) == [occurred]
 
 
 def test_model_funnel_steps_cover_install_to_ready() -> None:

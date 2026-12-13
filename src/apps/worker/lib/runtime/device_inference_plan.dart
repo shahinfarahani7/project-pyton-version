@@ -1,4 +1,5 @@
 import 'device_capability_profile.dart';
+import 'server_clock.dart';
 import 'device_inference_policy_config.dart';
 import 'device_snapshot.dart';
 import 'long_form_execution_budget.dart';
@@ -181,7 +182,7 @@ class DeviceInferencePlan {
 
   LongFormRuntimeSignals readSignals() {
     final lease = assignmentLeaseExpiresAt;
-    final remaining = lease?.difference(DateTime.now().toUtc()).inMilliseconds;
+    final remaining = lease?.difference(ServerClock.now()).inMilliseconds;
     return LongFormRuntimeSignals(
       elapsedMs: signals.elapsedMs,
       leaseRemainingMs: remaining ?? signals.leaseRemainingMs,

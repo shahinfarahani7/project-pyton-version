@@ -1,3 +1,5 @@
+import 'server_clock.dart';
+
 /// Authenticated ResumeGrant for cross-Assignment checkpoint resume (v2 §46).
 class ResumeGrant {
   const ResumeGrant({
@@ -28,7 +30,7 @@ class ResumeGrant {
   final String producerAssignmentId;
   final DateTime expiresAt;
 
-  bool get isExpired => DateTime.now().toUtc().isAfter(expiresAt);
+  bool get isExpired => ServerClock.now().isAfter(expiresAt.toUtc());
 
   factory ResumeGrant.fromJson(Map<String, dynamic> json) => ResumeGrant(
         grantId: json['grantId'] as String,
@@ -97,8 +99,8 @@ abstract final class ResumeGrantValidator {
     required Iterable<String> requestedChunkIds,
     DateTime? now,
   }) {
-    final current = now ?? DateTime.now().toUtc();
-    if (grant.isExpired || grant.expiresAt.isBefore(current)) {
+    final current = (now ?? ServerClock.now()).toUtc();
+    if (grant.expiresAt.toUtc().isBefore(current)) {
       return const ResumeCompatibilityResult(
         decision: ResumeCompatibilityDecision.grantExpired,
         permitted: false,

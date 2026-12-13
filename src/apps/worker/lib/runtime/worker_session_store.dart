@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'encrypted_store.dart';
+import 'server_clock.dart';
 
 /// Persisted worker enrollment credentials (encrypted at rest on device).
 class WorkerSessionRecord {
@@ -32,10 +33,10 @@ class WorkerSessionRecord {
   final bool benchmarkSubmitted;
   final int lastHeartbeatSequence;
 
-  bool get isExpired => expiresAt.isBefore(DateTime.now().toUtc());
+  bool get isExpired => expiresAt.isBefore(ServerClock.now());
 
   bool expiresWithin(Duration window) =>
-      expiresAt.isBefore(DateTime.now().toUtc().add(window));
+      expiresAt.isBefore(ServerClock.now().add(window));
 
   WorkerSessionRecord copyWith({
     String? workerId,
