@@ -19,8 +19,8 @@
     "rule": "CHECKSUMS.sha256 covers PACKAGE-MANIFEST.json and every other distributable file except itself."
   },
   "counts": {
-    "manifestEntries": 3833,
-    "distributionFilesIncludingIntegrity": 3835
+    "manifestEntries": 3836,
+    "distributionFilesIncludingIntegrity": 3838
   },
   "files": [
     {
@@ -206,7 +206,7 @@
     {
       "path": "FILE-CATALOG.md",
       "sizeBytes": 1611,
-      "sha256": "b31cfb9c2164243e63650e06e5b8d1ff2cc5f641a1de69e61fcd12366c6c0bf5",
+      "sha256": "7cc8149d9bdb01e34838cd3127f33b1663af798b05211a7c52582e657b914072",
       "lines": 65
     },
     {
@@ -230,7 +230,7 @@
     {
       "path": "PACK-STATS.md",
       "sizeBytes": 1444,
-      "sha256": "addc2116e7b546b714273e027661cd0ceb0a06beadc36cb65b2b3ea4a6c2c5bf",
+      "sha256": "88953e5c6ad565fe736df9620a0ddcfc599b6bbaa1101f588818dd0bf0817667",
       "lines": 79
     },
     {
@@ -2020,6 +2020,12 @@
       "sizeBytes": 401,
       "sha256": "0ad7e02ae75f166da4cc2d0d105bbf857bb0d89815b90aeab43a6d1866a2f8ba",
       "lines": 12
+    },
+    {
+      "path": "database/sql/053_portal_chat_tasks.sql",
+      "sizeBytes": 809,
+      "sha256": "07636341a202f1719a2084ffb63fec656637e5439a1c5d8e876727b4db5344fa",
+      "lines": 21
     },
     {
       "path": "deploy/gitops/README.md",
@@ -16951,9 +16957,9 @@
     },
     {
       "path": "src/apps/worker/lib/runtime/assignment_coordinator.dart",
-      "sizeBytes": 48247,
-      "sha256": "5b084f8cf4f5001fd221a7d24cd13a1acd4cb8c84132a24cca4bed86742da4fb",
-      "lines": 1437
+      "sizeBytes": 48480,
+      "sha256": "0ebf1323ac78f24a5a3e0066cf2a92a12f5c9157756fc305d0359f0b168c1422",
+      "lines": 1443
     },
     {
       "path": "src/apps/worker/lib/runtime/assignment_event_reporter.dart",
@@ -17107,15 +17113,15 @@
     },
     {
       "path": "src/apps/worker/lib/runtime/gemma_generation_output_limit.dart",
-      "sizeBytes": 36511,
-      "sha256": "804aabee83483be6b0cb60b72265bcf6efb4693ac2397666cd048976b0deddfd",
-      "lines": 1063
+      "sizeBytes": 38332,
+      "sha256": "9a5ef42b3502abc81146f4c6279d2a872805810bb2ccc8b7c6d1e0e868fe7adc",
+      "lines": 1110
     },
     {
       "path": "src/apps/worker/lib/runtime/gemma_inference_adapter.dart",
-      "sizeBytes": 14792,
-      "sha256": "72dc1dfa8a8c5b4ccdbb129412616ae6ba12d00a4b0c0e86c557b3a6b52431a7",
-      "lines": 447
+      "sizeBytes": 17195,
+      "sha256": "91e899b16faa78654c975a3dcc6747196f5491ec94f75fb340490a4b6fdb4a27",
+      "lines": 511
     },
     {
       "path": "src/apps/worker/lib/runtime/gemma_model_runtime_manager.dart",
@@ -17413,9 +17419,9 @@
     },
     {
       "path": "src/apps/worker/lib/runtime/worker_event_recorder.dart",
-      "sizeBytes": 17641,
-      "sha256": "821519334c835cddfe84780d8d85b14846624d53c57a618f1e3e0354d762da23",
-      "lines": 576
+      "sizeBytes": 18192,
+      "sha256": "242984cc70f50ebaeca8744a7384306bb16bb0e3eacdc926d789a25037d3b798",
+      "lines": 593
     },
     {
       "path": "src/apps/worker/lib/runtime/worker_fibonai_credit_store.dart",
@@ -17455,9 +17461,9 @@
     },
     {
       "path": "src/apps/worker/lib/runtime/worker_model_events.dart",
-      "sizeBytes": 6621,
-      "sha256": "dd73b30ad89be8a1170dd841a5116c4539a86d58cfda65480f99281951484474",
-      "lines": 206
+      "sizeBytes": 7085,
+      "sha256": "3bc247547e94924c9151a5af8183297f262bac0dace477453aa079fa21ab1480",
+      "lines": 212
     },
     {
       "path": "src/apps/worker/lib/runtime/worker_model_format_gate.dart",
@@ -17515,9 +17521,9 @@
     },
     {
       "path": "src/apps/worker/lib/tasks/handlers/direct_prompt_handler.dart",
-      "sizeBytes": 11217,
-      "sha256": "fa652d33409933afa3606a64a26113eb5c8f939b0b04e8535260e18efb24af72",
-      "lines": 319
+      "sizeBytes": 11858,
+      "sha256": "0b55c3770eff672eb7c80a4e69fe3c45479d40c7602be75cbd2f6a1d616d12c7",
+      "lines": 336
     },
     {
       "path": "src/apps/worker/lib/tasks/handlers/document_handlers.dart",
@@ -17683,9 +17689,9 @@
     },
     {
       "path": "src/apps/worker/lib/ui/worker_login_screen.dart",
-      "sizeBytes": 22171,
-      "sha256": "6d74d5d91e173f55cd5a8b9effd781db36939f8882230ca38e7ab5d159cf523a",
-      "lines": 628
+      "sizeBytes": 21399,
+      "sha256": "31feab06d49774f342578c5a21727021c81ff9db34268ab104fd5e07a1670cb7",
+      "lines": 611
     },
     {
       "path": "src/apps/worker/lib/ui/worker_mascot.dart",
@@ -18313,9 +18319,9 @@
     },
     {
       "path": "src/apps/worker/test/runtime/generation_watch_test.dart",
-      "sizeBytes": 4221,
-      "sha256": "3cbd0f3e0c7c1d03e77ae2576095c52d8db47e4099a61407173e28ff13f8ff1d",
-      "lines": 124
+      "sizeBytes": 7158,
+      "sha256": "2ffee95e968f95e8c64fbf4fe43eba817a17fb16715bd5ed4693b8c4ea5d66fc",
+      "lines": 199
     },
     {
       "path": "src/apps/worker/test/runtime/identity_lifecycle_tracer_test.dart",
@@ -18463,9 +18469,9 @@
     },
     {
       "path": "src/apps/worker/test/runtime/worker_event_recorder_test.dart",
-      "sizeBytes": 10329,
-      "sha256": "a628f7f3fa57474effe21af67715fe8cf149748ec8b49fee60f4ff8f0baeed9e",
-      "lines": 272
+      "sizeBytes": 11458,
+      "sha256": "295a39ae128791e58cbd54e95bc43b7c832b6b524ab06e9abda3e6144d133e2b",
+      "lines": 303
     },
     {
       "path": "src/apps/worker/test/runtime/worker_fibonai_credit_store_test.dart",
@@ -18595,9 +18601,9 @@
     },
     {
       "path": "src/apps/worker/test/ui/worker_email_login_test.dart",
-      "sizeBytes": 16950,
-      "sha256": "9ed57c7045e86c05402b590807bf05b9d6dfd085be6eb0ec98dc64249a06ecf6",
-      "lines": 508
+      "sizeBytes": 18067,
+      "sha256": "1e712ee9050855d3a84cac4070db20638218b1a34ba8988af9eea7fa2d5a7ff7",
+      "lines": 540
     },
     {
       "path": "src/apps/worker/test/ui/worker_login_app_update_test.dart",
@@ -18997,9 +19003,9 @@
     },
     {
       "path": "src/backend/edgemint/dev/fixtures.py",
-      "sizeBytes": 26472,
-      "sha256": "4329f3d9f732129a3bcb14b91b0f29b209f5f5b49a59d396f644b53ad6ff93ad",
-      "lines": 754
+      "sizeBytes": 28345,
+      "sha256": "50169bb5e5eb7ee2d22bf66ebe81ed4d726206553e748656260c9f30a70199d9",
+      "lines": 809
     },
     {
       "path": "src/backend/edgemint/dev/model_artifact_proxy.py",
@@ -19012,6 +19018,12 @@
       "sizeBytes": 29936,
       "sha256": "21104dcd554c7ba5189a6c9a6c41f80517d0251c29ede4d296f9494be8b91426",
       "lines": 805
+    },
+    {
+      "path": "src/backend/edgemint/dev/portal_chat_tasks.py",
+      "sizeBytes": 4615,
+      "sha256": "0d4ac7a0b1d158b74a49f91a5f9d2e2c1a1502597659f74600683cef1bf3da77",
+      "lines": 146
     },
     {
       "path": "src/backend/edgemint/dev/portal_files.py",
@@ -19045,9 +19057,9 @@
     },
     {
       "path": "src/backend/edgemint/dev/worker_task_inputs.py",
-      "sizeBytes": 23997,
-      "sha256": "8a58026c63a4745d3e4d01ce1d5994fd0a413077b84b78d00131d2a844e3d178",
-      "lines": 612
+      "sizeBytes": 24112,
+      "sha256": "7e407e4d2c52aab3f4b5db61e67a91797e079e4642fd0f3fc2f373e59b32c24d",
+      "lines": 617
     },
     {
       "path": "src/backend/edgemint/domain/__init__.py",
@@ -20065,15 +20077,15 @@
     },
     {
       "path": "src/backend/edgemint/services/worker_registry.py",
-      "sizeBytes": 35686,
-      "sha256": "e06f61626cc393146ff774eacc5587b71371ba0441ef256a002befe7f2238226",
-      "lines": 899
+      "sizeBytes": 37148,
+      "sha256": "dcbd6c77c134bbf09a4d144885b119ec6fac53d90279208d82038e96a077305d",
+      "lines": 939
     },
     {
       "path": "src/backend/edgemint/services/worker_registry_dev_mount.py",
-      "sizeBytes": 11195,
-      "sha256": "6c207454d23fa06d36cd48198903c96189d1ef6833274759c42ad6feb39d3743",
-      "lines": 303
+      "sizeBytes": 12436,
+      "sha256": "1633dc754dd1364cd443dfe42852a542561ca23c069e142b113bdce932487a89",
+      "lines": 339
     },
     {
       "path": "src/backend/edgemint/tasks/__init__.py",
@@ -20812,6 +20824,12 @@
       "sizeBytes": 21033,
       "sha256": "54d2800dc27d6adac719fd4f27676f2089b6db16cc5d272fdfa46139a5a26923",
       "lines": 541
+    },
+    {
+      "path": "src/backend/tests/dev/test_portal_chat_persistence.py",
+      "sizeBytes": 3417,
+      "sha256": "6c88bd27d6a5f870504d1f9eeced02d1bdb815f46b1b0d90d7a2fbc51a930a64",
+      "lines": 88
     },
     {
       "path": "src/backend/tests/dev/test_portal_files.py",
