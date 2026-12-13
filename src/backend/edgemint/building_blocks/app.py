@@ -4,13 +4,24 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.responses import ORJSONResponse
+from starlette.requests import Request
+from starlette.responses import Response
 
 from .database import dispose_engine, readiness
 
 CONTRACT_VERSION = "5.0.0"
+SERVER_TIME_HEADER = "X-Server-Time"
+
+
+def server_time_header_value(now: datetime) -> str:
+    """UTC timestamp clients use instead of the device clock."""
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=UTC)
+    return now.astimezone(UTC).isoformat()
 
 
 def create_service_app(
@@ -37,6 +48,15 @@ def create_service_app(
         default_response_class=ORJSONResponse,
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def attach_server_time(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        response = await call_next(request)
+        response.headers[SERVER_TIME_HEADER] = server_time_header_value(datetime.now(UTC))
+        return response
 
     @app.get("/health/live", include_in_schema=False)
     async def live() -> dict[str, str]:

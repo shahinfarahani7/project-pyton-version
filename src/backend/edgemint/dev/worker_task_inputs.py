@@ -477,16 +477,21 @@ def input_manifest(task_id: str) -> dict[str, Any] | None:
         return dict(_TASK_INPUTS[task_id])
     from edgemint.dev import fixtures
 
-    for workspace_id in fixtures.DEV_WORKSPACE_IDS:
-        task = fixtures.dev_task(workspace_id, task_id)
-        if task is not None:
-            source = task.get("inputSource")
-            if source:
-                register_task(task_id=task_id, task_type=task["taskType"], **source)
-            else:
-                register_task(task_id=task_id, task_type=task["taskType"])
-            return dict(_TASK_INPUTS[task_id])
-    return None
+    task = fixtures.dev_task_by_id(task_id)
+    if task is None:
+        return None
+    source = task.get("inputSource")
+    if isinstance(source, dict):
+        register_task(task_id=task_id, task_type=task["taskType"], **source)
+    else:
+        register_task(
+            task_id=task_id,
+            task_type=task["taskType"],
+            input_text=task.get("inputText"),
+            instructions=task.get("instructions"),
+            file_name=task.get("inputLabel") if task.get("inputText") else None,
+        )
+    return dict(_TASK_INPUTS[task_id])
 
 
 def input_content(task_id: str) -> dict[str, Any] | None:

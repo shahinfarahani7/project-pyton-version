@@ -2,8 +2,8 @@
 
 - Version: `5.0.0`
 - Language: English only
-- Non-integrity content files: `3831`
-- Text lines: `1028035`
+- Non-integrity content files: `3834`
+- Text lines: `1028704`
 - Semantic vector lines: `595000`
 - OpenAPI operations and operation samples: `145`
 - Typed CloudEvent contracts and examples: `186`
@@ -53,12 +53,12 @@
 - `.proto`: 10
 - `.ps1`: 26
 - `.pub`: 1
-- `.py`: 598
+- `.py`: 600
 - `.rc`: 1
 - `.service`: 1
 - `.sh`: 13
 - `.sig`: 9
-- `.sql`: 54
+- `.sql`: 55
 - `.storyboard`: 2
 - `.svg`: 4
 - `.swift`: 3

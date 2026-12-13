@@ -132,8 +132,39 @@ def sanitize_attributes(raw: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
-def _event_row(device_id: UUID, app_version: str | None, event: WorkerAppEvent) -> dict[str, Any]:
-    occurred = event.occurredAt if event.occurredAt.tzinfo else event.occurredAt.replace(tzinfo=UTC)
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def align_client_event_times(
+    occurred_at: list[datetime],
+    *,
+    server_now: datetime,
+) -> list[datetime]:
+    """Shift a fast device clock onto server UTC. A delayed batch is left as sent."""
+    if not occurred_at:
+        return []
+    normalized = [_as_utc(item) for item in occurred_at]
+    server_now = _as_utc(server_now)
+    latest = max(normalized)
+    if latest <= server_now:
+        return normalized
+    skew = latest - server_now
+    return [item - skew for item in normalized]
+
+
+def _event_row(
+    device_id: UUID,
+    app_version: str | None,
+    event: WorkerAppEvent,
+    *,
+    occurred_at: datetime | None = None,
+) -> dict[str, Any]:
+    occurred = occurred_at or (
+        event.occurredAt if event.occurredAt.tzinfo else event.occurredAt.replace(tzinfo=UTC)
+    )
     return {
         "worker_device_id": device_id,
         "client_event_id": event.clientEventId,
@@ -179,8 +210,16 @@ async def ingest_worker_app_events(
     batch: WorkerAppEventBatch,
 ) -> dict[str, int]:
     accepted = 0
-    for event in batch.events:
-        result = await connection.execute(_INSERT_SQL, _event_row(device_id, batch.appVersion, event))
+    server_now = datetime.now(UTC)
+    aligned = align_client_event_times(
+        [event.occurredAt for event in batch.events],
+        server_now=server_now,
+    )
+    for event, occurred_at in zip(batch.events, aligned, strict=True):
+        result = await connection.execute(
+            _INSERT_SQL,
+            _event_row(device_id, batch.appVersion, event, occurred_at=occurred_at),
+        )
         accepted += int(result.rowcount or 0)
     return {"received": len(batch.events), "accepted": accepted, "duplicates": len(batch.events) - accepted}
 

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import 'worker_assignment_models.dart';
 import '../config/worker_config.dart';
+import '../runtime/server_clock.dart';
 import 'worker_routes.dart';
 
 typedef WorkerApiAuditCallback = void Function({
@@ -347,6 +348,7 @@ class WorkerApiClient {
         )
         .timeout(timeout);
     _audit('GET', path, response.statusCode);
+    _noteServerTime(response);
     if (response.statusCode == 204) {
       return null;
     }
@@ -382,6 +384,7 @@ class WorkerApiClient {
         )
         .timeout(_config.requestTimeout);
     _audit('GET', path, response.statusCode);
+    _noteServerTime(response);
     if (response.statusCode == 404) {
       return false;
     }
@@ -561,6 +564,7 @@ class WorkerApiClient {
         .get(_config.resolve(path), headers: _headers())
         .timeout(_config.requestTimeout);
     _audit('GET', path, response.statusCode);
+    _noteServerTime(response);
     if (response.statusCode == 404) {
       return null;
     }
@@ -584,6 +588,7 @@ class WorkerApiClient {
         )
         .timeout(_config.requestTimeout);
     _audit('GET', path, response.statusCode);
+    _noteServerTime(response);
     _ensureSuccess(response, method: 'GET', path: path);
     return response;
   }
@@ -608,6 +613,7 @@ class WorkerApiClient {
         )
         .timeout(_config.requestTimeout);
     _audit('POST', path, response.statusCode);
+    _noteServerTime(response);
     _ensureSuccess(response, method: 'POST', path: path);
     return response;
   }
@@ -632,6 +638,7 @@ class WorkerApiClient {
         )
         .timeout(_config.requestTimeout);
     _audit('PUT', path, response.statusCode);
+    _noteServerTime(response);
     _ensureSuccess(response, method: 'PUT', path: path);
     return response;
   }
@@ -654,6 +661,10 @@ class WorkerApiClient {
 
   void _audit(String method, String path, int status) {
     _onAudit?.call(method: method, path: path, status: status);
+  }
+
+  void _noteServerTime(http.Response response) {
+    ServerClock.noteHeader(response.headers['x-server-time']);
   }
 
   void _ensureSuccess(

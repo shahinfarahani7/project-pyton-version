@@ -41,7 +41,7 @@ The catalog excludes only self-referential integrity files while checksums cover
 | `compose.yaml` | 1 |
 | `contracts` | 199 |
 | `cursor` | 9 |
-| `database` | 55 |
+| `database` | 56 |
 | `deploy` | 39 |
 | `docs` | 249 |
 | `dsl` | 755 |
@@ -53,7 +53,7 @@ The catalog excludes only self-referential integrity files while checksums cover
 | `production` | 14 |
 | `reference` | 17 |
 | `samples` | 165 |
-| `src` | 1378 |
+| `src` | 1380 |
 | `tests` | 92 |
 | `tmp-enqueue.json` | 1 |
 | `tmp-gw-log.txt` | 1 |

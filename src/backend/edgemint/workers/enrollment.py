@@ -443,7 +443,7 @@ class WorkerEnrollmentService:
             {
                 "worker_device_id": session.device_id,
                 "sequence_number": payload.sequence,
-                "observed_at_utc": payload.observedAt,
+                "observed_at_utc": now,
                 "battery_bps": payload.batteryBps,
                 "charging": payload.charging,
                 "thermal_state": payload.thermalState,

@@ -1045,11 +1045,20 @@ class GemmaChunkGeneration {
         if (ended) {
           failUnconfirmed(reason);
         }
-      } on TimeoutException {
+      }       on TimeoutException {
         failUnconfirmed(reason);
       }
     }
 
+    void ignorePendingMove() {
+      final pending = pendingMove;
+      if (pending == null) {
+        return;
+      }
+      pending.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    }
+
+    var finished = false;
     try {
       while (!stopRequested) {
         final move = iterator.moveNext();
@@ -1088,9 +1097,23 @@ class GemmaChunkGeneration {
         await requestStop(provisional, confirm: false);
         break;
       }
+      finished = true;
     } finally {
       timer.cancel();
-      await iterator.cancel();
+      ignorePendingMove();
+      // Native cancel can outlive stop confirmation. A failure already
+      // raised by the loop must leave on that confirmation budget.
+      try {
+        await iterator.cancel().timeout(watch.stopConfirmationTimeout);
+      } on TimeoutException {
+        if (finished) {
+          throw GenerationStopUnconfirmed(provisional);
+        }
+      } catch (_) {
+        if (finished) {
+          rethrow;
+        }
+      }
     }
 
     final stopReason = GemmaGenerationOutputLimit.finalizeStopReason(

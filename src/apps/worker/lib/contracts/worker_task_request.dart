@@ -112,11 +112,11 @@ class WorkerTaskRequest {
   final DateTime? deadlineAt;
   final DateTime? createdAt;
 
-  bool get isExpired {
+  bool isExpiredAt(DateTime now) {
     final deadline = deadlineAt;
     if (deadline == null) {
       return false;
     }
-    return DateTime.now().toUtc().isAfter(deadline.toUtc());
+    return now.toUtc().isAfter(deadline.toUtc());
   }
 }
