@@ -36,6 +36,45 @@ def gateway_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(api_gateway.app)
 
 
+def test_api_key_prompt_body_creates_a_direct_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from edgemint.dev import dev_worker_api, portal_api
+
+    settings = SimpleNamespace(database_url=None, environment="test")
+    monkeypatch.setattr(portal_api, "get_settings", lambda: settings)
+    monkeypatch.setattr(dev_worker_api, "get_settings", lambda: settings)
+    created = fixtures.issue_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, name="Prompt partner")
+    secret = created["secret"]
+    client = TestClient(api_gateway.app)
+    path = f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks"
+    try:
+        submitted = client.post(
+            path,
+            headers={"X-EdgeMint-Key": secret},
+            json={"prompt": "hi what is your name"},
+        )
+        assert submitted.status_code == 201, submitted.text
+        body = submitted.json()
+        assert body["taskType"] == "text.direct"
+        assert body["inputText"] == "hi what is your name"
+        assert "instructions" not in body
+
+        manifest = client.get(f"/v1/dev/worker/tasks/{body['id']}/input")
+        assert manifest.status_code == 200, manifest.text
+        assert manifest.json()["prompt"] == "hi what is your name"
+
+        blank = client.post(
+            path,
+            headers={"X-EdgeMint-Key": secret},
+            json={"prompt": "   "},
+        )
+        assert blank.status_code == 422
+        assert blank.json()["detail"] == "PROMPT_REQUIRED"
+    finally:
+        fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, created["id"])
+
+
 def test_api_key_submits_task_without_database(monkeypatch: pytest.MonkeyPatch) -> None:
     from types import SimpleNamespace
 
