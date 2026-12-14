@@ -82,6 +82,7 @@ const responses = [
   { code: '403', tone: 'error', hint: 'apiKeys.resp403' },
   { code: '422', tone: 'warning', hint: 'apiKeys.resp422' },
   { code: '429', tone: 'warning', hint: 'apiKeys.resp429' },
+  { code: '504', tone: 'warning', hint: 'apiKeys.resp504' },
 ];
 
 async function copy(id, text) {

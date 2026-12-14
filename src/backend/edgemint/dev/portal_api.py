@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -137,6 +138,43 @@ def _api_key_rate_policy() -> tuple[int, int]:
 def _apply_rate_limit_headers(response: Response, headers: dict[str, str]) -> None:
     for name, value in headers.items():
         response.headers[name] = value
+
+
+def _api_key_task_wait_seconds() -> float:
+    """How long an API-key submission stays open for the phone result. 0 returns immediately."""
+    raw = getattr(get_settings(), "api_key_task_wait_seconds", 0)
+    try:
+        seconds = float(raw)
+    except (TypeError, ValueError):
+        return 0.0
+    if seconds < 0:
+        return 0.0
+    return seconds
+
+
+async def _await_api_key_task_result(
+    workspace_id: UUID,
+    task_id: str,
+    queue: asyncio.Queue[str],
+    wait_seconds: float,
+) -> dict:
+    """Block the API-key request until the task is finished, then return that task."""
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        task = fixtures.dev_task(workspace_id, task_id)
+        if task is not None and task.get("lifecycleStatus") in fixtures._TERMINAL_PORTAL_LIFECYCLE:
+            return task_type_catalog.enrich_task_row(task)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise HTTPException(
+                504,
+                "TASK_RESULT_TIMEOUT",
+                headers={"X-EdgeMint-Task-Id": task_id},
+            )
+        try:
+            await asyncio.wait_for(queue.get(), timeout=min(0.5, remaining))
+        except TimeoutError:
+            continue
 
 
 async def _hydrate_api_keys(workspace_id: UUID) -> None:
@@ -433,13 +471,22 @@ async def create_task(request: Request, response: Response, workspace_id: UUID) 
     )
     if key_id is None:
         return await _create_task_body(request, workspace_id)
+    wait_seconds = _api_key_task_wait_seconds()
+    # Subscribe before create so a fast phone result is not missed.
+    queue = await task_events.subscribe(workspace_id) if wait_seconds > 0 else None
     try:
-        created = await _create_task_body(request, workspace_id)
-    except Exception:
-        api_key_usage.record(key_id, workspace_id, kind="task", ok=False, client_ip=_client_ip(request))
-        raise
-    api_key_usage.record(key_id, workspace_id, kind="task", ok=True, client_ip=_client_ip(request))
-    return created
+        try:
+            created = await _create_task_body(request, workspace_id)
+        except Exception:
+            api_key_usage.record(key_id, workspace_id, kind="task", ok=False, client_ip=_client_ip(request))
+            raise
+        api_key_usage.record(key_id, workspace_id, kind="task", ok=True, client_ip=_client_ip(request))
+        if queue is None:
+            return created
+        return await _await_api_key_task_result(workspace_id, str(created["id"]), queue, wait_seconds)
+    finally:
+        if queue is not None:
+            await task_events.unsubscribe(workspace_id, queue)
 
 
 async def _create_task_body(request: Request, workspace_id: UUID) -> dict:
