@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # Same defaults as edgemint.security.api_key_rate_limit.
     api_key_rate_limit: int = Field(default=60, ge=1, le=100_000)
     api_key_rate_window_seconds: int = Field(default=60, ge=1, le=86_400)
+    # API-key task submission stays open until the phone stores a result.
+    # 0 returns the queued task immediately. The portal proxy read timeout must stay above this.
+    api_key_task_wait_seconds: int = Field(default=240, ge=0, le=600)
 
     @field_validator(
         "worker_app_release_version_name",

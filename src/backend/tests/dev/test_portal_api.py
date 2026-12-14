@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import threading
+import time
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -33,6 +36,10 @@ def gateway_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
             database_url=os.environ.get("EDGEMINT_DATABASE_URL"),
         ),
     )
+    from edgemint.dev import portal_api
+
+    # These session tests must not block on a phone result.
+    monkeypatch.setattr(portal_api, "_api_key_task_wait_seconds", lambda: 0.0)
     return TestClient(api_gateway.app)
 
 
@@ -201,6 +208,168 @@ def test_api_key_rate_limit_blocks_the_next_request(monkeypatch: pytest.MonkeyPa
         api_key_rate_limiter.forget(other["id"])
         fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, primary["id"])
         fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, other["id"])
+
+
+def _offline_portal_settings(monkeypatch: pytest.MonkeyPatch, *, wait_seconds: float) -> None:
+    from types import SimpleNamespace
+
+    from edgemint.billing import customer_fibon_store, platform_settings
+    from edgemint.dev import assignment_bridge, portal_api
+
+    monkeypatch.setattr(
+        portal_api,
+        "get_settings",
+        lambda: SimpleNamespace(
+            database_url=None,
+            environment="test",
+            api_key_task_wait_seconds=wait_seconds,
+        ),
+    )
+    monkeypatch.setattr(platform_settings, "sync_database_configured", lambda: False)
+    monkeypatch.setattr(customer_fibon_store, "sync_database_configured", lambda: False)
+    monkeypatch.setattr(assignment_bridge, "enqueue_assignment_for_worker", lambda **_kwargs: {"queued": True})
+    platform_settings.invalidate_settings_cache()
+
+
+def _deliver_when_queued(prompt: str, **execution: str) -> threading.Thread:
+    def deliver() -> None:
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            tasks = fixtures.dev_tasks(fixtures.DEV_WORKSPACE_PRIMARY)["items"]
+            match = next((task for task in tasks if task.get("inputText") == prompt), None)
+            if match is not None and match.get("lifecycleStatus") == "queued":
+                fixtures.update_dev_task_execution(match["id"], **execution)
+                return
+            time.sleep(0.02)
+
+    worker = threading.Thread(target=deliver)
+    worker.start()
+    return worker
+
+
+def test_api_key_submission_returns_the_task_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    from edgemint.billing import platform_settings
+
+    _offline_portal_settings(monkeypatch, wait_seconds=3)
+    created = fixtures.issue_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, name="Waiting partner")
+    prompt = "api-key-wait-result-7f3a"
+    client = TestClient(api_gateway.app)
+    worker = _deliver_when_queued(
+        prompt,
+        lifecycle_status="succeeded",
+        execution_status="completed",
+        result_text="hello from the phone",
+    )
+    try:
+        submitted = client.post(
+            f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks",
+            headers={"X-EdgeMint-Key": created["secret"]},
+            json={"prompt": prompt},
+        )
+        assert submitted.status_code == 201, submitted.text
+        body = submitted.json()
+        assert body["lifecycleStatus"] == "succeeded"
+        assert body["resultText"] == "hello from the phone"
+        assert body["inputText"] == prompt
+    finally:
+        worker.join(timeout=3)
+        platform_settings.invalidate_settings_cache()
+        fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, created["id"])
+
+
+def test_api_key_submission_returns_a_failed_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    from edgemint.billing import platform_settings
+
+    _offline_portal_settings(monkeypatch, wait_seconds=3)
+    created = fixtures.issue_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, name="Failing partner")
+    prompt = "api-key-wait-failure-7f3a"
+    client = TestClient(api_gateway.app)
+    worker = _deliver_when_queued(
+        prompt,
+        lifecycle_status="failed",
+        execution_status="failed",
+        failure_reason_code="MODEL_ERROR",
+        failure_reason="phone stopped",
+    )
+    try:
+        submitted = client.post(
+            f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks",
+            headers={"X-EdgeMint-Key": created["secret"]},
+            json={"prompt": prompt},
+        )
+        assert submitted.status_code == 201, submitted.text
+        body = submitted.json()
+        assert body["lifecycleStatus"] == "failed"
+        assert body["failureReason"] == "phone stopped"
+        assert "resultText" not in body
+    finally:
+        worker.join(timeout=3)
+        platform_settings.invalidate_settings_cache()
+        fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, created["id"])
+
+
+def test_api_key_submission_times_out_without_a_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    from edgemint.billing import platform_settings
+
+    _offline_portal_settings(monkeypatch, wait_seconds=0.4)
+    created = fixtures.issue_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, name="Slow partner")
+    prompt = "api-key-wait-timeout-7f3a"
+    client = TestClient(api_gateway.app)
+    try:
+        submitted = client.post(
+            f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks",
+            headers={"X-EdgeMint-Key": created["secret"]},
+            json={"prompt": prompt},
+        )
+        assert submitted.status_code == 504, submitted.text
+        assert submitted.json()["detail"] == "TASK_RESULT_TIMEOUT"
+        task_id = submitted.headers["X-EdgeMint-Task-Id"]
+        fetched = client.get(
+            f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks/{task_id}",
+            headers={"X-EdgeMint-Key": created["secret"]},
+        )
+        assert fetched.status_code == 200, fetched.text
+        assert fetched.json()["lifecycleStatus"] == "queued"
+        assert "resultText" not in fetched.json()
+    finally:
+        platform_settings.invalidate_settings_cache()
+        fixtures.revoke_dev_api_key(fixtures.DEV_WORKSPACE_PRIMARY, created["id"])
+
+
+def test_browser_session_submission_does_not_wait_for_a_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    from edgemint.billing import platform_settings
+    from edgemint.dev import portal_api
+    from edgemint.security.tokens import BrowserSessionRecord
+
+    _offline_portal_settings(monkeypatch, wait_seconds=5)
+
+    async def session_without_a_key(_request, _response):
+        now = datetime.now(UTC)
+        return BrowserSessionRecord(
+            session_id=UUID(int=9),
+            public_id="ses_api_key_wait",
+            principal_id=fixtures.DEV_PRINCIPAL_ID,
+            workspace_id=fixtures.DEV_WORKSPACE_PRIMARY,
+            authorization_generation=1,
+            risk_state="clear",
+            revoked=False,
+            absolute_expires_at=now + timedelta(hours=1),
+            idle_expires_at=now + timedelta(hours=1),
+        )
+
+    monkeypatch.setattr(portal_api, "require_dev_portal_session", session_without_a_key)
+    client = TestClient(api_gateway.app)
+    try:
+        submitted = client.post(
+            f"/v1/workspaces/{fixtures.DEV_WORKSPACE_PRIMARY}/tasks",
+            json={"prompt": "browser-session-does-not-wait-7f3a"},
+        )
+        assert submitted.status_code == 201, submitted.text
+        body = submitted.json()
+        assert body["lifecycleStatus"] == "queued"
+        assert "resultText" not in body
+    finally:
+        platform_settings.invalidate_settings_cache()
 
 
 def test_current_session_rejects_a_missing_cookie(monkeypatch: pytest.MonkeyPatch) -> None:

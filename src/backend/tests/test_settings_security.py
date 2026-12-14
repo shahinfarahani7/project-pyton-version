@@ -22,6 +22,12 @@ def test_api_key_rate_limit_defaults_are_positive() -> None:
         Settings(_env_file=None, api_key_rate_limit=0)
     with pytest.raises(ValidationError):
         Settings(_env_file=None, api_key_rate_window_seconds=0)
+    assert settings.api_key_task_wait_seconds == 240
+    assert Settings(_env_file=None, api_key_task_wait_seconds=0).api_key_task_wait_seconds == 0
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, api_key_task_wait_seconds=-1)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, api_key_task_wait_seconds=601)
 
 
 def test_database_url_is_required_at_use_time() -> None:
