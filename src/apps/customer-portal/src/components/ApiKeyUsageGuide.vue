@@ -15,9 +15,7 @@ const apiUrl = computed(() => `${globalThis.location?.origin ?? ''}/v1/workspace
 const keyValue = computed(() => props.secret || 'emk_YOUR_SECRET');
 
 const jsonBody = `{
-  "taskType": "text.summarize",
-  "inputText": "Text you want summarized...",
-  "instructions": "Keep it short"
+  "prompt": "hi what is your name"
 }`;
 
 const snippets = computed(() => ({
@@ -66,13 +64,17 @@ const tabs = computed(() => [
   { id: 'list', label: t('apiKeys.usageList'), method: 'GET' },
 ]);
 
-const fields = [
-  { name: 'taskType', type: 'string', required: true, hint: 'apiKeys.fieldTaskType' },
-  { name: 'inputText', type: 'string', required: false, hint: 'apiKeys.fieldInputText' },
-  { name: 'instructions', type: 'string', required: false, hint: 'apiKeys.fieldInstructions' },
-  { name: 'inputFile', type: 'file', required: false, hint: 'apiKeys.fieldInputFile' },
-  { name: 'summarizeOptions', type: 'object', required: false, hint: 'apiKeys.fieldSummarizeOptions' },
+const jsonFields = [
+  { name: 'prompt', type: 'string', required: true, hint: 'apiKeys.fieldPrompt' },
 ];
+
+const formFields = [
+  { name: 'taskType', type: 'string', required: true, hint: 'apiKeys.fieldTaskType' },
+  { name: 'inputFile', type: 'file', required: false, hint: 'apiKeys.fieldInputFile' },
+  { name: 'instructions', type: 'string', required: false, hint: 'apiKeys.fieldInstructions' },
+];
+
+const fields = computed(() => (tab.value === 'form' ? formFields : jsonFields));
 
 const responses = [
   { code: '201', tone: 'success', hint: 'apiKeys.resp201' },
@@ -150,7 +152,7 @@ async function copy(id, text) {
     </div>
 
     <div class="em-api-guide__ref">
-      <section>
+      <section v-if="tab !== 'list'">
         <h3>{{ t('apiKeys.guideFields') }}</h3>
         <ul class="em-api-guide__list">
           <li v-for="field in fields" :key="field.name">

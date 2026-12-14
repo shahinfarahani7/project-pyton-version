@@ -80,7 +80,10 @@ class FibonPurchaseRequest(BaseModel):
 
 
 class DevCreateTaskRequest(BaseModel):
-    taskType: str = Field(min_length=1, max_length=128)
+    """Public JSON body is a single prompt. The portal may still send a task type."""
+
+    prompt: str | None = Field(default=None, max_length=32_000)
+    taskType: str | None = Field(default=None, max_length=128)
     inputText: str | None = Field(default=None, max_length=32_000)
     instructions: str | None = Field(default=None, max_length=8_000)
     summarizeOptions: dict[str, Any] | None = None
@@ -468,9 +471,23 @@ async def _create_task_body(request: Request, workspace_id: UUID) -> dict:
                 summarize_options=_parse_summarize_options(form.get("summarizeOptions")),
             )
         payload = DevCreateTaskRequest.model_validate(await request.json())
+        prompt = payload.prompt.strip() if payload.prompt else ""
+        if payload.prompt is not None and not prompt:
+            raise ValueError("PROMPT_REQUIRED")
+        if prompt:
+            return await _create_task_from_form(
+                workspace_id,
+                task_type="text.direct",
+                input_text=prompt,
+                instructions=None,
+                file_name=None,
+                file_mime=None,
+                file_bytes=None,
+                summarize_options=None,
+            )
         return await _create_task_from_form(
             workspace_id,
-            task_type=payload.taskType,
+            task_type=payload.taskType or "",
             input_text=payload.inputText,
             instructions=payload.instructions,
             file_name=None,
@@ -493,6 +510,7 @@ async def _create_task_body(request: Request, workspace_id: UUID) -> dict:
             "INPUT_IMAGE_REQUIRED",
             "INPUT_FILE_OR_TEXT_REQUIRED",
             "TASK_TYPE_REQUIRED",
+            "PROMPT_REQUIRED",
             "FLEX_INPUT_MUST_BE_JSON_OBJECT",
         }:
             raise HTTPException(422, str(exc)) from exc
