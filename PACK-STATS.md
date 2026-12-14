@@ -2,8 +2,8 @@
 
 - Version: `5.0.0`
 - Language: English only
-- Non-integrity content files: `3823`
-- Text lines: `1025369`
+- Non-integrity content files: `3834`
+- Text lines: `1028704`
 - Semantic vector lines: `595000`
 - OpenAPI operations and operation samples: `145`
 - Typed CloudEvent contracts and examples: `186`
@@ -32,7 +32,7 @@
 - `.html`: 9
 - `.ico`: 1
 - `.jpg`: 1
-- `.js`: 57
+- `.js`: 59
 - `.json`: 1071
 - `.jsonl`: 9
 - `.kt`: 17
@@ -53,12 +53,12 @@
 - `.proto`: 10
 - `.ps1`: 26
 - `.pub`: 1
-- `.py`: 593
+- `.py`: 600
 - `.rc`: 1
 - `.service`: 1
 - `.sh`: 13
 - `.sig`: 9
-- `.sql`: 54
+- `.sql`: 55
 - `.storyboard`: 2
 - `.svg`: 4
 - `.swift`: 3
@@ -67,7 +67,7 @@
 - `.toml`: 1
 - `.ts`: 5
 - `.txt`: 16
-- `.vue`: 80
+- `.vue`: 81
 - `.webp`: 152
 - `.xcconfig`: 2
 - `.xcscheme`: 1

@@ -8,6 +8,7 @@ import '../api/worker_assignment_models.dart';
 import '../contracts/worker_error.dart';
 import '../platform/worker_runtime_channel.dart';
 import 'runtime_exclusive_group_enforcer.dart';
+import 'server_clock.dart';
 import 'assignment_event_reporter.dart';
 import 'assignment_inbox.dart';
 import 'assignment_receiver.dart';
@@ -64,6 +65,15 @@ class AssignmentInputBundle {
 
 typedef InputLoader =
     Future<AssignmentInputBundle> Function(WorkerAssignment assignment);
+
+/// A missing status is the direct-model path. A failed pipeline result must
+/// not be reported as progress, or a later thermal check replaces its error.
+bool _pipelineOutputAccepted(InferenceOutput output) {
+  final taskStatus = output.metrics['taskStatus'] as String?;
+  return taskStatus == null ||
+      taskStatus == WorkerResultStatus.succeeded.name ||
+      taskStatus == WorkerResultStatus.succeededWithTruncation.name;
+}
 
 class AssignmentCoordinator {
   AssignmentCoordinator({
@@ -273,6 +283,10 @@ class AssignmentCoordinator {
     _assignmentStarted = false;
     final startedAt = DateTime.now();
     _executionDeadline = assignment.deadlineFromStart(startedAt);
+    WorkerEventRecorder.instance?.bindAssignment(
+      assignmentId: assignment.assignmentId,
+      taskType: assignment.taskType,
+    );
     WorkerPipelineLog.event(
       WorkerPipelineLog.assign,
       'assignment.started',
@@ -347,6 +361,8 @@ class AssignmentCoordinator {
         return;
       }
       rethrow;
+    } finally {
+      WorkerEventRecorder.instance?.clearAssignment(assignment.assignmentId);
     }
   }
 
@@ -622,7 +638,9 @@ class AssignmentCoordinator {
         isCancelled: () => _cancelRequested,
         eventReporter: eventReporter,
       );
-      await onProgressWrapper(1000);
+        if (_pipelineOutputAccepted(output)) {
+          await onProgressWrapper(1000);
+        }
       } finally {
         await disarmInterruptionGuard();
       }
@@ -1182,7 +1200,7 @@ class AssignmentCoordinator {
     if (record == null || record.processRunId == ProcessRun.id) {
       return null;
     }
-    final clock = (now ?? DateTime.now()).toUtc();
+    final clock = (now ?? ServerClock.now()).toUtc();
     final pending = await _resultOutbox.pending();
     final key = interruptionIdempotencyKey(record);
     final stored = pending[key];
@@ -1221,7 +1239,7 @@ class AssignmentCoordinator {
 
   /// Replays durable server operations. Returns false when the network is still down.
   Future<bool> flushPendingServerSync({DateTime? now}) async {
-    final clock = (now ?? DateTime.now()).toUtc();
+    final clock = (now ?? ServerClock.now()).toUtc();
     final pending = await _resultOutbox.pending();
     for (final entry in pending.entries) {
       final payload = entry.value;

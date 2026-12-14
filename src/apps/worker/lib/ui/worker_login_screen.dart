@@ -20,7 +20,7 @@ class WorkerLoginScreen extends StatefulWidget {
 }
 
 class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
-  final _email = TextEditingController(text: 'dev-user@edgemint.local');
+  final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _code = TextEditingController();
@@ -54,9 +54,6 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _password.clear();
       _confirm.clear();
       _obscure = true;
-      if (_email.text.trim().toLowerCase() == 'dev-user@edgemint.local') {
-        _email.clear();
-      }
     });
   }
 
@@ -69,9 +66,6 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
       _password.clear();
       _confirm.clear();
       _obscure = true;
-      if (_email.text.trim().isEmpty) {
-        _email.text = 'dev-user@edgemint.local';
-      }
     });
   }
 
@@ -316,17 +310,6 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                             autofillHints: const [AutofillHints.newPassword],
                             decoration: const InputDecoration(
                               labelText: 'Confirm password',
-                            ),
-                          ),
-                        ],
-                        if (!signingUp && _method == _LoginMethod.password) ...[
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Development password: edgemint-dev',
-                            key: Key('worker-login-dev-password'),
-                            style: TextStyle(
-                              color: WorkerColors.dim,
-                              fontSize: 12,
                             ),
                           ),
                         ],

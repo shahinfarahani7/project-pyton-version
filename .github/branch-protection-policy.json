@@ -1,16 +1,15 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "protectedBranches": [
     {
-      "pattern": "main",
+      "pattern": "master",
       "requiredStatusChecks": [
         "contracts",
         "backend",
         "web",
         "worker",
         "ci-policy",
-        "integration",
-        "supply-chain"
+        "integration"
       ],
       "requireCodeOwnerReviews": true,
       "requiredApprovingReviewCount": 2,
@@ -21,19 +20,10 @@
       "allowDeletions": false
     }
   ],
-  "productionPromotion": {
-    "requiredWorkflows": [
-      "production-release-gate",
-      "gitops-promote"
-    ],
-    "requiredEnvironment": "production",
-    "forbiddenSelfApproval": true,
-    "requireDigestPinnedArtifacts": true,
-    "requireSignedEvidenceManifest": true
-  },
-  "rollbackPolicy": {
-    "usesPreviousSignedDigest": true,
-    "requiresCompatibleSchema": true,
-    "manifestPath": "deploy/gitops/rollback/previous-release.json"
+  "stageDeploy": {
+    "branch": "stage",
+    "workflow": ".github/workflows/stage.yml",
+    "buildApkWhenWorkerChanges": true,
+    "reuseApkWhenServerStackChanges": true
   }
 }

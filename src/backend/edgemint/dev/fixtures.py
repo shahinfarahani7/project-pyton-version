@@ -26,6 +26,42 @@ _MAX_STORED_TEXT_CHARS = 32_000
 
 _created_tasks: dict[UUID, list[dict[str, Any]]] = {}
 _private_workspace_ids: set[UUID] = set()
+_portal_tasks_hydrated = False
+
+
+def _hydrate_portal_tasks() -> None:
+    """Load chat tasks saved in Postgres once per process."""
+    global _portal_tasks_hydrated
+    if _portal_tasks_hydrated:
+        return
+    from edgemint.dev import portal_chat_tasks
+
+    if not portal_chat_tasks.database_configured():
+        _portal_tasks_hydrated = True
+        return
+    loaded = portal_chat_tasks.load_all()
+    for workspace_id, tasks in loaded.items():
+        bucket = _created_tasks.setdefault(workspace_id, [])
+        known = {task["id"] for task in bucket}
+        for task in tasks:
+            if task["id"] not in known:
+                bucket.append(task)
+                known.add(task["id"])
+    _portal_tasks_hydrated = True
+
+
+def _save_portal_task(workspace_id: UUID, task: dict[str, Any]) -> None:
+    from edgemint.dev import portal_chat_tasks
+
+    if portal_chat_tasks.database_configured():
+        portal_chat_tasks.save(workspace_id, task)
+
+
+def _delete_portal_tasks(workspace_id: UUID) -> None:
+    from edgemint.dev import portal_chat_tasks
+
+    if portal_chat_tasks.database_configured():
+        portal_chat_tasks.delete_workspace(workspace_id)
 
 
 def register_private_workspace(workspace_id: UUID) -> None:
@@ -41,6 +77,7 @@ def forget_private_workspace(workspace_id: UUID) -> None:
     _private_workspace_ids.discard(workspace_id)
     memory_store.forget_workspace(workspace_id)
     _created_tasks.pop(workspace_id, None)
+    _delete_portal_tasks(workspace_id)
     from edgemint.dev import portal_files
 
     portal_files.forget_workspace(workspace_id)
@@ -221,6 +258,7 @@ def _seeded_tasks(workspace_id: UUID) -> list[dict[str, Any]]:
 
 
 def _tasks_for_workspace(workspace_id: UUID) -> list[dict[str, Any]]:
+    _hydrate_portal_tasks()
     tasks = _seeded_tasks(workspace_id) + _created_tasks.get(workspace_id, [])
     known_ids = {task["id"] for task in tasks}
     for assignment in _reconcile_worker_pending_tasks():
@@ -277,8 +315,9 @@ def sync_all_pending_tasks_to_worker() -> None:
 
     worker_assignments.clear_runtime_exclusive_device_pin()
     clear_exclusive_device_pin_on_worker_registry()
+    _hydrate_portal_tasks()
 
-    for workspace_id in DEV_WORKSPACE_IDS:
+    for workspace_id in set(DEV_WORKSPACE_IDS) | set(_created_tasks):
         _sync_pending_tasks_to_worker_queue(_created_tasks.get(workspace_id, []))
 
     for assignment in fetch_pending_assignments_from_worker():
@@ -326,6 +365,7 @@ _MONITOR_TASK_FIELDS = (
 
 def monitor_task_rows() -> list[dict[str, Any]]:
     """Task metadata across every dev workspace, without customer input or results."""
+    _hydrate_portal_tasks()
     rows: list[dict[str, Any]] = []
     for workspace_id in sorted({*DEV_WORKSPACE_IDS, *_created_tasks}, key=str):
         for task in _tasks_for_workspace(workspace_id):
@@ -336,6 +376,7 @@ def monitor_task_rows() -> list[dict[str, Any]]:
 
 
 def find_task_workspace(task_id: str) -> UUID | None:
+    _hydrate_portal_tasks()
     for workspace_id, tasks in _created_tasks.items():
         if any(task["id"] == task_id for task in tasks):
             return workspace_id
@@ -438,16 +479,25 @@ def create_dev_task(
         _settle_task_fibonai(workspace_id, task, "failed")
         raise
     task["assignmentId"] = task["id"]
+    try:
+        _save_portal_task(workspace_id, task)
+    except Exception:
+        worker_task_inputs.release_task_input(task["id"])
+        _created_tasks[workspace_id].remove(task)
+        _settle_task_fibonai(workspace_id, task, "failed")
+        raise
     _notify_task_event(workspace_id, task["id"], "task.created")
     return task
 
 
 def clear_task_result_artifact(task_id: str) -> None:
-    for tasks in _created_tasks.values():
+    _hydrate_portal_tasks()
+    for workspace_id, tasks in _created_tasks.items():
         for task in tasks:
             if task["id"] == task_id:
                 task.pop("resultArtifactUrl", None)
                 task.pop("resultMimeType", None)
+                _save_portal_task(workspace_id, task)
                 return
 
 
@@ -488,6 +538,7 @@ def reject_dev_task_output(
 def cancel_dev_task(workspace_id: UUID, task_id: str) -> dict[str, Any] | None:
     from edgemint.dev.assignment_bridge import cancel_assignment_for_worker
 
+    _hydrate_portal_tasks()
     task = next(
         (
             item
@@ -510,6 +561,7 @@ def cancel_dev_task(workspace_id: UUID, task_id: str) -> dict[str, Any] | None:
     from edgemint.dev import worker_task_inputs
 
     worker_task_inputs.release_task_input(task_id)
+    _save_portal_task(workspace_id, task)
     _notify_task_event(workspace_id, task_id, "task.cancelled")
     return task
 
@@ -527,6 +579,7 @@ def update_dev_task_execution(
     failure_reason: str | None = None,
     model_transcript: str | None = None,
 ) -> bool:
+    _hydrate_portal_tasks()
     updated = False
     workspace_id: UUID | None = None
     for ws_id, tasks in _created_tasks.items():
@@ -555,6 +608,7 @@ def update_dev_task_execution(
                 if failure_reason is not None:
                     task["failureReason"] = failure_reason[:500]
                 _settle_task_fibonai(ws_id, task, lifecycle_status)
+                _save_portal_task(ws_id, task)
                 updated = True
     for ws_id in (DEV_WORKSPACE_PRIMARY, DEV_WORKSPACE_STAGING):
         for task in _seeded_tasks(ws_id):
@@ -698,6 +752,7 @@ def dev_api_keys(workspace_id: UUID) -> dict[str, Any]:
 
 def dev_usage(workspace_id: UUID) -> dict[str, Any]:
     period = datetime.now(tz=UTC).strftime("%Y-%m")
+    _hydrate_portal_tasks()
     tasks = _created_tasks.get(workspace_id, [])
     submitted = [task for task in tasks if str(task.get("createdAt") or "").startswith(period)]
     status = "ready" if _billing_ready(workspace_id) else "empty"

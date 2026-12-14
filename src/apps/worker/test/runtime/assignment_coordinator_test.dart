@@ -6,7 +6,12 @@ import 'package:edgemint_worker/api/worker_api_client.dart';
 import 'package:edgemint_worker/api/worker_assignment_models.dart';
 import 'package:edgemint_worker/api/worker_routes.dart';
 import 'package:edgemint_worker/config/worker_config.dart';
+import 'package:edgemint_worker/contracts/worker_error.dart';
+import 'package:edgemint_worker/inference/llm/qwen_task_processor.dart';
+import 'package:edgemint_worker/inference/ocr/fake_ocr_engine.dart';
 import 'package:edgemint_worker/platform/worker_runtime_channel.dart';
+import 'package:edgemint_worker/runtime/assignment_event_reporter.dart';
+import 'package:edgemint_worker/tasks/task_execution_engine.dart';
 import 'package:edgemint_worker/runtime/assignment_coordinator.dart';
 import 'package:edgemint_worker/runtime/assignment_inbox.dart';
 import 'package:edgemint_worker/runtime/assignment_receiver.dart';
@@ -27,6 +32,7 @@ import 'package:http/http.dart' as http;
 WorkerAssignment sampleAssignment({
   int fenceToken = 3,
   String leaseToken = 'lease-token-1234567890',
+  String taskType = 'document.ocr',
 }) => WorkerAssignment(
   assignmentId: 'asg_test',
   attemptId: 'att_test',
@@ -34,7 +40,7 @@ WorkerAssignment sampleAssignment({
   leaseToken: leaseToken,
   fenceToken: fenceToken,
   leaseExpiresAt: DateTime.parse('2026-12-26T14:00:00Z'),
-  taskType: 'document.ocr',
+  taskType: taskType,
   modelVersionId: 'mdv_test',
   inputManifestUrl: 'https://example/input',
   outputUploadUrl: 'https://example/output',
@@ -65,6 +71,7 @@ class _ExecutionMockClient extends http.BaseClient {
   int completeCalls = 0;
   int startedCalls = 0;
   int failCalls = 0;
+  Map<String, dynamic>? failBody;
   int failHttpStatus = 200;
   bool abandonCalled = false;
   int completeHttpStatus = 202;
@@ -111,6 +118,10 @@ class _ExecutionMockClient extends http.BaseClient {
     }
     if (path.endsWith(':fail')) {
       failCalls += 1;
+      if (request is http.Request && request.bodyBytes.isNotEmpty) {
+        failBody =
+            jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+      }
       if (failHttpStatus >= 400) {
         return _json(failHttpStatus, {'code': 'ASSIGNMENT_STALE_FENCE'});
       }
@@ -159,6 +170,62 @@ class _ExecutionMockClient extends http.BaseClient {
     });
   }
 }
+
+class _FailedModelEngine extends TaskExecutionEngine {
+  _FailedModelEngine()
+    : super(
+        ocrEngine: FakeOcrEngine(),
+        qwenProcessor: QwenTaskProcessor(runner: (_) async => '{}'),
+      );
+
+  @override
+  Future<InferenceOutput> execute({
+    required TaskExecutionContext context,
+    required String signingKey,
+    required int freeStorageMb,
+    bool Function()? isCancelled,
+    AssignmentEventReporter? eventReporter,
+  }) async {
+    const error = WorkerError(
+      code: WorkerErrorCode.modelNotAvailable,
+      message:
+          'Native generation did not confirm stop (prefill_timeout). '
+          'This worker will not accept another task.',
+      retryable: false,
+      stage: WorkerTaskStage.llm,
+    );
+    return InferenceOutput(
+      resultBytes: Uint8List.fromList(utf8.encode('{}')),
+      progressMilli: 0,
+      metrics: {
+        'taskStatus': WorkerResultStatus.failed.name,
+        'structuredResult': {'error': error.toJson()},
+      },
+    );
+  }
+}
+
+const _readySnapshot = DeviceSnapshot(
+  available: true,
+  batteryPercent: 100,
+  isCharging: true,
+  thermalState: ThermalState.normal,
+  network: NetworkKind.wifi,
+  freeStorageMb: 8192,
+  withinSchedule: true,
+  consentsGranted: ['terms', 'privacy', 'resource_use', 'reward_disclosure'],
+);
+
+const _criticalSnapshot = DeviceSnapshot(
+  available: true,
+  batteryPercent: 100,
+  isCharging: true,
+  thermalState: ThermalState.critical,
+  network: NetworkKind.wifi,
+  freeStorageMb: 8192,
+  withinSchedule: true,
+  consentsGranted: ['terms', 'privacy', 'resource_use', 'reward_disclosure'],
+);
 
 extension on WorkerAssignment {
   Map<String, dynamic> toJson() => {
@@ -348,6 +415,41 @@ void main() {
       expect(coordinator.status.phase, ExecutionPhase.completed);
     },
   );
+
+  test('a failed pipeline result is not replaced by a later thermal block', () async {
+    final mockHttp = _ExecutionMockClient();
+    final coordinator = AssignmentCoordinator(
+      api: WorkerApiClient(
+        config: WorkerConfig(baseUrl: Uri.parse('http://127.0.0.1:8080')),
+        httpClient: mockHttp,
+      ),
+      store: InMemoryEncryptedStore(),
+      platform: NoopWorkerRuntimeChannel(
+        material: 'test-signing-material',
+        snapshot: _criticalSnapshot,
+      ),
+      inference: StubInferenceAdapter(),
+      taskEngine: _FailedModelEngine(),
+    );
+
+    await expectLater(
+      coordinator.executeAssignment(
+        sampleAssignment(taskType: 'text.direct'),
+        snapshot: _readySnapshot,
+      ),
+      throwsA(
+        isA<WorkerError>().having(
+          (error) => error.code,
+          'code',
+          WorkerErrorCode.modelNotAvailable,
+        ),
+      ),
+    );
+
+    expect(mockHttp.completeCalls, 0);
+    expect(mockHttp.failCalls, 1);
+    expect(mockHttp.failBody?['errorCode'], 'MODEL_UNAVAILABLE');
+  });
 
   test('polled assignment defers inbox write until execution', () async {
     final store = InMemoryEncryptedStore();

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../contracts/task_contract_catalog.dart';
 import '../contracts/worker_error.dart';
 import '../contracts/worker_task_request.dart';
+import '../runtime/server_clock.dart';
 import '../tasks/task_type_mapper.dart';
 
 abstract final class TaskInputValidator {
@@ -20,7 +21,7 @@ abstract final class TaskInputValidator {
       return invalid('Missing schemaVersion or taskId');
     }
 
-    if (request.isExpired) {
+    if (request.isExpiredAt(ServerClock.now())) {
       return const WorkerError(
         code: WorkerErrorCode.deadlineExceeded,
         message: 'Task deadline has passed',

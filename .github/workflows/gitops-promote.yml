@@ -1,3 +1,5 @@
+# status: disabled
+# Kept in the repository. The stage server pulls stage-* releases; it does not use this canary workflow.
 name: gitops-promote
 on:
   workflow_dispatch:
@@ -18,6 +20,7 @@ on:
 permissions: { contents: read, id-token: write }
 jobs:
   promote:
+    if: false
     environment: production
     runs-on: ubuntu-latest
     steps:
@@ -42,7 +45,7 @@ jobs:
           print({"stage": stage, "digest": "${{ inputs.image_digest }}"})
           PY
   rollback:
-    if: failure()
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -759,6 +759,13 @@ def email_for_principal(principal_id: UUID) -> str | None:
     return None
 
 
+def role_for_principal(principal_id: UUID) -> str:
+    for account in _ACCOUNTS.values():
+        if account.principal_id == principal_id:
+            return account.role
+    return "customer"
+
+
 def profile_for_principal(principal_id: UUID) -> dict[str, str] | None:
     for email, account in _ACCOUNTS.items():
         if account.principal_id != principal_id or email == DEV_LOGIN_EMAIL:

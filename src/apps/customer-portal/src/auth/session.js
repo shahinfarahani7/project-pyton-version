@@ -27,19 +27,37 @@ const portalPermissions = [
   'customer.team:read',
 ];
 
-async function adoptSession(created, accountKey) {
-  const workspacesResponse = await portalApi.workspaces();
+let restorePromise = null;
+
+function applyPortalSession(created, workspaces) {
   Object.assign(session, {
     authenticated: true,
     sessionPublicId: created.sessionPublicId,
     workspaceId: created.workspaceId,
     authorizationGeneration: created.authorizationGeneration,
-    workspaces: workspacesResponse.items ?? [],
+    workspaces,
     permissions: portalPermissions,
     role: created.role ?? 'customer',
     operationsAdmin: Boolean(created.operationsAdmin),
   });
+}
+
+async function adoptSession(created, accountKey) {
+  const workspacesResponse = await portalApi.workspaces();
+  applyPortalSession(created, workspacesResponse.items ?? []);
   markWelcomeBonusPending(accountKey);
+}
+
+async function restoreFromCookie() {
+  const current = await authApi.currentSession();
+  let workspaces = [];
+  try {
+    const workspacesResponse = await portalApi.workspaces();
+    workspaces = workspacesResponse.items ?? [];
+  } catch {
+    workspaces = [];
+  }
+  applyPortalSession(current, workspaces);
 }
 
 export function operationsPortalLoginUrl() {
@@ -104,11 +122,28 @@ export const session = reactive({
     });
     await adoptSession(created, '00000000-0000-0000-0000-00000000000a');
   },
+  restore() {
+    if (session.authenticated) {
+      return Promise.resolve();
+    }
+    if (restorePromise) {
+      return restorePromise;
+    }
+    restorePromise = restoreFromCookie()
+      .catch(() => {
+        Object.assign(session, initialState);
+      })
+      .finally(() => {
+        restorePromise = null;
+      });
+    return restorePromise;
+  },
   async logout() {
     await authApi.logout();
     setCsrfToken(null);
     clearWelcomeBonus();
     Object.assign(session, initialState);
+    restorePromise = null;
   },
   async switchWorkspace(workspaceId) {
     const updated = await authApi.login({

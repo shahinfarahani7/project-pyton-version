@@ -503,3 +503,27 @@ async def test_revoking_bootstrap_admin_removes_access_until_regrant() -> None:
         await portal_admin.resolve_admin_role(db, settings, "seed@example.com")
         == "operator.readonly"
     )
+
+
+@pytest.mark.asyncio
+async def test_current_admin_role_uses_environment_when_the_admin_tables_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from edgemint.building_blocks import database
+    from edgemint.operations.auth import current_admin_role
+
+    monkeypatch.setenv("EDGEMINT_ENVIRONMENT", "development")
+    monkeypatch.setenv(
+        "EDGEMINT_OPERATIONS_ADMIN_EMAILS",
+        "dev-user@edgemint.local=operator.approver",
+    )
+    get_settings.cache_clear()
+
+    def broken_transaction(**_kwargs: object) -> object:
+        raise RuntimeError("undefined table public.operations_admin_revocations")
+
+    monkeypatch.setattr(database, "transaction", broken_transaction)
+    try:
+        assert await current_admin_role("dev-user@edgemint.local") == "operator.approver"
+    finally:
+        get_settings.cache_clear()

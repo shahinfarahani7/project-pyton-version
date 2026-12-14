@@ -74,6 +74,7 @@ import 'runtime/worker_account_profile_store.dart';
 import 'runtime/worker_email_session_store.dart';
 import 'runtime/worker_mission_progress_store.dart';
 import 'runtime/worker_payout_wallet_store.dart';
+import 'runtime/server_clock.dart';
 import 'runtime/worker_session_store.dart';
 import 'tasks/task_execution_engine.dart';
 import 'tasks/task_type_mapper.dart';
@@ -590,7 +591,7 @@ class WorkerAppController extends ChangeNotifier {
 
   bool get emailSignedIn {
     final session = emailSession;
-    return session != null && session.isActiveAt(DateTime.now());
+    return session != null && session.isActiveAt(ServerClock.now());
   }
 
   /// Scripted worker credentials skip the email gate. Everyone else must sign in.
@@ -598,7 +599,7 @@ class WorkerAppController extends ChangeNotifier {
 
   Future<void> loadEmailSession() async {
     final stored = await _emailSessionStore.read();
-    if (stored == null || !stored.isActiveAt(DateTime.now())) {
+    if (stored == null || !stored.isActiveAt(ServerClock.now())) {
       if (stored != null) {
         await _emailSessionStore.clear();
       }
@@ -4145,6 +4146,8 @@ class WorkerAppController extends ChangeNotifier {
         state == AppLifecycleState.detached) {
       unawaited(WorkerEventRecorder.instance?.persistNow());
     }
+    // paused is the screen turning off. The assignment loop keeps polling.
+    // The foreground service holds the CPU and Wi-Fi until the screen is back.
     if (state == AppLifecycleState.resumed && !_disposed) {
       unawaited(refreshDeviceNetwork());
       if (isDeviceOffline) {
@@ -4153,6 +4156,7 @@ class WorkerAppController extends ChangeNotifier {
       if (available) {
         // Android may have stopped the watch service. Bring it back while
         // the activity is allowed to start a foreground service.
+        unawaited(_platform.allowExecutionWhileLocked());
         unawaited(_platform.startAssignmentWatch());
       }
       _kickAssignmentLoopIfStalled();
@@ -4305,7 +4309,7 @@ class WorkerAppController extends ChangeNotifier {
 
   Future<void> _renewEmailSession() async {
     final session = emailSession;
-    if (session == null || !session.isActiveAt(DateTime.now())) {
+    if (session == null || !session.isActiveAt(ServerClock.now())) {
       return;
     }
     final cookie = session.sessionCookie;

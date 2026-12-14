@@ -23,9 +23,9 @@ Draft202012Validator.check_schema(trust_schema)
 gate=(ROOT/'tools/production_gate.py').read_text()
 for token in ['PROTECTED_TRUSTED_KEY_SHA256_REQUIRED','TRUSTED_KEY_SHA256_MISMATCH','TRUSTED_ROOT_ATTESTATION_MISMATCH','trusted-roots.schema.json','COSIGN_TRUSTED_PUBLIC_KEY_SHA256']:
     if token not in gate: errors.append('production gate trust control missing:'+token)
-workflow=(ROOT/'.github/workflows/release.yml').read_text()
-for token in ['inputs.commit_sha','inputs.evidence_run_id','actions/download-artifact@v4','COSIGN_TRUSTED_PUBLIC_KEY_SHA256','--expected-trusted-key-sha256','git rev-parse HEAD']:
-    if token not in workflow: errors.append('release workflow binding missing:'+token)
+stage=(ROOT/'.github/workflows/stage.yml').read_text()
+for token in ['branches: [stage]','stage-release.json','FIBONAI_CERT_SHA256','tools/stage_release_plan.py','reuse-manifest']:
+    if token not in stage: errors.append('stage workflow binding missing:'+token)
 wp=json.loads((ROOT/'cursor/work-packages.json').read_text())
 if '--expected-trusted-key-sha256' not in json.dumps(wp): errors.append('final work package lacks trusted-key digest binding')
 lock=(ROOT/'tools/requirements.lock').read_text()

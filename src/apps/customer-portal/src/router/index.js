@@ -64,7 +64,8 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  await session.restore();
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
   if (requiresAuth && !session.authenticated) {
     return { name: 'login', query: { redirect: to.fullPath } };

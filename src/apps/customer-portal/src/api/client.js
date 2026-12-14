@@ -188,6 +188,7 @@ export const authApi = {
   completePasswordReset: (body) => fetchJson('/auth/email-password/reset/complete', { method: 'POST', body }),
   operationsHandoff: () => fetchJson('/auth/operations-handoff', { method: 'POST' }),
   logout: () => fetchJson('/auth/sessions/logout', { method: 'POST' }),
+  currentSession: () => fetchJson('/auth/sessions/current'),
 };
 
 export const portalApi = {

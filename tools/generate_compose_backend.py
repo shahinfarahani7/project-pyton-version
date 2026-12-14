@@ -131,6 +131,7 @@ x-backend-environment: &backend-environment
   EDGEMINT_OTP_SMTP_FROM: ${EDGEMINT_OTP_SMTP_FROM:-}
   EDGEMINT_SUPPORT_INBOX: ${EDGEMINT_SUPPORT_INBOX:-support@fibonai.app}
   EDGEMINT_OTP_EXPOSE_DEV_CODE: ${EDGEMINT_OTP_EXPOSE_DEV_CODE:-false}
+  EDGEMINT_OPERATIONS_ADMIN_EMAILS: ${EDGEMINT_OPERATIONS_ADMIN_EMAILS:-dev-user@edgemint.local=operator.approver}
 
 x-backend-service: &backend-service
   init: true

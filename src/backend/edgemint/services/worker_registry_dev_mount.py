@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 
 import httpx
@@ -11,6 +12,20 @@ from fastapi.responses import JSONResponse, Response
 from edgemint.building_blocks.database import transaction
 from edgemint.workers.dependencies import WorkerBearerToken
 from pydantic import BaseModel
+
+_log = logging.getLogger(__name__)
+
+
+def _execution_time_ms(diagnostics: dict | None) -> int | None:
+    if not isinstance(diagnostics, dict):
+        return None
+    metrics = diagnostics.get("metrics")
+    if not isinstance(metrics, dict):
+        return None
+    elapsed = metrics.get("executionTimeMs")
+    if isinstance(elapsed, bool) or not isinstance(elapsed, int):
+        return None
+    return elapsed
 
 
 class DevEnqueueAssignmentRequest(BaseModel):
@@ -261,8 +276,19 @@ def mount_dev_routes(app) -> None:
                 )
                 if response.status_code < 300:
                     return
-        except httpx.HTTPError:
-            pass
+                _log.warning(
+                    "portal task fail notify rejected task_id=%s error_code=%s status=%s",
+                    task_id,
+                    error_code,
+                    response.status_code,
+                )
+        except httpx.HTTPError as exc:
+            _log.warning(
+                "portal task fail notify failed task_id=%s error_code=%s error=%s",
+                task_id,
+                error_code,
+                type(exc).__name__,
+            )
         from edgemint.dev import fixtures
 
         fixtures.reject_dev_task_output(
@@ -294,6 +320,16 @@ def mount_dev_routes(app) -> None:
             task_id=task_id,
             device_id=device_public_id,
             error_code=payload.errorCode,
+        )
+        _log.warning(
+            "dev assignment failed assignment_id=%s error_code=%s retryable=%s "
+            "device_id=%s terminal=%s execution_time_ms=%s",
+            assignment_id,
+            payload.errorCode,
+            payload.retryable,
+            device_public_id,
+            terminal,
+            _execution_time_ms(payload.diagnostics),
         )
         if terminal:
             await _notify_portal_task_failed(task_id, payload.errorCode)
