@@ -1,0 +1,58 @@
+Galaxy A51 diagnostic APK record. 2026-12-15.
+
+Baseline, successful Gradle build without WORKER_A51_RCA
+  path: dist/android-worker/worker-baseline-debug.apk
+  bytes: 184707596
+  sha256: 68acf12bbd346bfdc02f51c22e47dfbb1cafcd0878208bdd230dcb5181f6eb65
+  dart defines: none. The retained Gradle daemon log
+  daemon-67393.out.log has no DartDefines, dart-defines, or WORKER_A51_RCA.
+  The flutter assemble command in that build did not pass --DartDefines,
+  so there was no encoded define list to decode.
+
+Diagnostic APK
+  path: dist/android-worker/worker-a51-rca-debug.apk
+  bytes: 249199407
+  sha256: 60bbd6561f52bc671739ff2e5cc4c2ae254e3d05ae5f6ca13256e2b485b66e12
+  package: io.edgemint.edgemint_worker
+  versionCode: 40115
+  versionName: 5.0.15
+  minSdk: 26
+  abi: arm64-v8a
+  signer: C=US, O=Android, CN=Android Debug
+  certificate sha256: 83da58af77fd8b08bc59ce6f49f3547c64921ae4aef2e3eedda91718277247c5
+  native runtime: LiteRT-LM 0.14.0
+  packaged lib/arm64-v8a/libLiteRtLm.so sha256:
+    0d8c48408890446fe944290569eb4794607c7084c108658c838728550b36bb68
+  cached android_arm64 libLiteRtLm.so sha256:
+    2bdc1cc328867c1f5bdbf5d8d1efafce3577d3a45e12ddf5db6452a74cfe3e26
+  litert_lm_engine_create is at the same address in both files (0x8da48c).
+  The packaged library does not export set_enable_ynnpack.
+  NEEDED includes libGemmaModelConstraintProvider.so.
+  The APK contains no LiteRtGpu, OpenCL, WebGPU, TopK, or QNN libraries.
+
+Build command
+  flutter build apk --debug --dart-define=WORKER_A51_RCA=true --target-platform android-arm64
+  Gradle was started through android/gradlew with
+  --init-script tools/a51-rca/aliyun-repos.init.gradle
+  assembleDebug finished in 180.1s. Log: tools/a51-rca/logs/gradle-diagnostic-apk.log
+
+Effective dart defines, decoded from the Gradle -Pdart-defines value
+  WORKER_A51_RCA=true
+  FLUTTER_VERSION=3.44.0
+  FLUTTER_CHANNEL=[user-branch]
+  FLUTTER_GIT_URL=unknown source
+  FLUTTER_FRAMEWORK_REVISION=559ffa3f75
+  FLUTTER_ENGINE_REVISION=4c525dac5e
+  FLUTTER_DART_VERSION=3.12.0
+
+Those revision strings are present in the diagnostic kernel_blob.bin and
+absent from the baseline kernel. The diagnostic kernel also contains
+"A51 CPU diagnostic", "Context 1536", and "runGalaxyA51Rca".
+
+The signed file is larger than its zip entries because incremental
+packaging left 64474256 unreferenced bytes before
+assets/flutter_assets/shaders/ink_sparkle.frag. The central directory
+points at the new kernel. apksigner verify succeeded.
+
+Device
+  adb devices -l: no devices attached. T02 was not run.

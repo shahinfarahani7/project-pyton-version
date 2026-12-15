@@ -43,3 +43,9 @@ src/backend/.ruff_cache/
 # Self-hosted model artifacts (multi-GB, never commit)
 /var/models/
 
+# A51 diagnostic native archives, built executables, and device packages
+tools/a51-rca/third_party/
+tools/a51-rca/out/
+tools/a51-rca/deploy/
+tools/a51-rca/logs/
+

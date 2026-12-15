@@ -12,8 +12,10 @@ COPY src/shared/task-types ./src/shared/task-types
 COPY src/apps/customer-portal ./src/apps/customer-portal
 ARG VITE_API_BASE_URL=
 ARG VITE_TELEMETRY_ENABLED=false
+ARG VITE_OPERATIONS_PORTAL_URL=
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_TELEMETRY_ENABLED=${VITE_TELEMETRY_ENABLED}
+ENV VITE_OPERATIONS_PORTAL_URL=${VITE_OPERATIONS_PORTAL_URL}
 RUN npm run build -w @edgemint/customer-portal
 
 FROM ${NGINX_RUNTIME_IMAGE}

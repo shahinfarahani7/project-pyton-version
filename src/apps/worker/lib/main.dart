@@ -90,14 +90,6 @@ class _WorkerHomePageState extends State<WorkerHomePage>
     });
   }
 
-  WorkerAppController get _activeController {
-    final controller = _controller;
-    if (controller == null) {
-      throw StateError('Worker controller is not ready');
-    }
-    return controller;
-  }
-
   Future<void> _runGemmaDownload() async {
     final controller = _controller;
     if (controller == null ||

@@ -42,11 +42,18 @@ async function adoptSession(created, accountKey) {
   markWelcomeBonusPending(accountKey);
 }
 
-export function operationsPortalLoginUrl() {
-  const base =
-    import.meta.env.VITE_OPERATIONS_PORTAL_URL ??
-    `${window.location.protocol}//${window.location.hostname}:5174`;
+export function operationsPortalLoginUrl(
+  location = window.location,
+  configured = import.meta.env.VITE_OPERATIONS_PORTAL_URL,
+) {
+  const explicit = typeof configured === 'string' ? configured.trim() : '';
+  const base = explicit || defaultOperationsPortalUrl(location);
   return base.replace(/\/login\/?$/, '').replace(/\/$/, '');
+}
+
+function defaultOperationsPortalUrl(location) {
+  if (location.hostname === 'app.fibonai.app') return 'https://admin.fibonai.app';
+  return `${location.protocol}//${location.hostname}:5174`;
 }
 
 async function openOperationsConsole() {

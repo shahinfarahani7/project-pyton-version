@@ -1422,6 +1422,11 @@ class WorkerAppController extends ChangeNotifier {
     return result;
   }
 
+  /// Holds the model for one opt-in diagnostic. A busy production task is refused.
+  Future<T> holdInferenceExclusive<T>(Future<T> Function() body) {
+    return _withDiagnosticModelLock(body);
+  }
+
   /// Holds the assignment-processing flag so polling cannot start a model run
   /// while a diagnostic uses the model, and rejects overlapping diagnostics.
   Future<T> _withDiagnosticModelLock<T>(Future<T> Function() body) async {
@@ -3896,6 +3901,13 @@ class WorkerAppController extends ChangeNotifier {
     try {
       final uploadUrl = _resolveDevServiceUrl(assignment.outputUploadUrl);
 
+      WorkerPipelineLog.event(
+        WorkerPipelineLog.assign,
+        'assignment.settlement.started',
+        'Result upload started',
+        assignmentId: assignment.assignmentId,
+        taskType: assignment.taskType,
+      );
       _logTask(
         'Uploading result to '
         '$uploadUrl',
@@ -3979,6 +3991,13 @@ class WorkerAppController extends ChangeNotifier {
 
           if (response.statusCode >= 200 && response.statusCode < 300) {
             _outputUploadCoordinator.markAccepted(assignmentId);
+            WorkerPipelineLog.success(
+              WorkerPipelineLog.assign,
+              'assignment.settlement.completed',
+              'Result upload accepted',
+              assignmentId: assignment.assignmentId,
+              taskType: assignment.taskType,
+            );
             _applyServerFibonai(response.body);
             _logTask(
               'Portal task '
@@ -4045,6 +4064,15 @@ class WorkerAppController extends ChangeNotifier {
       _outputUploadCoordinator.releaseInFlight(assignmentId);
       return false;
     } catch (error, stackTrace) {
+      WorkerPipelineLog.failure(
+        WorkerPipelineLog.assign,
+        'assignment.settlement.failed',
+        'Result upload failed',
+        error: error,
+        stackTrace: stackTrace,
+        assignmentId: assignment.assignmentId,
+        taskType: assignment.taskType,
+      );
       _logError('Output upload failed', error, stackTrace);
       if (NetworkFailure.isTransport(error)) {
         await _deferResultUpload(
@@ -4146,6 +4174,8 @@ class WorkerAppController extends ChangeNotifier {
         state == AppLifecycleState.detached) {
       unawaited(WorkerEventRecorder.instance?.persistNow());
     }
+    // paused is the screen turning off. The assignment loop keeps polling.
+    // The foreground service holds the CPU and Wi-Fi until the screen is back.
     if (state == AppLifecycleState.resumed && !_disposed) {
       unawaited(refreshDeviceNetwork());
       if (isDeviceOffline) {
@@ -4154,6 +4184,7 @@ class WorkerAppController extends ChangeNotifier {
       if (available) {
         // Android may have stopped the watch service. Bring it back while
         // the activity is allowed to start a foreground service.
+        unawaited(_platform.allowExecutionWhileLocked());
         unawaited(_platform.startAssignmentWatch());
       }
       _kickAssignmentLoopIfStalled();

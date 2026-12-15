@@ -13,8 +13,9 @@ void main() {
   setUp(() {
     plan.debugReset();
     final cached = DeviceCapabilityProfile(
-      manufacturer: 'Samsung',
-      model: 'SM-A515F',
+      manufacturer: 'synthetic',
+      // Not an A51. SM-A515F is Exynos 9611 (A73+A53), not this A78 shape.
+      model: 'synthetic-high-ram',
       totalRamMb: 7398,
       availableRamMb: 5000,
       cpuArchitecture: 'arm64-v8a',

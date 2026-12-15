@@ -1,0 +1,57 @@
+// Diagnostic-only repository mirror. Pass with:
+//   ./gradlew -I tools/a51-rca/aliyun-repos.init.gradle ...
+// Do not copy this file into ~/.gradle/init.d. It is not part of production builds.
+
+def a51RcaMirrors = [
+    [name: 'a51-rca-aliyun-google', url: 'https://maven.aliyun.com/repository/google'],
+    [name: 'a51-rca-aliyun-public', url: 'https://maven.aliyun.com/repository/public'],
+]
+
+def a51RcaAdd = { RepositoryHandler repos, List mirrors ->
+    mirrors.each { mirror ->
+        def already = repos.find { it.name == mirror.name }
+        if (already == null) {
+            repos.maven {
+                name = mirror.name
+                url = mirror.url
+            }
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        a51RcaAdd(delegate, a51RcaMirrors)
+        maven {
+            name = 'a51-rca-aliyun-gradle-plugin'
+            url = 'https://maven.aliyun.com/repository/gradle-plugin'
+        }
+    }
+    println "[a51-rca] beforeSettings ${settings.settingsDir}"
+}
+
+gradle.settingsEvaluated { settings ->
+    def resolution = settings.dependencyResolutionManagement.repositories
+    a51RcaAdd(resolution, a51RcaMirrors)
+    println "[a51-rca] dependency repositories for ${settings.settingsDir}:"
+    resolution.each { repo ->
+        println "[a51-rca]   ${repo.name} ${repo.url ?: repo}"
+    }
+}
+
+gradle.projectsLoaded {
+    def mode = gradle.settings.dependencyResolutionManagement.repositoriesMode.get().toString()
+    if (mode.contains('FAIL_ON_PROJECT')) {
+        println "[a51-rca] project repositories left unchanged for ${gradle.settings.settingsDir} ($mode)"
+        return
+    }
+    rootProject.allprojects { project ->
+        project.buildscript.repositories {
+            a51RcaAdd(delegate, a51RcaMirrors)
+        }
+        project.repositories {
+            a51RcaAdd(delegate, a51RcaMirrors)
+        }
+    }
+    println "[a51-rca] added buildscript mirrors under ${gradle.settings.settingsDir}"
+}

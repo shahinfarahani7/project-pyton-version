@@ -110,6 +110,23 @@ class WorkerRuntimePlugin(
                 result.success(readDeviceSnapshot())
             }
 
+            "readDiagnosticHostSample" -> {
+                result.success(readDiagnosticHostSample())
+            }
+
+            "readAppIdentity" -> {
+                result.success(readAppIdentity())
+            }
+
+            "shareDiagnosticArchive" -> {
+                val path = call.argument<String>("path")
+                if (path.isNullOrBlank()) {
+                    result.error("missing_path", "Diagnostic archive path is required", null)
+                } else {
+                    result.success(shareDiagnosticArchive(path))
+                }
+            }
+
             "readProcessExitHistory" -> {
                 result.success(readProcessExitHistory())
             }
@@ -1162,6 +1179,137 @@ class WorkerRuntimePlugin(
                     BatteryManager.BATTERY_STATUS_FULL
 
         return percent to charging
+    }
+
+    /**
+     * Diagnostic /proc sample for the A51 harness.
+     * Heartbeat and [readDeviceSnapshot] do not call this.
+     */
+    private fun readDiagnosticHostSample(): Map<String, Any?> {
+        return try {
+            val threads = ArrayList<Map<String, Any?>>()
+            val taskDir = File("/proc/self/task")
+            val ids = taskDir.list()?.take(64) ?: emptyList()
+            for (tid in ids) {
+                threads.add(
+                    mapOf(
+                        "tid" to tid,
+                        "stat" to readProcText("/proc/self/task/$tid/stat"),
+                        "status" to readProcText("/proc/self/task/$tid/status"),
+                        "wchan" to readProcText("/proc/self/task/$tid/wchan"),
+                        "stack" to readProcText("/proc/self/task/$tid/stack"),
+                    ),
+                )
+            }
+            val frequencies = ArrayList<Int>()
+            val cores = Runtime.getRuntime().availableProcessors().coerceAtMost(32)
+            for (index in 0 until cores) {
+                val khz = readProcText(
+                    "/sys/devices/system/cpu/cpu$index/cpufreq/scaling_cur_freq",
+                )?.trim()?.toIntOrNull()
+                if (khz != null) {
+                    frequencies.add(khz)
+                }
+            }
+            val battery = readBattery(false)
+            mapOf(
+                "status" to readProcText("/proc/self/status"),
+                "stat" to readProcText("/proc/self/stat"),
+                "smapsRollup" to readProcText("/proc/self/smaps_rollup"),
+                "meminfo" to readProcText("/proc/meminfo"),
+                "currentFrequencyKhz" to frequencies,
+                "threads" to threads,
+                "cpuinfo" to readProcText("/proc/cpuinfo"),
+                "batteryPercent" to battery.first,
+                "charging" to battery.second,
+                "thermal" to readThermalStatus(),
+                "storageFreeBytes" to context.filesDir.usableSpace,
+            )
+        } catch (error: Exception) {
+            mapOf("error" to (error.message ?: "unreadable"))
+        }
+    }
+
+    private fun readAppIdentity(): Map<String, Any?> {
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        return mapOf(
+            "packageId" to context.packageName,
+            "versionName" to info.versionName,
+            "versionCode" to versionCode,
+            "model" to Build.MODEL,
+            "device" to Build.DEVICE,
+            "androidRelease" to Build.VERSION.RELEASE,
+            "sdkInt" to Build.VERSION.SDK_INT,
+        )
+    }
+
+    private fun readThermalStatus(): String {
+        if (Build.VERSION.SDK_INT < 29) {
+            return "NOT_EXPOSED"
+        }
+        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return when (power.currentThermalStatus) {
+            PowerManager.THERMAL_STATUS_NONE -> "none"
+            PowerManager.THERMAL_STATUS_LIGHT -> "light"
+            PowerManager.THERMAL_STATUS_MODERATE -> "moderate"
+            PowerManager.THERMAL_STATUS_SEVERE -> "severe"
+            PowerManager.THERMAL_STATUS_CRITICAL -> "critical"
+            PowerManager.THERMAL_STATUS_EMERGENCY -> "emergency"
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> "shutdown"
+            else -> "unknown"
+        }
+    }
+
+    private fun shareDiagnosticArchive(path: String): Boolean {
+        val file = File(path)
+        if (!file.isFile) {
+            return false
+        }
+        val authority = "${context.packageName}.fileprovider"
+        val uri = FileProvider.getUriForFile(context, authority, file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri("diagnostic", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(send, "Share diagnostic report")
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+        return true
+    }
+
+    private fun readProcText(path: String): String? {
+        return try {
+            val file = File(path)
+            if (!file.exists() || !file.canRead()) {
+                return null
+            }
+            file.bufferedReader().use { reader ->
+                val out = StringBuilder()
+                while (out.length < 8192) {
+                    val line = reader.readLine() ?: break
+                    out.append(line).append('\n')
+                }
+                out.toString()
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     companion object {

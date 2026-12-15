@@ -1,0 +1,9 @@
+=== 0.14 host probe ===
+{"schema":"a51-rca-symbols-v2","runtime":"0.14.0","symbols":{"litert_lm_engine_create":true,"litert_lm_engine_settings_set_num_threads":true,"litert_lm_engine_settings_set_prefill_chunk_size":true,"litert_lm_engine_settings_set_enable_speculative_decoding":true,"litert_lm_engine_settings_set_enable_ynnpack":false,"litert_lm_session_run_prefill":true,"litert_lm_session_run_decode":true,"litert_lm_session_run_decode_async":true,"litert_lm_sampler_params_create":true}}
+=== 0.20 host probe ===
+{"schema":"a51-rca-symbols-v2","runtime":"0.20.2","symbols":{"litert_lm_engine_create":true,"litert_lm_engine_settings_set_num_threads":true,"litert_lm_engine_settings_set_enable_ynnpack":true,"litert_lm_engine_settings_set_prefill_chunk_size":true,"litert_lm_session_run_prefill":true,"litert_lm_session_run_decode":true,"litert_lm_get_api_version":true}}
+=== adb ===
+List of devices attached
+
+=== bash -n ===
+scripts_ok
