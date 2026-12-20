@@ -23,6 +23,12 @@ from edgemint.operations.auth import (
     issue_operator_session,
     require_operator,
 )
+from edgemint.operations.consensus_logs import (
+    ConsensusLogQuery,
+    list_consensus_events,
+    summarize_consensus_events,
+)
+from edgemint.operations.consensus_experiment_proxy import call_experiment
 from edgemint.operations.errors import OperationsServiceError, operations_error
 from edgemint.operations.policy import ROLE_PERMISSIONS
 from edgemint.operations.portal_admin import (
@@ -560,6 +566,105 @@ async def worker_logs_summary(
     async with transaction(isolation="READ COMMITTED") as connection:
         body = await summarize_worker_app_events(connection, window=span, phase=phase)
     return JSONResponse({"window": window, **body}, status_code=200)
+
+
+@app.get("/internal/operations/consensus-logs", tags=["operations"])
+async def consensus_logs(
+    operator: Operator,
+    query: Annotated[ConsensusLogQuery, Query()],
+) -> JSONResponse:
+    operator.require("operations.read")
+    async with transaction(isolation="READ COMMITTED") as connection:
+        body = await list_consensus_events(connection, query)
+    return JSONResponse(body, status_code=200)
+
+
+@app.get("/internal/operations/consensus-logs/summary", tags=["operations"])
+async def consensus_logs_summary(
+    operator: Operator,
+    window: str = "24h",
+    runId: str | None = None,
+) -> JSONResponse:
+    operator.require("operations.read")
+    span = _LOG_SUMMARY_WINDOWS.get(window)
+    if span is None:
+        raise operations_error(
+            "INPUT_SCHEMA_INVALID", detail=f"window must be one of {sorted(_LOG_SUMMARY_WINDOWS)}"
+        )
+    async with transaction(isolation="READ COMMITTED") as connection:
+        body = await summarize_consensus_events(connection, window=span, run_id=runId)
+    return JSONResponse({"window": window, **body}, status_code=200)
+
+
+class ExperimentStartRequest(BaseModel):
+    workspaceId: UUID | None = None
+    maxOpenTasks: int = Field(default=6, ge=1, le=50)
+    maxCases: int | None = Field(default=None, ge=1, le=100)
+
+
+def _experiment_dev_only() -> None:
+    if not dev_login_enabled(get_settings()):
+        raise operations_error("TASK_MONITOR_UNAVAILABLE", detail="the experiment runs only in development")
+
+
+@app.post("/internal/operations/consensus-experiment/start", tags=["operations"])
+async def consensus_experiment_start(
+    operator: Operator, payload: Annotated[ExperimentStartRequest, Body()]
+) -> JSONResponse:
+    operator.require("operations.approve")
+    _experiment_dev_only()
+    body = await call_experiment(
+        "POST",
+        "/start",
+        json={
+            "startedBy": operator.operator_id,
+            "workspaceId": str(payload.workspaceId) if payload.workspaceId else None,
+            "maxOpenTasks": payload.maxOpenTasks,
+            "maxCases": payload.maxCases,
+        },
+    )
+    run = body.get("run") or {}
+    operations_service.record_admin_change(
+        operator_id=operator.operator_id,
+        action="consensus.experiment.start",
+        email=str(run.get("runId") or "unknown"),
+    )
+    return JSONResponse(body, status_code=201)
+
+
+@app.post("/internal/operations/consensus-experiment/stop", tags=["operations"])
+async def consensus_experiment_stop(operator: Operator) -> JSONResponse:
+    operator.require("operations.mutate.low")
+    _experiment_dev_only()
+    body = await call_experiment("POST", "/stop")
+    run = body.get("run") or {}
+    operations_service.record_admin_change(
+        operator_id=operator.operator_id,
+        action="consensus.experiment.stop",
+        email=str(run.get("runId") or "unknown"),
+    )
+    return JSONResponse(body, status_code=200)
+
+
+@app.get("/internal/operations/consensus-experiment/status", tags=["operations"])
+async def consensus_experiment_status(operator: Operator, runId: str | None = None) -> JSONResponse:
+    operator.require("operations.read")
+    _experiment_dev_only()
+    return JSONResponse(await call_experiment("GET", "/status", params={"runId": runId} if runId else None))
+
+
+@app.get("/internal/operations/consensus-experiment/report", tags=["operations"])
+async def consensus_experiment_report(operator: Operator, runId: str | None = None) -> JSONResponse:
+    operator.require("operations.read")
+    _experiment_dev_only()
+    return JSONResponse(await call_experiment("GET", "/report", params={"runId": runId} if runId else None))
+
+
+@app.get("/internal/operations/consensus-experiment/runs", tags=["operations"])
+async def consensus_experiment_runs(operator: Operator) -> JSONResponse:
+    operator.require("operations.read")
+    _experiment_dev_only()
+    return JSONResponse(await call_experiment("GET", "/runs"))
 
 
 async def _task_monitor() -> dict[str, object]:

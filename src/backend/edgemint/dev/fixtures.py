@@ -119,10 +119,10 @@ def fibonai_reservation(task_id: str) -> Reservation | None:
     return fibon_store().reservation(task_id)
 
 
-def _reserve_task_fibonai(workspace_id: UUID, task: dict[str, Any]) -> None:
+def _reserve_task_fibonai(workspace_id: UUID, task: dict[str, Any], quote: Any = None) -> None:
     from edgemint.billing.platform_settings import portal_task_quote
 
-    quote = portal_task_quote()
+    quote = quote or portal_task_quote()
     fibon_store().reserve(
         workspace_id,
         str(task["id"]),
@@ -139,6 +139,9 @@ def _reserve_task_fibonai(workspace_id: UUID, task: dict[str, Any]) -> None:
 
 def _settle_task_fibonai(workspace_id: UUID, task: dict[str, Any], status: str) -> None:
     if task.get("fibonaiSettlement") != "reserved":
+        return
+    # A consensus task is settled only through its immutable settlement plan.
+    if task.get("consensusSessionId"):
         return
     receipt = fibon_store().settle(
         workspace_id,
@@ -282,31 +285,66 @@ def _tasks_for_workspace(workspace_id: UUID) -> list[dict[str, Any]]:
     return tasks
 
 
-def _sync_pending_tasks_to_worker_queue(tasks: list[dict[str, Any]]) -> None:
+def _sync_pending_tasks_to_worker_queue(tasks: list[dict[str, Any]]) -> dict[str, int]:
+    """Put pending portal tasks back on the worker queue. Returns counts of what was done."""
+    from edgemint.consensus.event_log import log_event
+    from edgemint.dev import queue_recovery, worker_task_inputs
     from edgemint.dev.assignment_bridge import (
         enqueue_assignment_for_worker,
-        fetch_open_assignment_task_ids_from_worker,
+        fetch_open_assignment_task_ids_or_none,
     )
 
+    counts = {"requeued": 0, "inputLost": 0, "skippedRegistryDown": 0}
     try:
-        pending_ids = fetch_open_assignment_task_ids_from_worker()
+        open_ids = fetch_open_assignment_task_ids_or_none()
     except Exception:
-        return
+        open_ids = None
+    if open_ids is None:
+        # Enqueueing without knowing what the registry already holds would queue duplicates.
+        counts["skippedRegistryDown"] = 1
+        return counts
 
     for task in tasks:
-        if task.get("executionStatus") != "pending":
+        decision = queue_recovery.decide(task, open_ids, has_task_input=worker_task_inputs.has_task_input)
+        task_id = str(task.get("id") or "")
+        if decision == "skip":
             continue
-        if task.get("lifecycleStatus") not in {"queued", "running"}:
+        if decision == "input_lost":
+            counts["inputLost"] += 1
+            log_event(
+                "error",
+                "queue",
+                "queue.input_lost",
+                "uploaded input did not survive a restart; the task is failed instead of running on a sample",
+                outcome="failure",
+                task_id=task_id,
+                error_code=queue_recovery.INPUT_LOST_CODE,
+                taskType=task.get("taskType"),
+            )
+            update_dev_task_execution(
+                task_id,
+                lifecycle_status="failed",
+                execution_status="failed",
+                failure_reason_code=queue_recovery.INPUT_LOST_CODE,
+                failure_reason=queue_recovery.INPUT_LOST_REASON,
+            )
             continue
-        task_id = task.get("id")
-        task_type = task.get("taskType")
-        if not task_id or not task_type or task_id in pending_ids:
-            continue
-        enqueue_assignment_for_worker(task_id=task_id, task_type=task_type)
-        pending_ids.add(task_id)
+        enqueue_assignment_for_worker(task_id=task_id, task_type=str(task["taskType"]))
+        open_ids.add(task_id)
+        counts["requeued"] += 1
+        log_event(
+            "info",
+            "queue",
+            "queue.requeued_after_restart",
+            "pending portal task put back on the worker queue",
+            outcome="success",
+            task_id=task_id,
+            taskType=task.get("taskType"),
+        )
+    return counts
 
 
-def sync_all_pending_tasks_to_worker() -> None:
+def sync_all_pending_tasks_to_worker() -> dict[str, int]:
     from edgemint.dev import worker_assignments, worker_task_inputs
     from edgemint.dev.assignment_bridge import (
         clear_exclusive_device_pin_on_worker_registry,
@@ -317,14 +355,18 @@ def sync_all_pending_tasks_to_worker() -> None:
     clear_exclusive_device_pin_on_worker_registry()
     _hydrate_portal_tasks()
 
+    total = {"requeued": 0, "inputLost": 0, "skippedRegistryDown": 0}
     for workspace_id in set(DEV_WORKSPACE_IDS) | set(_created_tasks):
-        _sync_pending_tasks_to_worker_queue(_created_tasks.get(workspace_id, []))
+        counts = _sync_pending_tasks_to_worker_queue(_created_tasks.get(workspace_id, []))
+        for key, value in counts.items():
+            total[key] += value
 
     for assignment in fetch_pending_assignments_from_worker():
         task_id = assignment.get("taskId") or assignment.get("assignmentId")
         task_type = assignment.get("taskType")
         if task_id and task_type:
             worker_task_inputs.ensure_registered(task_id=task_id, task_type=task_type)
+    return total
 
 
 def _reconcile_worker_pending_tasks() -> list[dict[str, Any]]:
@@ -375,6 +417,32 @@ def monitor_task_rows() -> list[dict[str, Any]]:
     return rows
 
 
+def created_task_row(task_id: str) -> dict[str, Any] | None:
+    """The stored row for a portal-created task, without reconciling with worker-registry."""
+    _hydrate_portal_tasks()
+    for tasks in _created_tasks.values():
+        for task in tasks:
+            if task["id"] == task_id:
+                return task
+    return None
+
+
+def is_consensus_task(task_id: str) -> bool:
+    row = created_task_row(task_id)
+    return bool(row and row.get("consensusSessionId"))
+
+
+def open_consensus_task_ids() -> list[str]:
+    _hydrate_portal_tasks()
+    return [
+        task["id"]
+        for tasks in _created_tasks.values()
+        for task in tasks
+        if task.get("consensusSessionId")
+        and task.get("lifecycleStatus") not in {"succeeded", "failed", "cancelled", "expired"}
+    ]
+
+
 def find_task_workspace(task_id: str) -> UUID | None:
     _hydrate_portal_tasks()
     for workspace_id, tasks in _created_tasks.items():
@@ -411,12 +479,14 @@ def create_dev_task(
     file_bytes: bytes | None = None,
     summarize_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    from edgemint.dev import consensus_bridge
     from edgemint.dev.assignment_bridge import enqueue_assignment_for_worker
 
     if file_bytes:
         from edgemint.dev import portal_files
 
         portal_files.ensure_capacity(workspace_id, additional_bytes=len(file_bytes))
+    use_consensus = consensus_bridge.consensus_applies(task_type)
 
     task = _task_row(
         task_id=f"tsk_dev_{secrets.token_hex(4)}",
@@ -436,6 +506,9 @@ def create_dev_task(
             task["inputPreview"] = full_input[:_PREVIEW_INPUT_CHARS]
         if instructions and instructions.strip():
             task["instructions"] = instructions.strip()[:_MAX_STORED_TEXT_CHARS]
+        if file_bytes and not (input_text and input_text.strip()):
+            # The upload lives only in the input spool; a restart that loses it must fail the task, not run a sample.
+            task["inputUploadRequired"] = True
         task["inputSource"] = {
             "input_text": input_text,
             "instructions": instructions,
@@ -443,7 +516,9 @@ def create_dev_task(
             "file_mime": file_mime,
             "file_bytes": None,
         }
-    _reserve_task_fibonai(workspace_id, task)
+    if summarize_options:
+        task["summarizeOptions"] = dict(summarize_options)
+    _reserve_task_fibonai(workspace_id, task, consensus_bridge.consensus_quote() if use_consensus else None)
     _created_tasks.setdefault(workspace_id, []).append(task)
     from edgemint.dev import worker_task_inputs
 
@@ -457,10 +532,15 @@ def create_dev_task(
             file_mime=file_mime,
             file_bytes=file_bytes,
             summarize_options=summarize_options,
+            workspace_id=workspace_id,
         )
         # The upload lives in the input spool. Do not keep a second copy on the task row.
         task.pop("inputSource", None)
-        enqueue_assignment_for_worker(task_id=task["id"], task_type=task_type)
+        if use_consensus:
+            session = consensus_bridge.open_for_task(task, workspace_id)
+            task["consensusSessionId"] = session.session_id
+        else:
+            enqueue_assignment_for_worker(task_id=task["id"], task_type=task_type)
         if file_bytes:
             from edgemint.dev import portal_files
 
@@ -473,19 +553,20 @@ def create_dev_task(
                 content_type=file_mime or "application/octet-stream",
                 created_at=task["createdAt"],
             )
-    except Exception:
-        worker_task_inputs.release_task_input(task["id"])
-        _created_tasks[workspace_id].remove(task)
-        _settle_task_fibonai(workspace_id, task, "failed")
-        raise
-    task["assignmentId"] = task["id"]
-    try:
+        task["assignmentId"] = task["id"]
         _save_portal_task(workspace_id, task)
     except Exception:
         worker_task_inputs.release_task_input(task["id"])
         _created_tasks[workspace_id].remove(task)
+        if task.pop("consensusSessionId", None):
+            consensus_bridge.abort_before_dispatch(task["id"])
         _settle_task_fibonai(workspace_id, task, "failed")
         raise
+    if use_consensus:
+        from edgemint.dev.assignment_bridge import dispatch_consensus_for_worker
+
+        # Too few eligible workers is a normal waiting state; worker-registry retries until the deadline.
+        dispatch_consensus_for_worker(session_id=task["consensusSessionId"])
     _notify_task_event(workspace_id, task["id"], "task.created")
     return task
 
@@ -556,6 +637,10 @@ def cancel_dev_task(workspace_id: UUID, task_id: str) -> dict[str, Any] | None:
     task["executionStatus"] = "cancelled"
     task["updatedAt"] = _now_iso()
     task["version"] = int(task.get("version", 0)) + 1
+    if task.get("consensusSessionId"):
+        from edgemint.dev import consensus_bridge
+
+        consensus_bridge.cancel_for_task(task_id)
     _settle_task_fibonai(workspace_id, task, "cancelled")
     cancel_assignment_for_worker(assignment_id=task_id)
     from edgemint.dev import worker_task_inputs

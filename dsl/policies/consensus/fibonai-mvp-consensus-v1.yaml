@@ -1,0 +1,71 @@
+apiVersion: edgemint.io/v1
+kind: ConsensusPolicy
+metadata:
+  name: fibonai-mvp-consensus
+  version: 1.0.0
+  status: evaluation
+  owners:
+  - backend
+  - finance
+  - quality
+  description: >-
+    Fixed three-worker off-chain consensus for comparable text tasks. Responses are
+    compared with deterministic lexical rules (normalization, Jaccard, Levenshtein and
+    task-specific checks); no machine learning model is used. Thresholds are experimental
+    until calibration evidence exists. Real token settlement is not approved.
+spec:
+  enabled: false
+  workerCount: 3
+  maximumWorkerCount: 3
+  minimumAgreementCount: 2
+  maximumRounds: 1
+  enableWorkerExpansion: false
+  enableWorkerReplacement: false
+  similarityThresholdMilli: 850
+  thresholdStatus: experimental
+  comparison:
+    algorithm: lexical-jaccard-levenshtein-v1
+    normalizationVersion: lexical-norm-1
+    jaccardWeightMilli: 600
+    levenshteinWeightMilli: 400
+    maximumComparisonChars: 10000
+    comparisonTimeBudgetMs: 2000
+  taskCostTokens: 40
+  workerRewardTokens: 10
+  fullConsensusTreasuryRewardTokens: 10
+  majorityConsensusTreasuryRewardTokens: 20
+  requireIndependentOwners: true
+  enableReferenceTasks: false
+  enableReputationUpdates: false
+  enableRealTokenSettlement: false
+  deadlines:
+    selectionSeconds: 300
+    responseSeconds: 900
+    sessionExpirationSeconds: 3600
+    evaluationLeaseSeconds: 120
+  retries:
+    maximumComparisonAttempts: 3
+    maximumSettlementAttempts: 5
+  eligibility:
+    minimumTrustBps: 5000
+    heartbeatMaxAgeSeconds: 90
+  response:
+    minimumChars: 1
+    maximumChars: 8000
+  taskTypeStrategies:
+    text.direct: free_text
+    text.classify: classification
+    nlp.text_classification: classification
+    review.sentiment: classification
+  taskRequiredFields: {}
+  supportedLanguages:
+  - en
+  - fa
+  majorityTieBreak: lowest_slot
+  treasuryAccountId: treasury:fibonai:primary
+  financialPolicies:
+    settlement: intent_only
+    noConsensus: hold_pending_approval
+    executionFailure: hold_pending_approval
+    cancellation: hold_pending_approval
+    referenceTaskFunding: unapproved

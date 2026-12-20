@@ -9,6 +9,9 @@ from typing import Any
 
 from fastapi.responses import FileResponse, Response
 
+from uuid import UUID
+
+from edgemint.dev import durable_inputs
 from edgemint.dev.dev_public_urls import dev_api_public_base
 from edgemint.dev.task_type_catalog import image_blob_family, pipeline_family
 
@@ -341,9 +344,17 @@ def _store_input_blob(*, task_id: str, file_bytes: bytes, file_mime: str, file_n
     }
 
 
+def has_task_input(task_id: str) -> bool:
+    """True while the input can still be served, including a durable copy after a restart."""
+    if task_id in _TASK_INPUTS:
+        return True
+    return durable_inputs.recover_upload(task_id=task_id) is not None
+
+
 def release_task_input(task_id: str) -> None:
     """Drop the uploaded file once the worker no longer needs it."""
     blob = _INPUT_BLOBS.pop(task_id, None)
+    durable_inputs.forget_upload(task_id)
     if blob is None:
         return
     _delete_spooled_file(blob.get("path"))
@@ -377,6 +388,7 @@ def register_task(
     file_mime: str | None = None,
     file_bytes: bytes | None = None,
     summarize_options: dict[str, Any] | None = None,
+    workspace_id: UUID | None = None,
 ) -> None:
     if file_bytes and len(file_bytes) > _MAX_FILE_BYTES:
         raise ValueError("INPUT_FILE_TOO_LARGE")
@@ -419,6 +431,16 @@ def register_task(
 
     title = file_name or ("Pasted text" if content_text else "Customer upload")
     mime = file_mime or ("text/plain; charset=utf-8" if content_text else "application/octet-stream")
+    if file_bytes:
+        owner = workspace_id or _workspace_id_for_task(task_id)
+        if owner is not None:
+            durable_inputs.persist_upload(
+                workspace_id=owner,
+                task_id=task_id,
+                content=file_bytes,
+                content_type=mime,
+                file_name=file_name or "input.bin",
+            )
     if store_blob and file_bytes:
         blob_mime = mime
         if _is_pdf(file_mime=file_mime, file_name=file_name, file_bytes=file_bytes):
@@ -480,9 +502,20 @@ def input_manifest(task_id: str) -> dict[str, Any] | None:
     task = fixtures.dev_task_by_id(task_id)
     if task is None:
         return None
+    if task.get("inputUploadRequired"):
+        restored = _restore_durable_input(task_id, task)
+        if restored is None:
+            # The uploaded file cannot be recovered. Never substitute the sample input for it.
+            return None
+        return restored
+    summarize_options = task.get("summarizeOptions")
+    if not isinstance(summarize_options, dict):
+        summarize_options = None
     source = task.get("inputSource")
     if isinstance(source, dict):
-        register_task(task_id=task_id, task_type=task["taskType"], **source)
+        register_task(
+            task_id=task_id, task_type=task["taskType"], summarize_options=summarize_options, **source
+        )
     else:
         register_task(
             task_id=task_id,
@@ -490,6 +523,7 @@ def input_manifest(task_id: str) -> dict[str, Any] | None:
             input_text=task.get("inputText"),
             instructions=task.get("instructions"),
             file_name=task.get("inputLabel") if task.get("inputText") else None,
+            summarize_options=summarize_options,
         )
     return dict(_TASK_INPUTS[task_id])
 
@@ -498,6 +532,28 @@ def input_content(task_id: str) -> dict[str, Any] | None:
     if task_id not in _INPUT_BLOBS and task_id not in _TASK_INPUTS:
         input_manifest(task_id)
     return _INPUT_BLOBS.get(task_id)
+
+
+def _restore_durable_input(task_id: str, task: dict[str, Any]) -> dict[str, Any] | None:
+    workspace_id = _workspace_id_for_task(task_id)
+    stored = durable_inputs.recover_upload(task_id=task_id, workspace_id=workspace_id)
+    if stored is None:
+        return None
+    summarize_options = task.get("summarizeOptions")
+    if not isinstance(summarize_options, dict):
+        summarize_options = None
+    register_task(
+        task_id=task_id,
+        task_type=task["taskType"],
+        input_text=task.get("inputText"),
+        instructions=task.get("instructions"),
+        file_name=stored.file_name,
+        file_mime=stored.content_type,
+        file_bytes=stored.content,
+        summarize_options=summarize_options,
+        workspace_id=stored.workspace_id,
+    )
+    return dict(_TASK_INPUTS[task_id])
 
 
 def result_content(task_id: str) -> dict[str, Any] | None:
@@ -525,10 +581,7 @@ def content_response(blob: dict[str, Any] | None) -> Response:
 def _workspace_id_for_task(task_id: str):
     from edgemint.dev import fixtures
 
-    for workspace_id in fixtures.DEV_WORKSPACE_IDS:
-        if fixtures.dev_task(workspace_id, task_id) is not None:
-            return workspace_id
-    return None
+    return fixtures.find_task_workspace(task_id)
 
 
 def record_output(

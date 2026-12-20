@@ -28,6 +28,7 @@
 | C-21 | Medium | `tools/validate_all.sh` deletes and rewrites tracked files | open |
 | C-22 | Medium | Model package delivery is a static origin with a compiled key, not the §53 server-authorized manifest | open |
 | C-23 | High | ONNX Runtime libraries in the APK are 4 KB aligned (16 KB page devices) | open |
+| C-24 | High | FIBON three-worker consensus settlement vs `token.enabled: false`, EUR money and excluded on-chain settlement | open |
 
 ## C-01 — Dev-only auth and settings on public domains
 
@@ -180,3 +181,11 @@
 - **Code:** `com.microsoft.onnxruntime:onnxruntime-android:1.19.2` (`src/apps/worker/android/app/build.gradle.kts`) ships `lib/arm64-v8a/libonnxruntime.so` and `libonnxruntime4j_jni.so` with ELF LOAD alignment 4096 (measured in the debug and release APKs on 2026-12-06). All other app libraries are 16 KB aligned.
 - **Risk:** on 16 KB page-size devices (Android 15+), loading these libraries can fail, which breaks OCR. Google Play requires 16 KB support for new apps and updates.
 - **Decision needed:** move to an onnxruntime-android release with 16 KB-aligned libraries (an OCR dependency change outside the model package work).
+
+## C-24 — FIBON three-worker consensus settlement
+
+- **Code:** `src/backend/edgemint/consensus/` and `src/backend/edgemint/dev/consensus_bridge.py` (2026-12-19) reserve 40 FIBON per consensus task and build settlement plans that pay workers and a `treasury:fibonai:primary` account in FIBON atomic units (`dsl/policies/consensus/fibonai-mvp-consensus-v1.yaml`, split from `split_released` in `src/backend/edgemint/economy/fibonai_token.py`).
+- **Authority:** `production/canonical-decisions.yaml` `token.enabled: false` ("EUR reward liabilities and regulated fiat payout rails only"), `money.currency: EUR`, and `scope.excluded: on-chain-per-task-settlement`.
+- **Current containment:** consensus is disabled by default; the policy schema and config validation pin `enableRealTokenSettlement: false` and `settlement: intent_only`; the engine records settlement intents only; the on-chain executor raises `SETTLEMENT_ONCHAIN_BLOCKED`; no treasury ledger table or worker wallet address exists; the comparison is lexical and deterministic, with no ML model on the backend; canonical decisions and architecture v2 are unchanged.
+- **Risk:** enabling consensus in a deployment keeps the customer's 40 FIBON reserved until an approved settlement or refund policy releases it (`hold_pending_approval`).
+- **Decision needed (finance + product + legal):** whether FIBON consensus settlement is in scope at all; the no-consensus, execution-failure and cancellation refund policies; reference-task funding; and, if on-chain settlement is wanted, a canonical-decision change and architecture v3.

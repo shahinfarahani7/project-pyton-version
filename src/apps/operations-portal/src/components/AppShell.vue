@@ -10,6 +10,7 @@ const NAV = [
   { to: '/tasks', label: 'Task monitor', group: 'Network', permission: 'operations.read' },
   { to: '/workers', label: 'Workers', group: 'Network', permission: 'operations.read' },
   { to: '/worker-logs', label: 'Worker logs', group: 'Network', permission: 'operations.read' },
+  { to: '/consensus-experiment', label: 'Consensus test', group: 'Network', permission: 'operations.read' },
   { to: '/models', label: 'Models', group: 'Network', permission: 'operations.read' },
   { to: '/fraud', label: 'Fraud cases', group: 'Review', permission: 'operations.read' },
   { to: '/disputes', label: 'Disputes', group: 'Review', permission: 'operations.read' },

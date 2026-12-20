@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 
@@ -8,6 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from edgemint.building_blocks.settings import get_settings
+from edgemint.consensus.event_log import log_event
 from edgemint.dev import fixtures
 from edgemint.dev import worker_task_inputs
 
@@ -28,7 +30,8 @@ except ImportError:
     def extract_task_result_payload(envelope: dict[str, Any]) -> dict[str, Any]:
         return envelope
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter()
 
@@ -52,6 +55,25 @@ class DevTaskFailureRequest(BaseModel):
 
 def _dev_enabled() -> bool:
     return get_settings().environment in {"development", "test"}
+
+
+def log_rejected_request(path: str, params: dict[str, Any], status_code: int, detail: Any) -> None:
+    """One event for every rejected dev worker request (capability, scope, validation, conflicts)."""
+    code = detail if isinstance(detail, str) else str(detail.get("code") if isinstance(detail, dict) else detail)
+    assignment_id = params.get("assignment_id")
+    task_id = params.get("task_id")
+    log_event(
+        "error" if status_code >= 500 else "warn",
+        "upload",
+        "upload.rejected" if "/output" in path or path.endswith("/fail") else "api.rejected",
+        f"{status_code} {code[:200]}",
+        outcome="failure",
+        task_id=str(task_id) if task_id else None,
+        assignment_id=str(assignment_id) if assignment_id else None,
+        error_code=code[:96],
+        statusCode=status_code,
+        path=path[:200],
+    )
 
 
 @router.get("/v1/dev/worker/tasks/{task_id}/input")
@@ -86,10 +108,34 @@ async def worker_task_result_content(task_id: str):
     return worker_task_inputs.content_response(blob)
 
 
+def _verified_upload_device(task_id: str, token: str | None) -> str | None:
+    """Device bound to the upload by its capability token, or None when no token was sent."""
+    from edgemint.security import assignment_capability
+
+    if token is None:
+        if get_settings().assignment_capability_required:
+            raise HTTPException(401, "ASSIGNMENT_CAPABILITY_REQUIRED")
+        return None
+    try:
+        capability = assignment_capability.verify(token, assignment_id=task_id)
+    except assignment_capability.CapabilityError as exc:
+        raise HTTPException(403, exc.code) from exc
+    if capability.task_id != task_id:
+        raise HTTPException(403, "ASSIGNMENT_CAPABILITY_SCOPE_MISMATCH")
+    return capability.device_public_id
+
+
 @router.post("/v1/dev/worker/tasks/{task_id}/output", status_code=201)
-async def worker_task_output(task_id: str, payload: DevWorkerOutputRequest) -> dict:
+async def worker_task_output(
+    task_id: str,
+    payload: DevWorkerOutputRequest,
+    assignmentToken: str | None = Query(default=None, max_length=1024),
+) -> dict:
     if not _dev_enabled():
         raise HTTPException(503, "DEV_WORKER_API_DISABLED")
+    upload_device = _verified_upload_device(task_id, assignmentToken)
+    if fixtures.is_consensus_task(task_id):
+        raise HTTPException(409, "CONSENSUS_ASSIGNMENT_ROUTE_REQUIRED")
     manifest = worker_task_inputs.input_manifest(task_id)
     if manifest is None:
         raise HTTPException(404, "TASK_INPUT_NOT_FOUND")
@@ -147,8 +193,9 @@ async def worker_task_output(task_id: str, payload: DevWorkerOutputRequest) -> d
             raise HTTPException(413, "STORAGE_LIMIT_EXCEEDED") from exc
         raise
     fibonai = None
-    raw_device_id = payload.metrics.get("deviceId")
-    if newly_succeeded and isinstance(raw_device_id, str) and raw_device_id.strip():
+    # The reward goes to the device bound by the capability token. metrics.deviceId
+    # is client-reported and never decides who is paid.
+    if newly_succeeded and upload_device is not None:
         from edgemint.dev.fibonai_credits import credit_completed_task, points_per_accepted_task
 
         task = fixtures.dev_task_by_id(task_id)
@@ -156,14 +203,144 @@ async def worker_task_output(task_id: str, payload: DevWorkerOutputRequest) -> d
         if type(reward) is not int or reward <= 0:
             reward = points_per_accepted_task()
         fibonai = await credit_completed_task(
-            device_public_id=raw_device_id,
+            device_public_id=upload_device,
             task_id=task_id,
             points=reward,
         )
-    body = {"taskId": task_id, "status": "accepted", "hasResultFile": bool(result_file_bytes)}
+    body: dict[str, Any] = {
+        "taskId": task_id,
+        "status": "accepted",
+        "hasResultFile": bool(result_file_bytes),
+    }
     if fibonai is not None:
         body["fibonai"] = fibonai
+    elif newly_succeeded and upload_device is None:
+        body["fibonaiWithheld"] = "ASSIGNMENT_CAPABILITY_REQUIRED"
+    log_event(
+        "info",
+        "upload",
+        "upload.accepted",
+        "single-worker result stored",
+        outcome="success",
+        task_id=task_id,
+        device_public_id=upload_device,
+        resultChars=len(payload.resultText),
+        newlySucceeded=bool(newly_succeeded),
+        hasResultFile=bool(result_file_bytes),
+    )
     return body
+
+
+def _consensus_http_error(exc: Exception) -> HTTPException:
+    code = getattr(exc, "code", "CONSENSUS_ERROR")
+    if code == "CONSENSUS_ASSIGNMENT_UNKNOWN":
+        return HTTPException(404, code)
+    if code == "CONSENSUS_ASSIGNMENT_DEVICE_MISMATCH":
+        return HTTPException(403, code)
+    return HTTPException(409, code)
+
+
+@router.post("/v1/dev/worker/assignments/{assignment_id}/output", status_code=201)
+async def consensus_assignment_output(
+    assignment_id: str,
+    payload: DevWorkerOutputRequest,
+    background: BackgroundTasks,
+    assignmentToken: str | None = Query(default=None, max_length=1024),
+) -> dict:
+    """Store one consensus response. The body never reveals peers, scores or the decision."""
+    from edgemint.consensus.errors import ConsensusError
+    from edgemint.dev import consensus_bridge
+    from edgemint.security import assignment_capability
+
+    if not _dev_enabled():
+        raise HTTPException(503, "DEV_WORKER_API_DISABLED")
+    if assignmentToken is None:
+        raise HTTPException(401, "ASSIGNMENT_CAPABILITY_REQUIRED")
+    try:
+        capability = assignment_capability.verify(assignmentToken, assignment_id=assignment_id)
+    except assignment_capability.CapabilityError as exc:
+        raise HTTPException(403, exc.code) from exc
+    if payload.resultFileBase64:
+        raise HTTPException(422, "CONSENSUS_RESULT_FILE_UNSUPPORTED")
+    structured = payload.metrics.get("structuredResultJson")
+    try:
+        _status, session_id = await run_in_threadpool(
+            consensus_bridge.record_output,
+            assignment_id=assignment_id,
+            device_public_id=capability.device_public_id,
+            result_text=payload.resultText,
+            structured_json=structured if isinstance(structured, str) else None,
+        )
+    except ConsensusError as exc:
+        raise _consensus_http_error(exc) from exc
+    log_event(
+        "info",
+        "upload",
+        "upload.consensus_received",
+        f"consensus response {_status}",
+        outcome="success",
+        session_id=session_id,
+        assignment_id=assignment_id,
+        device_public_id=capability.device_public_id,
+        recordStatus=_status,
+        resultChars=len(payload.resultText),
+        hasStructured=isinstance(structured, str),
+    )
+    background.add_task(run_in_threadpool, consensus_bridge.advance_and_apply, session_id)
+    return {"assignmentId": assignment_id, "status": "received"}
+
+
+class ConsensusFailureRequest(BaseModel):
+    assignmentToken: str = Field(min_length=1, max_length=1024)
+    errorCode: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/internal/dev/consensus/assignments/{assignment_id}/fail", status_code=204)
+async def consensus_assignment_failure(assignment_id: str, payload: ConsensusFailureRequest) -> None:
+    """worker-registry forwards a worker-reported failure, bound to the device by a capability token."""
+    from edgemint.consensus.errors import ConsensusError
+    from edgemint.dev import consensus_bridge
+    from edgemint.security import assignment_capability
+
+    if not _dev_enabled():
+        raise HTTPException(503, "DEV_WORKER_API_DISABLED")
+    try:
+        capability = assignment_capability.verify(payload.assignmentToken, assignment_id=assignment_id)
+    except assignment_capability.CapabilityError as exc:
+        raise HTTPException(403, exc.code) from exc
+    try:
+        _status, session_id = await run_in_threadpool(
+            consensus_bridge.record_output,
+            assignment_id=assignment_id,
+            device_public_id=capability.device_public_id,
+            result_text=None,
+            structured_json=None,
+            error_code=payload.errorCode,
+        )
+    except ConsensusError as exc:
+        raise _consensus_http_error(exc) from exc
+    log_event(
+        "warn",
+        "upload",
+        "upload.consensus_worker_failure",
+        f"worker reported failure {payload.errorCode}",
+        outcome="failure",
+        session_id=session_id,
+        assignment_id=assignment_id,
+        device_public_id=capability.device_public_id,
+        error_code=payload.errorCode,
+        recordStatus=_status,
+    )
+    await run_in_threadpool(consensus_bridge.advance_and_apply, session_id)
+
+
+@router.get("/internal/dev/consensus/metrics")
+async def consensus_metrics() -> dict[str, Any]:
+    from edgemint.dev import consensus_bridge
+
+    if not _dev_enabled():
+        raise HTTPException(503, "DEV_WORKER_API_DISABLED")
+    return consensus_bridge.metrics_snapshot()
 
 
 @router.post("/internal/dev/tasks/{task_id}/fail", status_code=204)
@@ -244,10 +421,10 @@ async def list_monitor_tasks() -> dict[str, Any]:
 
 
 @router.post("/internal/dev/sync-worker-queue")
-async def sync_worker_queue() -> dict[str, str]:
+async def sync_worker_queue() -> dict[str, Any]:
     if not _dev_enabled():
         raise HTTPException(503, "DEV_WORKER_API_DISABLED")
     from edgemint.dev import fixtures
 
-    fixtures.sync_all_pending_tasks_to_worker()
-    return {"status": "synced"}
+    counts = await asyncio.to_thread(fixtures.sync_all_pending_tasks_to_worker)
+    return {"status": "synced", **counts}

@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from fastapi import Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.exception_handlers import http_exception_handler
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
@@ -29,17 +31,63 @@ if TYPE_CHECKING:
     from edgemint.dev.email_otp import IssuedChallenge
 
 _log = logging.getLogger(__name__)
-app = create_service_app("api-gateway")
+_CONSENSUS_SWEEP_SECONDS = 15
+
+
+async def _consensus_sweep_forever() -> None:
+    """Resume consensus sessions after restarts and deadlines. Returns at once when consensus is off."""
+    import asyncio
+
+    from edgemint.consensus.config import current_config
+
+    if get_settings().environment not in {"development", "test"}:
+        return
+    try:
+        from edgemint.dev.consensus_experiment import experiment
+        from edgemint.dev.durable_inputs import purge_expired_inputs
+
+        await run_in_threadpool(purge_expired_inputs)
+        # An experiment that was running when the process stopped continues where it was.
+        await run_in_threadpool(experiment().resume_active_run)
+    except Exception:
+        _log.exception("consensus experiment resume failed")
+    if not current_config().enabled:
+        return
+    from edgemint.dev import consensus_bridge
+
+    while True:
+        try:
+            await run_in_threadpool(consensus_bridge.sweep)
+        except Exception:
+            _log.exception("consensus sweep failed")
+        await asyncio.sleep(_CONSENSUS_SWEEP_SECONDS)
+
+
+app = create_service_app("api-gateway", background=_consensus_sweep_forever)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_exception_with_dev_log(request: Request, exc: StarletteHTTPException) -> Response:
+    path = request.url.path
+    if exc.status_code >= 400 and path.startswith(("/v1/dev/worker/", "/internal/dev/")):
+        from edgemint.dev.dev_worker_api import log_rejected_request
+
+        log_rejected_request(path, dict(request.path_params), exc.status_code, exc.detail)
+    return await http_exception_handler(request, exc)
+
+
 settings = get_settings()
 session_store = BrowserSessionStore()
 token_service = DelegatedTokenService(settings)
 
 if settings.environment in {"development", "test"}:
+    from edgemint.dev.consensus_experiment_api import router as dev_experiment_router
     from edgemint.dev.dev_worker_api import router as dev_worker_router
     from edgemint.dev.portal_api import router as dev_portal_router
 
     app.include_router(dev_portal_router, tags=["customer-portal-dev"])
     app.include_router(dev_worker_router, tags=["worker-dev"])
+    app.include_router(dev_experiment_router, tags=["consensus-experiment-dev"])
 
 
 class SessionCreateRequest(BaseModel):

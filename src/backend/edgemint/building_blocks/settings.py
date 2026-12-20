@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     contract_version: str = "5.0.0"
     jwt_issuer: str | None = None
     jwt_signing_secret: str | None = None
+    assignment_capability_secret: str | None = None
+    assignment_capability_required: bool = False
     jwt_audience: str = "edgemint"
     allow_insecure_development_tokens: bool = False
     websocket_heartbeat_seconds: int = 20

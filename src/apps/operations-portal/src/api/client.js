@@ -87,6 +87,18 @@ export const opsApi = {
   workerLogs: (filters = {}) => fetchJson(`/internal/operations/worker-logs${queryString(filters)}`),
   workerLogsSummary: (filters = {}) =>
     fetchJson(`/internal/operations/worker-logs/summary${queryString(filters)}`),
+  consensusLogs: (filters = {}) => fetchJson(`/internal/operations/consensus-logs${queryString(filters)}`),
+  consensusLogsSummary: (filters = {}) =>
+    fetchJson(`/internal/operations/consensus-logs/summary${queryString(filters)}`),
+  consensusExperimentStatus: (runId) =>
+    fetchJson(`/internal/operations/consensus-experiment/status${queryString({ runId })}`),
+  consensusExperimentReport: (runId) =>
+    fetchJson(`/internal/operations/consensus-experiment/report${queryString({ runId })}`),
+  consensusExperimentRuns: () => fetchJson('/internal/operations/consensus-experiment/runs'),
+  startConsensusExperiment: (body) =>
+    fetchJson('/internal/operations/consensus-experiment/start', { method: 'POST', body }),
+  stopConsensusExperiment: () =>
+    fetchJson('/internal/operations/consensus-experiment/stop', { method: 'POST' }),
 };
 
 function queryString(filters) {

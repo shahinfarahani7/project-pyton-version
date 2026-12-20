@@ -186,6 +186,7 @@ def mount_dev_routes(app) -> None:
     ) -> JSONResponse:
         _ = (token, idempotency_key)
         await _notify_portal_task_running(assignment_id)
+        dev_worker_assignments.mark_started(assignment_id)
         return JSONResponse(
             dev_worker_assignments.command_receipt("devAssignmentStarted"),
             status_code=200,
