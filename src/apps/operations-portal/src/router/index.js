@@ -5,6 +5,7 @@ import AppShell from '../components/AppShell.vue';
 import AdminsPage from '../pages/AdminsPage.vue';
 import AppFibonPage from '../pages/AppFibonPage.vue';
 import ApprovalsPage from '../pages/ApprovalsPage.vue';
+import ConsensusExperimentPage from '../pages/ConsensusExperimentPage.vue';
 import DashboardPage from '../pages/DashboardPage.vue';
 import DisputesPage from '../pages/DisputesPage.vue';
 import EmergencyPage from '../pages/EmergencyPage.vue';
@@ -31,6 +32,12 @@ const router = createRouter({
         { path: 'tasks', name: 'tasks', component: TasksPage, meta: { requiresAuth: true } },
         { path: 'workers', name: 'workers', component: WorkersPage, meta: { requiresAuth: true } },
         { path: 'worker-logs', name: 'worker-logs', component: WorkerLogsPage, meta: { requiresAuth: true } },
+        {
+          path: 'consensus-experiment',
+          name: 'consensus-experiment',
+          component: ConsensusExperimentPage,
+          meta: { requiresAuth: true },
+        },
         { path: 'models', name: 'models', component: ModelsPage, meta: { requiresAuth: true } },
         { path: 'fraud', name: 'fraud', component: FraudPage, meta: { requiresAuth: true } },
         { path: 'disputes', name: 'disputes', component: DisputesPage, meta: { requiresAuth: true } },

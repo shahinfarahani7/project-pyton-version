@@ -1,0 +1,103 @@
+{
+  "version": "1.1.0",
+  "note": "Words the deterministic consensus checks recognise (English and Persian). Negation words are never stop words. 'one', 'یک' (also an article) and 'نه' (also 'no') are left out of numberWords on purpose. Lexical rules cannot decide meaning; see docs/consensus/FibonAI-MVP-Consensus-Implementation-Report.md.",
+  "numberWords": {
+    "zero": "0", "two": "2", "three": "3", "four": "4", "five": "5",
+    "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+    "eleven": "11", "twelve": "12", "thirteen": "13", "fourteen": "14", "fifteen": "15",
+    "sixteen": "16", "seventeen": "17", "eighteen": "18", "nineteen": "19", "twenty": "20",
+    "thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70",
+    "eighty": "80", "ninety": "90",
+    "صفر": "0", "دو": "2", "سه": "3", "چهار": "4", "پنج": "5",
+    "شش": "6", "هفت": "7", "هشت": "8", "ده": "10", "بیست": "20", "سی": "30",
+    "چهل": "40", "پنجاه": "50", "شصت": "60", "هفتاد": "70", "هشتاد": "80", "نود": "90"
+  },
+  "units": {
+    "kg": "kg", "kilogram": "kg", "kilograms": "kg", "کیلوگرم": "kg", "کیلو": "kg",
+    "g": "g", "gram": "g", "grams": "g", "گرم": "g",
+    "mg": "mg", "milligram": "mg", "milligrams": "mg",
+    "km": "km", "kilometer": "km", "kilometers": "km", "kilometre": "km", "kilometres": "km", "کیلومتر": "km",
+    "m": "m", "meter": "m", "meters": "m", "metre": "m", "metres": "m", "متر": "m",
+    "cm": "cm", "centimeter": "cm", "centimeters": "cm", "سانتیمتر": "cm", "سانتی": "cm",
+    "mm": "mm", "millimeter": "mm", "millimeters": "mm", "میلیمتر": "mm",
+    "l": "l", "liter": "l", "liters": "l", "litre": "l", "litres": "l", "لیتر": "l",
+    "ml": "ml", "milliliter": "ml", "milliliters": "ml",
+    "%": "%", "percent": "%", "درصد": "%",
+    "usd": "usd", "$": "usd", "dollar": "usd", "dollars": "usd", "دلار": "usd",
+    "eur": "eur", "€": "eur", "euro": "eur", "euros": "eur", "یورو": "eur",
+    "gbp": "gbp", "£": "gbp", "pound": "gbp", "pounds": "gbp",
+    "irr": "irr", "rial": "irr", "rials": "irr", "ریال": "irr",
+    "toman": "toman", "تومان": "toman",
+    "s": "s", "sec": "s", "second": "s", "seconds": "s", "ثانیه": "s",
+    "min": "min", "minute": "min", "minutes": "min", "دقیقه": "min",
+    "h": "h", "hour": "h", "hours": "h", "ساعت": "h",
+    "day": "day", "days": "day", "روز": "day",
+    "year": "year", "years": "year", "سال": "year",
+    "celsius": "c", "fahrenheit": "f"
+  },
+  "unitFactors": {
+    "mg": ["mass", "0.001"], "g": ["mass", "1"], "kg": ["mass", "1000"],
+    "mm": ["length", "0.001"], "cm": ["length", "0.01"], "m": ["length", "1"], "km": ["length", "1000"],
+    "ml": ["volume", "0.001"], "l": ["volume", "1"],
+    "s": ["time", "1"], "min": ["time", "60"], "h": ["time", "3600"], "day": ["time", "86400"],
+    "year": ["years", "1"],
+    "%": ["percent", "1"],
+    "usd": ["usd", "1"], "eur": ["eur", "1"], "gbp": ["gbp", "1"],
+    "irr": ["rial", "1"], "toman": ["rial", "10"],
+    "c": ["celsius", "1"], "f": ["fahrenheit", "1"]
+  },
+  "trueWords": ["yes", "true", "correct", "بله", "آری", "درست", "صحیح"],
+  "falseWords": ["no", "false", "incorrect", "خیر", "نادرست", "غلط"],
+  "negation": {
+    "forward": [
+      "not", "no", "never", "none", "nothing", "nobody", "nowhere", "neither", "nor", "cannot", "without",
+      "نه", "نمی", "هرگز", "هیچ", "بدون", "نباید", "نخواهد"
+    ],
+    "backward": [
+      "نیست", "نیستند", "نیستم", "نیستی", "نیستیم", "نبود", "نبودند", "نشد", "نشده", "ندارد", "ندارند", "نداشت", "نباشد"
+    ],
+    "contractionSuffixes": ["n't"]
+  },
+  "scopeBreakers": [
+    "in", "on", "at", "for", "of", "to", "from", "by", "with", "about", "during", "after", "before", "since",
+    "until", "because", "while", "when", "where",
+    "در", "به", "از", "برای", "با", "تا", "بر", "وقتی", "چون"
+  ],
+  "clauseBreakers": ["but", "however", "although", "though", "yet", "whereas", "اما", "ولی", "لیکن", "درحالی"],
+  "stopwords": [
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "am", "of", "to", "in", "on", "at", "by",
+    "for", "with", "and", "or", "if", "then", "than", "that", "this", "these", "those", "it", "its", "he", "she",
+    "they", "we", "you", "i", "his", "her", "their", "our", "your", "my", "me", "him", "them", "us", "as", "from",
+    "into", "about", "over", "under", "so", "such", "do", "does", "did", "has", "have", "had", "will", "would",
+    "can", "could", "should", "may", "might", "shall", "must", "there", "here", "also", "very", "just", "only",
+    "و", "در", "به", "از", "که", "این", "آن", "را", "با", "برای", "است", "هست", "بود", "شد", "می", "خواهد", "یک",
+    "هم", "تا", "بر", "یا", "همه", "او", "من", "ما", "شما", "آنها", "است"
+  ],
+  "antonyms": [
+    [["safe", "secure"], ["unsafe", "dangerous", "harmful", "hazardous", "insecure"]],
+    [["allowed", "permitted", "legal", "permissible"], ["prohibited", "forbidden", "banned", "illegal", "disallowed"]],
+    [["open", "opens", "opened"], ["closed", "shut"]],
+    [["increase", "rise", "grow", "higher", "more", "above", "exceed"], ["decrease", "fall", "drop", "decline", "lower", "less", "fewer", "below"]],
+    [["approved", "accepted", "granted"], ["rejected", "denied", "declined", "refused"]],
+    [["guilty", "convicted"], ["innocent", "acquitted"]],
+    [["available", "accessible"], ["unavailable", "inaccessible"]],
+    [["enabled", "active"], ["disabled", "inactive"]],
+    [["positive"], ["negative"]],
+    [["valid"], ["invalid"]],
+    [["success", "succeeded", "successful", "passed"], ["failure", "failed", "unsuccessful", "fail"]],
+    [["correct", "right"], ["incorrect", "wrong"]],
+    [["before"], ["after"]],
+    [["include", "includes", "included"], ["exclude", "excludes", "excluded"]],
+    [["win", "won"], ["lose", "lost"]],
+    [["مجاز"], ["ممنوع", "غیرمجاز"]],
+    [["باز"], ["بسته"]],
+    [["افزایش", "بیشتر", "بالاتر"], ["کاهش", "کمتر"]],
+    [["درست", "صحیح"], ["نادرست", "غلط"]],
+    [["مثبت"], ["منفی"]],
+    [["موجود"], ["ناموجود"]],
+    [["موفق"], ["ناموفق"]],
+    [["فعال"], ["غیرفعال"]],
+    [["قبل"], ["بعد"]],
+    [["برنده"], ["بازنده"]]
+  ]
+}

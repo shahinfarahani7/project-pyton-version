@@ -1,7 +1,7 @@
 # EdgeMint Architecture Implementation TODO
 
 > **Authority:** [docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md](../docs/EDGE-MINT-TARGET-ARCHITECTURE-v2.md) (supersedes v1)
-> **Last updated:** 2026-12-06
+> **Last updated:** 2026-12-20
 > **Rule:** After completing any task, update this file and the matching phase file in the same session (see .cursor/rules/architecture-plan-todo.mdc).
 
 ## Summary
@@ -18,8 +18,9 @@
 | 7 — Production Proof | 28 | 28 | 0 | 0 |
 | 8 — v2 Audit Integration | 31 | 31 | 0 | 0 |
 | 9 — Audit Remediation | 24 | 22 | 1 | 1 |
+| 10 — FibonAI Consensus MVP | 14 | 13 | 0 | 1 |
 | **Total (Phase 0–7)** | **187** | **187** | **0** | **0** |
-| **Total (incl. Phase 8–9)** | **242** | **240** | **1** | **1** |
+| **Total (incl. Phase 8–10)** | **256** | **253** | **1** | **2** |
 
 ## Dependency notes
 
@@ -293,3 +294,22 @@
 - [ ] **P9-PKG-H** — Model package: physical-device acceptance with the 55-chunk reference package — BLOCKED: no device connected; runbook and prepared test `src/apps/worker/integration_test/model_package_device_test.dart` (NOT RUN), `docs/modules/model-package-delivery.md`
 - [x] **P9-PKG-I** — Model package: production Ed25519 key compiled in, v1 package published at `https://fibonai.app/model-packages/gemma-4-e4b-it/v1/`, worker app 5.0.15 (40115) built with the package path on; release signing pinned to the installed certificate (no silent new debug key) — evidence: `src/apps/worker/test/config/model_package_config_test.dart` (published signature verifies, one changed byte rejected), fixture `src/apps/worker/test/fixtures/model_package/production/gemma-4-e4b-it-v1.manifest.sig`, `src/apps/worker/android/app/build.gradle.kts` (`verifyReleaseSigningCertificate`), `docs/modules/model-package-delivery.md` sync log (IMPLEMENTED_DEV_ONLY; on-device install NOT_RUN)
 - [ ] **P9-CICD-A** — Stage CI/CD: PR master to stage, signed APK built on GitHub runners and published as a `stage-*` prerelease, server pull agent deploys backend and APK; CI `startup_failure` fixed (`supply-chain.yml` asked for `packages: write`) — in progress: `.github/workflows/stage.yml`, `deploy/stage/`, `docs/modules/stage-cicd.md`; first promotion NOT RUN (GitHub secrets pending)
+
+## Phase 10 — FibonAI Fixed Three-Worker Consensus (MVP)
+
+Detail: [phases/phase-10-fibonai-consensus.md](./phases/phase-10-fibonai-consensus.md). Report: `docs/consensus/FibonAI-MVP-Consensus-Implementation-Report.md`. All flags off; dev path only. Revised 2026-12-19 to a model-free design: lexical comparison (Jaccard + Levenshtein) plus deterministic task rules, no ML dependency or model download.
+
+- [x] **P10-CNS-01** — Secure worker result upload (assignment-scoped capability token; rewards never follow `metrics.deviceId`) — evidence: `src/backend/tests/consensus/test_assignment_capability.py` (IMPLEMENTED_DEV_ONLY)
+- [x] **P10-CNS-02** — Consensus policy, three-worker invariants, frozen snapshot with comparison weights, threshold, limits and normalization version — evidence: `dsl/policies/consensus/fibonai-mvp-consensus-v1.yaml`, `src/backend/tests/consensus/test_config.py` (IMPLEMENTED_DEV_ONLY)
+- [x] **P10-CNS-03** — Lexical comparison, deterministic task checks, pairwise agreement, decision table, validation strategies — evidence: `src/backend/edgemint/consensus/similarity.py`, `src/backend/tests/consensus/test_similarity.py`, `test_deterministic_checks.py`, `test_agreement.py`, `test_decision_table.py`, `test_validation.py` (IMPLEMENTED_DEV_ONLY; lexical agreement, not semantic accuracy)
+- [x] **P10-CNS-04** — Engine, selection, settlement plan, reputation and reference tasks; a comparison failure is never agreement — evidence: `src/backend/tests/consensus/test_engine.py` (IMPLEMENTED_DEV_ONLY)
+- [x] **P10-CNS-05** — Migration 054 and PostgreSQL repository — evidence: scratch `postgres:18-bookworm` (PostgreSQL 18.7), 55 migrations applied, `src/backend/tests/consensus/test_consensus_postgres.py` 6 passed and 0 skipped; the container was removed (IMPLEMENTED_DEV_ONLY; not applied to any real database)
+- [x] **P10-CNS-06** — Dev dispatch integration and flag-off regression — evidence: `src/backend/tests/consensus/test_dev_integration.py` (IMPLEMENTED_DEV_ONLY; live phones NOT RUN)
+- [x] **P10-CNS-07** — Calibration and benchmarks for the deterministic comparison — evidence: `tools/consensus_calibration.py`, `artifacts/consensus/calibration-deterministic-2026-12-19.json` (111 hand-labelled synthetic pairs; false agreement, false disagreement, precision, recall, CPU, memory, p50/p95/max latency, threshold and weight sweep; not semantic accuracy)
+- [ ] **P10-CNS-08** — Real token settlement — BLOCKED: not approved; intent-only by policy
+- [x] **P10-CNS-09** — Persistent assignment recovery for unanswered pinned slots after a worker-registry restart — evidence: `src/backend/edgemint/dev/consensus_bridge.py` (`recover_pinned_assignments`), `src/backend/tests/consensus/test_dev_integration.py`, `test_consensus_postgres.py` (IMPLEMENTED_DEV_ONLY)
+- [x] **P10-CNS-10** — Structured consensus test logs: DB table plus Python log, bounded background writer, operator query/summary endpoints — evidence: `database/sql/055_consensus_events.sql`, `src/backend/edgemint/consensus/event_log.py`, `src/backend/edgemint/operations/consensus_logs.py`, `src/backend/tests/consensus/test_event_log.py`, `test_event_log_postgres.py` (8 passed on scratch PostgreSQL 18) (IMPLEMENTED_DEV_ONLY)
+- [x] **P10-CNS-11** — 100-task ground-truth experiment with Start/Stop in the operations portal — evidence: `src/backend/edgemint/dev/consensus_experiment{,_dataset,_api}.py`, `src/backend/edgemint/operations/consensus_experiment_proxy.py`, `src/apps/operations-portal/src/pages/ConsensusExperimentPage.vue`, `src/backend/tests/consensus/test_experiment_*.py`, `tests/operations/test_consensus_experiment_api.py` (IMPLEMENTED_DEV_ONLY; the run against real phones NOT RUN; judging is lexical, not semantic)
+- [x] **P10-CNS-12** — Worker queue survives an api-gateway or worker-registry restart (registry rebuild from persisted portal tasks, persisted `summarizeOptions`, lost uploads fail explicitly) — evidence: `src/backend/edgemint/dev/queue_recovery.py`, `src/backend/tests/consensus/test_queue_recovery.py` (IMPLEMENTED_DEV_ONLY; live phones NOT RUN)
+- [x] **P10-CNS-13** — Pre-experiment hardening: durable assignment leases, durable uploaded inputs, Start refused with no eligible workers, Stop does not cancel an owned lease, report metrics with explicit unavailable values — evidence: `database/sql/056_dev_restart_recovery.sql`, `src/backend/edgemint/dev/assignment_leases.py`, `src/backend/edgemint/dev/durable_inputs.py`, `src/backend/tests/consensus/test_restart_lifecycle.py`, `test_restart_recovery_postgres.py` (IMPLEMENTED_DEV_ONLY; real-device verification BLOCKED — no connected devices). Continuation: baseline `tests/dev` 11 failed on `c1dd08e`; current tree 9 failed. Routing validation FAIL — CONFIRMED PRE-EXISTING.
+- [x] **P10-CNS-14** — Final software acceptance audit — evidence: `docs/consensus/FibonAI-MVP-Consensus-Implementation-Report.md` section 18; focused tests 182 passed without a database; consensus Postgres suite 389 passed, 0 skipped; migration 056 reapplied cleanly. Real-device experiment READY only after three eligible phones and explicit approval. Production NOT APPROVED.

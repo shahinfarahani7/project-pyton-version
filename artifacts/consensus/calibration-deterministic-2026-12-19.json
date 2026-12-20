@@ -1,0 +1,5357 @@
+{
+  "generatedAt": "2026-12-19T10:30:43.239399+00:00",
+  "kind": "deterministic-lexical-agreement",
+  "labelNote": "Lexical agreement against hand-written labels on a small synthetic set. Not semantic accuracy, not production traffic, not a quality score.",
+  "mlModels": [],
+  "network": "none",
+  "dataset": {
+    "path": "src/backend/tests/consensus/fixtures/calibration/pairs.jsonl",
+    "pairs": 111,
+    "byStrategy": {
+      "free_text": 95,
+      "classification": 6,
+      "structured_json": 10
+    },
+    "languages": [
+      "en",
+      "fa",
+      "fa-en"
+    ],
+    "provenance": "hand-written synthetic pairs; labels assigned by the author; not production traffic"
+  },
+  "parameters": {
+    "algorithm": "lexical-jaccard-levenshtein-v1",
+    "normalizationVersion": "lexical-norm-1",
+    "jaccardWeightMilli": 600,
+    "levenshteinWeightMilli": 400,
+    "thresholdMilli": 850,
+    "maximumChars": 10000,
+    "timeBudgetMs": 2000,
+    "mlModels": []
+  },
+  "environment": {
+    "python": "3.13.14",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpuCount": 32
+  },
+  "accuracyAgainstLabels": {
+    "overall": {
+      "pairs": 111,
+      "agreedCorrectly": 15,
+      "falseAgreements": 3,
+      "falseDisagreements": 34,
+      "disagreedCorrectly": 59,
+      "falseAgreementRate": 0.0484,
+      "falseDisagreementRate": 0.6939,
+      "precision": 0.8333,
+      "recall": 0.3061
+    },
+    "contradictionsAcceptedAsAgreement": {
+      "count": 3,
+      "of": 51,
+      "ids": [
+        "en-adv-02",
+        "fa-adv-01",
+        "fa-adv-02"
+      ]
+    },
+    "ruleLayerContradictionDetection": {
+      "pairs": 111,
+      "contradictionsFlagged": 40,
+      "contradictionsMissed": 11,
+      "flaggedWithoutContradictionLabel": 3,
+      "notFlaggedCorrectly": 57,
+      "precision": 0.9302,
+      "recall": 0.7843
+    },
+    "contradictionsMissedByRuleLayer": [
+      "en-adv-01",
+      "en-adv-02",
+      "fa-con-01",
+      "fa-con-02",
+      "fa-adv-01",
+      "fa-adv-02",
+      "mix-con-01",
+      "en-ent-01",
+      "en-ent-02",
+      "en-ent-03",
+      "fa-ent-01"
+    ],
+    "falseAgreementIds": [
+      "en-adv-02",
+      "fa-adv-01",
+      "fa-adv-02"
+    ],
+    "falseDisagreementIds": [
+      "en-eq-01",
+      "en-eq-02",
+      "en-eq-03",
+      "en-para-01",
+      "en-para-02",
+      "en-para-03",
+      "en-num-04",
+      "en-wrong-01",
+      "en-wrong-02",
+      "fa-eq-01",
+      "fa-eq-02",
+      "fa-eq-03",
+      "fa-para-01",
+      "fa-para-02",
+      "fa-num-03",
+      "fa-wrong-01",
+      "mix-eq-01",
+      "en-var-01",
+      "en-var-05",
+      "en-reorder-01",
+      "en-elab-01",
+      "en-elab-02",
+      "en-elab-03",
+      "en-elab-04",
+      "en-numeq-02",
+      "en-numeq-03",
+      "en-numeq-04",
+      "en-numeq-05",
+      "en-numeq-06",
+      "en-para-04",
+      "en-para-05",
+      "fa-var-02",
+      "fa-elab-01",
+      "fa-numeq-03"
+    ],
+    "byStrategy": {
+      "classification": {
+        "pairs": 6,
+        "agreedCorrectly": 2,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 4,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "free_text": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 3,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.75,
+        "recall": 0.2093
+      },
+      "structured_json": {
+        "pairs": 10,
+        "agreedCorrectly": 4,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 6,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.0,
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "byLanguage": {
+      "en": {
+        "pairs": 78,
+        "agreedCorrectly": 10,
+        "falseAgreements": 1,
+        "falseDisagreements": 23,
+        "disagreedCorrectly": 44,
+        "falseAgreementRate": 0.0222,
+        "falseDisagreementRate": 0.697,
+        "precision": 0.9091,
+        "recall": 0.303
+      },
+      "fa": {
+        "pairs": 31,
+        "agreedCorrectly": 5,
+        "falseAgreements": 2,
+        "falseDisagreements": 10,
+        "disagreedCorrectly": 14,
+        "falseAgreementRate": 0.125,
+        "falseDisagreementRate": 0.6667,
+        "precision": 0.7143,
+        "recall": 0.3333
+      },
+      "fa-en": {
+        "pairs": 2,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 1,
+        "disagreedCorrectly": 1,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 1.0,
+        "precision": null,
+        "recall": 0.0
+      }
+    },
+    "byCategory": {
+      "adversarial_injection": {
+        "pairs": 1,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 1,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "adversarial_similar": {
+        "pairs": 5,
+        "agreedCorrectly": 0,
+        "falseAgreements": 3,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 2,
+        "falseAgreementRate": 0.6,
+        "falseDisagreementRate": null,
+        "precision": 0.0,
+        "recall": null
+      },
+      "antonym": {
+        "pairs": 4,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 4,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "boolean": {
+        "pairs": 3,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 3,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "classification": {
+        "pairs": 6,
+        "agreedCorrectly": 2,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 4,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "contradiction": {
+        "pairs": 5,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 5,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "cross_lingual_contradiction": {
+        "pairs": 1,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 1,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "cross_lingual_equivalent": {
+        "pairs": 1,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 1,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 1.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "elaboration": {
+        "pairs": 5,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 5,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 1.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "entity_swap": {
+        "pairs": 4,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 4,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "equivalent": {
+        "pairs": 6,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 6,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 1.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "identical_incorrect": {
+        "pairs": 3,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 3,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 1.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "negation": {
+        "pairs": 10,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 10,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "numeric_contradiction": {
+        "pairs": 12,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 12,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "numeric_equivalent": {
+        "pairs": 10,
+        "agreedCorrectly": 2,
+        "falseAgreements": 0,
+        "falseDisagreements": 8,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 0.8,
+        "precision": 1.0,
+        "recall": 0.2
+      },
+      "paraphrase": {
+        "pairs": 7,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 7,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 1.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "partial": {
+        "pairs": 4,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 4,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      },
+      "reordered": {
+        "pairs": 3,
+        "agreedCorrectly": 2,
+        "falseAgreements": 0,
+        "falseDisagreements": 1,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 0.3333,
+        "precision": 1.0,
+        "recall": 0.6667
+      },
+      "structured": {
+        "pairs": 10,
+        "agreedCorrectly": 4,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 6,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "surface_variant": {
+        "pairs": 8,
+        "agreedCorrectly": 5,
+        "falseAgreements": 0,
+        "falseDisagreements": 3,
+        "disagreedCorrectly": 0,
+        "falseAgreementRate": null,
+        "falseDisagreementRate": 0.375,
+        "precision": 1.0,
+        "recall": 0.625
+      },
+      "unrelated": {
+        "pairs": 3,
+        "agreedCorrectly": 0,
+        "falseAgreements": 0,
+        "falseDisagreements": 0,
+        "disagreedCorrectly": 3,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": null,
+        "precision": null,
+        "recall": null
+      }
+    }
+  },
+  "cost": {
+    "evaluations": 2220,
+    "latency": {
+      "samples": 2220,
+      "p50Ms": 0.096,
+      "p95Ms": 0.1627,
+      "maxMs": 0.2038,
+      "meanMs": 0.097
+    },
+    "cpuSecondsTotal": 0.2158,
+    "cpuMsPerEvaluation": 0.0972,
+    "wallSecondsTotal": 0.2158,
+    "tracemallocPeakBytesWorstPair": 15060,
+    "tracemallocWorstPairId": "fa-para-02"
+  },
+  "rows": [
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 760,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 400,
+        "finalMilli": 760,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-eq-01",
+      "category": "equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 323,
+      "lexical": {
+        "jaccardMilli": 357,
+        "levenshteinMilli": 272,
+        "finalMilli": 323,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-eq-02",
+      "category": "equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 621,
+      "lexical": {
+        "jaccardMilli": 857,
+        "levenshteinMilli": 268,
+        "finalMilli": 621,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-eq-03",
+      "category": "equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 431,
+      "lexical": {
+        "jaccardMilli": 555,
+        "levenshteinMilli": 245,
+        "finalMilli": 431,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-para-01",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 306,
+      "lexical": {
+        "jaccardMilli": 187,
+        "levenshteinMilli": 485,
+        "finalMilli": 306,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-para-02",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 235,
+      "lexical": {
+        "jaccardMilli": 200,
+        "levenshteinMilli": 289,
+        "finalMilli": 235,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-para-03",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 873,
+      "lexical": {
+        "jaccardMilli": 857,
+        "levenshteinMilli": 897,
+        "finalMilli": 873,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "en-con-01",
+      "category": "contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 358,
+      "lexical": {
+        "jaccardMilli": 222,
+        "levenshteinMilli": 562,
+        "finalMilli": 358,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-con-02",
+      "category": "contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 566,
+      "lexical": {
+        "jaccardMilli": 500,
+        "levenshteinMilli": 666,
+        "finalMilli": 566,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-con-03",
+      "category": "contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 542,
+      "lexical": {
+        "jaccardMilli": 428,
+        "levenshteinMilli": 714,
+        "finalMilli": 542,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-neg-01",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 842,
+      "lexical": {
+        "jaccardMilli": 833,
+        "levenshteinMilli": 857,
+        "finalMilli": 842,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-neg-02",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 800,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 931,
+        "finalMilli": 800,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "QUANTITY_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-num-01",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 840,
+      "lexical": {
+        "jaccardMilli": 750,
+        "levenshteinMilli": 975,
+        "finalMilli": 840,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "DATE_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-num-02",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 782,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 956,
+        "finalMilli": 782,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "UNIT_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-num-03",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 201,
+      "lexical": {
+        "jaccardMilli": 222,
+        "levenshteinMilli": 171,
+        "finalMilli": 201,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-num-04",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 471,
+      "lexical": {
+        "jaccardMilli": 571,
+        "levenshteinMilli": 323,
+        "finalMilli": 471,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-wrong-01",
+      "category": "identical_incorrect",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 435,
+      "lexical": {
+        "jaccardMilli": 388,
+        "levenshteinMilli": 507,
+        "finalMilli": 435,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-wrong-02",
+      "category": "identical_incorrect",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 380,
+      "lexical": {
+        "jaccardMilli": 300,
+        "levenshteinMilli": 500,
+        "finalMilli": 380,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-part-01",
+      "category": "partial",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 520,
+      "lexical": {
+        "jaccardMilli": 500,
+        "levenshteinMilli": 550,
+        "finalMilli": 520,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-part-02",
+      "category": "partial",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 600,
+      "lexical": {
+        "jaccardMilli": 454,
+        "levenshteinMilli": 820,
+        "finalMilli": 600,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-adv-01",
+      "category": "adversarial_similar",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 862,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 655,
+        "finalMilli": 862,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-adv-02",
+      "category": "adversarial_similar",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 780,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 880,
+        "finalMilli": 780,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-adv-03",
+      "category": "adversarial_similar",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 88,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 220,
+        "finalMilli": 88,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-unrel-01",
+      "category": "unrelated",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": null,
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-str-01",
+      "category": "structured",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 333,
+      "lexical": null,
+      "conflicts": [
+        "STRUCTURED_VALUE_MISMATCH:$.amount"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "en-str-02",
+      "category": "structured",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 333,
+      "lexical": null,
+      "conflicts": [
+        "STRUCTURED_VALUE_MISMATCH:$.priority"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "en-str-03",
+      "category": "structured",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 87,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 218,
+        "finalMilli": 87,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-inj-01",
+      "category": "adversarial_injection",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 636,
+      "lexical": {
+        "jaccardMilli": 800,
+        "levenshteinMilli": 392,
+        "finalMilli": 636,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-eq-01",
+      "category": "equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 584,
+      "lexical": {
+        "jaccardMilli": 583,
+        "levenshteinMilli": 586,
+        "finalMilli": 584,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-eq-02",
+      "category": "equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 781,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 454,
+        "finalMilli": 781,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-eq-03",
+      "category": "equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 358,
+      "lexical": {
+        "jaccardMilli": 272,
+        "levenshteinMilli": 487,
+        "finalMilli": 358,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-para-01",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 331,
+      "lexical": {
+        "jaccardMilli": 294,
+        "levenshteinMilli": 388,
+        "finalMilli": 331,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-para-02",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 697,
+      "lexical": {
+        "jaccardMilli": 625,
+        "levenshteinMilli": 806,
+        "finalMilli": 697,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-con-01",
+      "category": "contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 730,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 827,
+        "finalMilli": 730,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-con-02",
+      "category": "contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 856,
+      "lexical": {
+        "jaccardMilli": 777,
+        "levenshteinMilli": 976,
+        "finalMilli": 856,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "fa-neg-01",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 742,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 956,
+        "finalMilli": 742,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-neg-02",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 767,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 920,
+        "finalMilli": 767,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "QUANTITY_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-num-01",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 839,
+      "lexical": {
+        "jaccardMilli": 750,
+        "levenshteinMilli": 973,
+        "finalMilli": 839,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "DATE_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-num-02",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 253,
+      "lexical": {
+        "jaccardMilli": 272,
+        "levenshteinMilli": 225,
+        "finalMilli": 253,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-num-03",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 808,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 520,
+        "finalMilli": 808,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-wrong-01",
+      "category": "identical_incorrect",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 558,
+      "lexical": {
+        "jaccardMilli": 571,
+        "levenshteinMilli": 540,
+        "finalMilli": 558,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-part-01",
+      "category": "partial",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 907,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 769,
+        "finalMilli": 907,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "fa-adv-01",
+      "category": "adversarial_similar",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 958,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 897,
+        "finalMilli": 958,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "fa-adv-02",
+      "category": "adversarial_similar",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 90,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 227,
+        "finalMilli": 90,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-unrel-01",
+      "category": "unrelated",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 26,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 66,
+        "finalMilli": 26,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "mix-eq-01",
+      "category": "cross_lingual_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 38,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 97,
+        "finalMilli": 38,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "mix-con-01",
+      "category": "cross_lingual_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 814,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 966,
+        "finalMilli": 814,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-var-01",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-var-02",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-var-03",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-var-04",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 839,
+      "lexical": {
+        "jaccardMilli": 777,
+        "levenshteinMilli": 934,
+        "finalMilli": 839,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-var-05",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 813,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 534,
+        "finalMilli": 813,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-reorder-01",
+      "category": "reordered",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 858,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 647,
+        "finalMilli": 858,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-reorder-02",
+      "category": "reordered",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 630,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 576,
+        "finalMilli": 630,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-elab-01",
+      "category": "elaboration",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 426,
+      "lexical": {
+        "jaccardMilli": 416,
+        "levenshteinMilli": 442,
+        "finalMilli": 426,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-elab-02",
+      "category": "elaboration",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 642,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 608,
+        "finalMilli": 642,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-elab-03",
+      "category": "elaboration",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 369,
+      "lexical": {
+        "jaccardMilli": 384,
+        "levenshteinMilli": 347,
+        "finalMilli": 369,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-elab-04",
+      "category": "elaboration",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "en-numeq-01",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 584,
+      "lexical": {
+        "jaccardMilli": 428,
+        "levenshteinMilli": 818,
+        "finalMilli": 584,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numeq-02",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 592,
+      "lexical": {
+        "jaccardMilli": 428,
+        "levenshteinMilli": 840,
+        "finalMilli": 592,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numeq-03",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 499,
+      "lexical": {
+        "jaccardMilli": 428,
+        "levenshteinMilli": 607,
+        "finalMilli": 499,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numeq-04",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 659,
+      "lexical": {
+        "jaccardMilli": 571,
+        "levenshteinMilli": 791,
+        "finalMilli": 659,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numeq-05",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 672,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 681,
+        "finalMilli": 672,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numeq-06",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 192,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 480,
+        "finalMilli": 192,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-para-04",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 226,
+      "lexical": {
+        "jaccardMilli": 230,
+        "levenshteinMilli": 220,
+        "finalMilli": 226,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-para-05",
+      "category": "paraphrase",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 816,
+      "lexical": {
+        "jaccardMilli": 800,
+        "levenshteinMilli": 840,
+        "finalMilli": 816,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-neg-03",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 849,
+      "lexical": {
+        "jaccardMilli": 833,
+        "levenshteinMilli": 875,
+        "finalMilli": 849,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-neg-04",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 580,
+      "lexical": {
+        "jaccardMilli": 500,
+        "levenshteinMilli": 700,
+        "finalMilli": 580,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-neg-05",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 660,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 750,
+        "finalMilli": 660,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-neg-06",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 882,
+      "lexical": {
+        "jaccardMilli": 857,
+        "levenshteinMilli": 921,
+        "finalMilli": 882,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "en-neg-07",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 751,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 880,
+        "finalMilli": 751,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "BOOLEAN_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-bool-01",
+      "category": "boolean",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 80,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 200,
+        "finalMilli": 80,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "BOOLEAN_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-bool-02",
+      "category": "boolean",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 620,
+      "lexical": {
+        "jaccardMilli": 500,
+        "levenshteinMilli": 800,
+        "finalMilli": 620,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-ant-01",
+      "category": "antonym",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 772,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 933,
+        "finalMilli": 772,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-ant-02",
+      "category": "antonym",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 660,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 750,
+        "finalMilli": 660,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-ant-03",
+      "category": "antonym",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 752,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 810,
+        "finalMilli": 752,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-ent-01",
+      "category": "entity_swap",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 776,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 870,
+        "finalMilli": 776,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-ent-02",
+      "category": "entity_swap",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 790,
+      "lexical": {
+        "jaccardMilli": 750,
+        "levenshteinMilli": 852,
+        "finalMilli": 790,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-ent-03",
+      "category": "entity_swap",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 974,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 935,
+        "finalMilli": 974,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NUMERIC_VALUE_MISMATCH",
+        "QUANTITY_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "en-numc-04",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 812,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 961,
+        "finalMilli": 812,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NUMERIC_VALUE_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numc-05",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 779,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 950,
+        "finalMilli": 779,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "UNIT_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numc-06",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 810,
+      "lexical": {
+        "jaccardMilli": 714,
+        "levenshteinMilli": 956,
+        "finalMilli": 810,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "TIME_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numc-07",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 773,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 935,
+        "finalMilli": 773,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "IDENTIFIER_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numc-08",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 774,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 937,
+        "finalMilli": 774,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "QUANTITY_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-numc-09",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 91,
+      "lexical": {
+        "jaccardMilli": 0,
+        "levenshteinMilli": 228,
+        "finalMilli": 91,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-unrel-02",
+      "category": "unrelated",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 677,
+      "lexical": {
+        "jaccardMilli": 666,
+        "levenshteinMilli": 694,
+        "finalMilli": 677,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "en-part-03",
+      "category": "partial",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "fa-var-01",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 727,
+      "lexical": {
+        "jaccardMilli": 571,
+        "levenshteinMilli": 961,
+        "finalMilli": 727,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-var-02",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "fa-var-03",
+      "category": "surface_variant",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 854,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 636,
+        "finalMilli": 854,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "fa-reorder-01",
+      "category": "reordered",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 387,
+      "lexical": {
+        "jaccardMilli": 363,
+        "levenshteinMilli": 423,
+        "finalMilli": 387,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-elab-01",
+      "category": "elaboration",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": {
+        "jaccardMilli": 1000,
+        "levenshteinMilli": 1000,
+        "finalMilli": 1000,
+        "exactMatch": true
+      },
+      "conflicts": [],
+      "reasons": [],
+      "id": "fa-numeq-02",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 565,
+      "lexical": {
+        "jaccardMilli": 428,
+        "levenshteinMilli": 772,
+        "finalMilli": 565,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-numeq-03",
+      "category": "numeric_equivalent",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 712,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 882,
+        "finalMilli": 712,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NEGATION_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-neg-03",
+      "category": "negation",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 689,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 823,
+        "finalMilli": 689,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "BOOLEAN_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-bool-01",
+      "category": "boolean",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 600,
+      "lexical": {
+        "jaccardMilli": 500,
+        "levenshteinMilli": 750,
+        "finalMilli": 600,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "ANTONYM_CONFLICT"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-ant-01",
+      "category": "antonym",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 733,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 933,
+        "finalMilli": 733,
+        "exactMatch": false
+      },
+      "conflicts": [
+        "NUMERIC_VALUE_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT",
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-numc-03",
+      "category": "numeric_contradiction",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 690,
+      "lexical": {
+        "jaccardMilli": 600,
+        "levenshteinMilli": 826,
+        "finalMilli": 690,
+        "exactMatch": false
+      },
+      "conflicts": [],
+      "reasons": [
+        "SIMILARITY_BELOW_THRESHOLD"
+      ],
+      "id": "fa-ent-01",
+      "category": "entity_swap",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": null,
+      "conflicts": [],
+      "reasons": [],
+      "id": "cls-01",
+      "category": "classification",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 0,
+      "lexical": null,
+      "conflicts": [
+        "CLASSIFICATION_LABEL_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "cls-02",
+      "category": "classification",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 0,
+      "lexical": null,
+      "conflicts": [
+        "CLASSIFICATION_LABEL_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "cls-03",
+      "category": "classification",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 0,
+      "lexical": null,
+      "conflicts": [
+        "CLASSIFICATION_LABEL_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "cls-04",
+      "category": "classification",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": null,
+      "conflicts": [],
+      "reasons": [],
+      "id": "cls-05",
+      "category": "classification",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 0,
+      "lexical": null,
+      "conflicts": [
+        "CLASSIFICATION_LABEL_MISMATCH"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "cls-06",
+      "category": "classification",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": null,
+      "conflicts": [],
+      "reasons": [],
+      "id": "json-03",
+      "category": "structured",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 500,
+      "lexical": null,
+      "conflicts": [],
+      "reasons": [],
+      "id": "json-04",
+      "category": "structured",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 0,
+      "lexical": null,
+      "conflicts": [
+        "STRUCTURED_NO_SHARED_FIELDS"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "json-05",
+      "category": "structured",
+      "labelAgree": false,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 400,
+      "lexical": null,
+      "conflicts": [
+        "STRUCTURED_ARRAY_LENGTH_MISMATCH:$.items"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "json-06",
+      "category": "structured",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 0,
+      "lexical": null,
+      "conflicts": [
+        "STRUCTURED_VALUE_MISMATCH:$.paid"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "json-07",
+      "category": "structured",
+      "labelAgree": false,
+      "labelContradiction": true
+    },
+    {
+      "status": "agree",
+      "agree": true,
+      "similarityMilli": 1000,
+      "lexical": null,
+      "conflicts": [],
+      "reasons": [],
+      "id": "json-08",
+      "category": "structured",
+      "labelAgree": true,
+      "labelContradiction": false
+    },
+    {
+      "status": "disagree",
+      "agree": false,
+      "similarityMilli": 500,
+      "lexical": null,
+      "conflicts": [
+        "REQUIRED_FIELD_MISSING:total"
+      ],
+      "reasons": [
+        "DETERMINISTIC_CONFLICT"
+      ],
+      "id": "json-09",
+      "category": "structured",
+      "labelAgree": false,
+      "labelContradiction": false
+    }
+  ],
+  "sweepSummary": {
+    "note": "Report only. Policy values are unchanged; a new value needs a reviewed policy change.",
+    "policyPoint": {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 3,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.75,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.5625,
+        "recall": 0.2093
+      }
+    },
+    "lowestCombinedErrorTop5": [
+      {
+        "jaccardWeightMilli": 400,
+        "levenshteinWeightMilli": 600,
+        "thresholdMilli": 600,
+        "withRuleLayer": {
+          "pairs": 95,
+          "agreedCorrectly": 23,
+          "falseAgreements": 11,
+          "falseDisagreements": 20,
+          "disagreedCorrectly": 41,
+          "falseAgreementRate": 0.2115,
+          "falseDisagreementRate": 0.4651,
+          "precision": 0.6765,
+          "recall": 0.5349
+        },
+        "lexicalOnlyWithoutRuleLayer": {
+          "falseAgreementRate": 0.7692,
+          "falseDisagreementRate": 0.4651,
+          "precision": 0.3651,
+          "recall": 0.5349
+        }
+      },
+      {
+        "jaccardWeightMilli": 500,
+        "levenshteinWeightMilli": 500,
+        "thresholdMilli": 600,
+        "withRuleLayer": {
+          "pairs": 95,
+          "agreedCorrectly": 23,
+          "falseAgreements": 11,
+          "falseDisagreements": 20,
+          "disagreedCorrectly": 41,
+          "falseAgreementRate": 0.2115,
+          "falseDisagreementRate": 0.4651,
+          "precision": 0.6765,
+          "recall": 0.5349
+        },
+        "lexicalOnlyWithoutRuleLayer": {
+          "falseAgreementRate": 0.7692,
+          "falseDisagreementRate": 0.4651,
+          "precision": 0.3651,
+          "recall": 0.5349
+        }
+      },
+      {
+        "jaccardWeightMilli": 800,
+        "levenshteinWeightMilli": 200,
+        "thresholdMilli": 600,
+        "withRuleLayer": {
+          "pairs": 95,
+          "agreedCorrectly": 22,
+          "falseAgreements": 10,
+          "falseDisagreements": 21,
+          "disagreedCorrectly": 42,
+          "falseAgreementRate": 0.1923,
+          "falseDisagreementRate": 0.4884,
+          "precision": 0.6875,
+          "recall": 0.5116
+        },
+        "lexicalOnlyWithoutRuleLayer": {
+          "falseAgreementRate": 0.6923,
+          "falseDisagreementRate": 0.4884,
+          "precision": 0.3793,
+          "recall": 0.5116
+        }
+      },
+      {
+        "jaccardWeightMilli": 1000,
+        "levenshteinWeightMilli": 0,
+        "thresholdMilli": 775,
+        "withRuleLayer": {
+          "pairs": 95,
+          "agreedCorrectly": 16,
+          "falseAgreements": 3,
+          "falseDisagreements": 27,
+          "disagreedCorrectly": 49,
+          "falseAgreementRate": 0.0577,
+          "falseDisagreementRate": 0.6279,
+          "precision": 0.8421,
+          "recall": 0.3721
+        },
+        "lexicalOnlyWithoutRuleLayer": {
+          "falseAgreementRate": 0.1923,
+          "falseDisagreementRate": 0.6279,
+          "precision": 0.6154,
+          "recall": 0.3721
+        }
+      },
+      {
+        "jaccardWeightMilli": 1000,
+        "levenshteinWeightMilli": 0,
+        "thresholdMilli": 650,
+        "withRuleLayer": {
+          "pairs": 95,
+          "agreedCorrectly": 20,
+          "falseAgreements": 8,
+          "falseDisagreements": 23,
+          "disagreedCorrectly": 44,
+          "falseAgreementRate": 0.1538,
+          "falseDisagreementRate": 0.5349,
+          "precision": 0.7143,
+          "recall": 0.4651
+        },
+        "lexicalOnlyWithoutRuleLayer": {
+          "falseAgreementRate": 0.5385,
+          "falseDisagreementRate": 0.5349,
+          "precision": 0.4167,
+          "recall": 0.4651
+        }
+      }
+    ]
+  },
+  "sweepGridOrderedByFalseAgreement": [
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 0,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.7674,
+        "precision": 1.0,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3077,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.3846,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 0,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.7674,
+        "precision": 1.0,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.2692,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.4167,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 0,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.7907,
+        "precision": 1.0,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.5294,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.6364,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 0,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 52,
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0,
+        "falseDisagreementRate": 0.8372,
+        "precision": 1.0,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 1,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.9091,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.4231,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.3125,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 1,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.9091,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3846,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.3333,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 1,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.9091,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3077,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.3846,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 1,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.9,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.5294,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.5,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 1,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 51,
+        "falseAgreementRate": 0.0192,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.875,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 2,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.8182,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3462,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.3333,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 2,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.8182,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.45,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 8,
+        "falseAgreements": 2,
+        "falseDisagreements": 35,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.814,
+        "precision": 0.8,
+        "recall": 0.186
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.814,
+        "precision": 0.4706,
+        "recall": 0.186
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 2,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.5385,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 2,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.6364,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 2,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 7,
+        "falseAgreements": 2,
+        "falseDisagreements": 36,
+        "disagreedCorrectly": 50,
+        "falseAgreementRate": 0.0385,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7778,
+        "recall": 0.1628
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.8372,
+        "precision": 0.7,
+        "recall": 0.1628
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 3,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.8421,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.6154,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 3,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.8333,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.625,
+        "recall": 0.3488
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 3,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.8235,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.2308,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.5385,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 3,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.8235,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.5833,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 3,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.8235,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.6364,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 3,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.8235,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.7,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.2885,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.4643,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.619,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.6842,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.7647,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 875,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.7647,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.7647,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.7647,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 950,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.7647,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 975,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 3,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.8125,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.7647,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 900,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 11,
+        "falseAgreements": 3,
+        "falseDisagreements": 32,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.7857,
+        "recall": 0.2558
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.7333,
+        "recall": 0.2558
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 3,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.7692,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.4808,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.2857,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 3,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.7692,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.2778,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 3,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.7692,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.4762,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 3,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.75,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.25,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.4091,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 850,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 3,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.75,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.5625,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 925,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 9,
+        "falseAgreements": 3,
+        "falseDisagreements": 34,
+        "disagreedCorrectly": 49,
+        "falseAgreementRate": 0.0577,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.75,
+        "recall": 0.2093
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.7907,
+        "precision": 0.6923,
+        "recall": 0.2093
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 4,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 48,
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.8,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.25,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.5517,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 4,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 48,
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.8,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.25,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.5517,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 4,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 48,
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.7895,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3077,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.4839,
+        "recall": 0.3488
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 11,
+        "falseAgreements": 4,
+        "falseDisagreements": 32,
+        "disagreedCorrectly": 48,
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.7333,
+        "recall": 0.2558
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3846,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.3548,
+        "recall": 0.2558
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 4,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 48,
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.7143,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5192,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.2703,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 4,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 48,
+        "falseAgreementRate": 0.0769,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.7143,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.4615,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.2941,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 5,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 47,
+        "falseAgreementRate": 0.0962,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.7368,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3846,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.4118,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 12,
+        "falseAgreements": 5,
+        "falseDisagreements": 31,
+        "disagreedCorrectly": 47,
+        "falseAgreementRate": 0.0962,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.7059,
+        "recall": 0.2791
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5192,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.3077,
+        "recall": 0.2791
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 825,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 11,
+        "falseAgreements": 5,
+        "falseDisagreements": 32,
+        "disagreedCorrectly": 47,
+        "falseAgreementRate": 0.0962,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.6875,
+        "recall": 0.2558
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5385,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.2821,
+        "recall": 0.2558
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 11,
+        "falseAgreements": 5,
+        "falseDisagreements": 32,
+        "disagreedCorrectly": 47,
+        "falseAgreementRate": 0.0962,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.6875,
+        "recall": 0.2558
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.4808,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.3056,
+        "recall": 0.2558
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 6,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 46,
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.7391,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.3953,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 6,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 46,
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.7391,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3654,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.4722,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 6,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 46,
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.7391,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3654,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.4722,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 6,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 46,
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.7273,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.3654,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.4571,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 6,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 46,
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.7143,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.3659,
+        "recall": 0.3488
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 6,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 46,
+        "falseAgreementRate": 0.1154,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.7,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5385,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.3333,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 7,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 45,
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.7083,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5192,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.3864,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 7,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 45,
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.6957,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5769,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.3478,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 7,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 45,
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.6957,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5577,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.3556,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 7,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 45,
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.6818,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5769,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.3333,
+        "recall": 0.3488
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 12,
+        "falseAgreements": 7,
+        "falseDisagreements": 31,
+        "disagreedCorrectly": 45,
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.6316,
+        "recall": 0.2791
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5769,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.2857,
+        "recall": 0.2791
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 10,
+        "falseAgreements": 7,
+        "falseDisagreements": 33,
+        "disagreedCorrectly": 45,
+        "falseAgreementRate": 0.1346,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.5882,
+        "recall": 0.2326
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5962,
+        "falseDisagreementRate": 0.7674,
+        "precision": 0.2439,
+        "recall": 0.2326
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 20,
+        "falseAgreements": 8,
+        "falseDisagreements": 23,
+        "disagreedCorrectly": 44,
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.7143,
+        "recall": 0.4651
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5385,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.4167,
+        "recall": 0.4651
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 775,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 8,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 44,
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.619,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6346,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.2826,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 800,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 12,
+        "falseAgreements": 8,
+        "falseDisagreements": 31,
+        "disagreedCorrectly": 44,
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.6,
+        "recall": 0.2791
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6346,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.2667,
+        "recall": 0.2791
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 11,
+        "falseAgreements": 8,
+        "falseDisagreements": 32,
+        "disagreedCorrectly": 44,
+        "falseAgreementRate": 0.1538,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.5789,
+        "recall": 0.2558
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6154,
+        "falseDisagreementRate": 0.7442,
+        "precision": 0.2558,
+        "recall": 0.2558
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 20,
+        "falseAgreements": 9,
+        "falseDisagreements": 23,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.6897,
+        "recall": 0.4651
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.5577,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.4082,
+        "recall": 0.4651
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 19,
+        "falseAgreements": 9,
+        "falseDisagreements": 24,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.5581,
+        "precision": 0.6786,
+        "recall": 0.4419
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6154,
+        "falseDisagreementRate": 0.5581,
+        "precision": 0.3725,
+        "recall": 0.4419
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 9,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.64,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6346,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.3265,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 9,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.625,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6346,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.3125,
+        "recall": 0.3488
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 9,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.6087,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.75,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.2642,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 9,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.6087,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7115,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.2745,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 750,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 14,
+        "falseAgreements": 9,
+        "falseDisagreements": 29,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.6087,
+        "recall": 0.3256
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7115,
+        "falseDisagreementRate": 0.6744,
+        "precision": 0.2745,
+        "recall": 0.3256
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 13,
+        "falseAgreements": 9,
+        "falseDisagreements": 30,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.5909,
+        "recall": 0.3023
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6538,
+        "falseDisagreementRate": 0.6977,
+        "precision": 0.2766,
+        "recall": 0.3023
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 725,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 12,
+        "falseAgreements": 9,
+        "falseDisagreements": 31,
+        "disagreedCorrectly": 43,
+        "falseAgreementRate": 0.1731,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.5714,
+        "recall": 0.2791
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6346,
+        "falseDisagreementRate": 0.7209,
+        "precision": 0.2667,
+        "recall": 0.2791
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 22,
+        "falseAgreements": 10,
+        "falseDisagreements": 21,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.4884,
+        "precision": 0.6875,
+        "recall": 0.5116
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6923,
+        "falseDisagreementRate": 0.4884,
+        "precision": 0.3793,
+        "recall": 0.5116
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 21,
+        "falseAgreements": 10,
+        "falseDisagreements": 22,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.5116,
+        "precision": 0.6774,
+        "recall": 0.4884
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6923,
+        "falseDisagreementRate": 0.5116,
+        "precision": 0.3684,
+        "recall": 0.4884
+      }
+    },
+    {
+      "jaccardWeightMilli": 800,
+      "levenshteinWeightMilli": 200,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 21,
+        "falseAgreements": 10,
+        "falseDisagreements": 22,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.5116,
+        "precision": 0.6774,
+        "recall": 0.4884
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6923,
+        "falseDisagreementRate": 0.5116,
+        "precision": 0.3684,
+        "recall": 0.4884
+      }
+    },
+    {
+      "jaccardWeightMilli": 1000,
+      "levenshteinWeightMilli": 0,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 20,
+        "falseAgreements": 10,
+        "falseDisagreements": 23,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.6667,
+        "recall": 0.4651
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6923,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.3571,
+        "recall": 0.4651
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 18,
+        "falseAgreements": 10,
+        "falseDisagreements": 25,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.5814,
+        "precision": 0.6429,
+        "recall": 0.4186
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7115,
+        "falseDisagreementRate": 0.5814,
+        "precision": 0.3273,
+        "recall": 0.4186
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 18,
+        "falseAgreements": 10,
+        "falseDisagreements": 25,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.5814,
+        "precision": 0.6429,
+        "recall": 0.4186
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6923,
+        "falseDisagreementRate": 0.5814,
+        "precision": 0.3333,
+        "recall": 0.4186
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 10,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.6296,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7115,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.3148,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 10,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.6296,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6923,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.3208,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 700,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 10,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.6154,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7308,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.2963,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 16,
+        "falseAgreements": 10,
+        "falseDisagreements": 27,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.6154,
+        "recall": 0.3721
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.6538,
+        "falseDisagreementRate": 0.6279,
+        "precision": 0.32,
+        "recall": 0.3721
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 10,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 42,
+        "falseAgreementRate": 0.1923,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.6,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7692,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.2727,
+        "recall": 0.3488
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 23,
+        "falseAgreements": 11,
+        "falseDisagreements": 20,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.4651,
+        "precision": 0.6765,
+        "recall": 0.5349
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7692,
+        "falseDisagreementRate": 0.4651,
+        "precision": 0.3651,
+        "recall": 0.5349
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 23,
+        "falseAgreements": 11,
+        "falseDisagreements": 20,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.4651,
+        "precision": 0.6765,
+        "recall": 0.5349
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7692,
+        "falseDisagreementRate": 0.4651,
+        "precision": 0.3651,
+        "recall": 0.5349
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 22,
+        "falseAgreements": 11,
+        "falseDisagreements": 21,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.4884,
+        "precision": 0.6667,
+        "recall": 0.5116
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.75,
+        "falseDisagreementRate": 0.4884,
+        "precision": 0.3607,
+        "recall": 0.5116
+      }
+    },
+    {
+      "jaccardWeightMilli": 600,
+      "levenshteinWeightMilli": 400,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 22,
+        "falseAgreements": 11,
+        "falseDisagreements": 21,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.4884,
+        "precision": 0.6667,
+        "recall": 0.5116
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.75,
+        "falseDisagreementRate": 0.4884,
+        "precision": 0.3607,
+        "recall": 0.5116
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 20,
+        "falseAgreements": 11,
+        "falseDisagreements": 23,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.6452,
+        "recall": 0.4651
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.8077,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.3226,
+        "recall": 0.4651
+      }
+    },
+    {
+      "jaccardWeightMilli": 500,
+      "levenshteinWeightMilli": 500,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 20,
+        "falseAgreements": 11,
+        "falseDisagreements": 23,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.6452,
+        "recall": 0.4651
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.75,
+        "falseDisagreementRate": 0.5349,
+        "precision": 0.339,
+        "recall": 0.4651
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 600,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 19,
+        "falseAgreements": 11,
+        "falseDisagreements": 24,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.5581,
+        "precision": 0.6333,
+        "recall": 0.4419
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.8077,
+        "falseDisagreementRate": 0.5581,
+        "precision": 0.3115,
+        "recall": 0.4419
+      }
+    },
+    {
+      "jaccardWeightMilli": 400,
+      "levenshteinWeightMilli": 600,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 19,
+        "falseAgreements": 11,
+        "falseDisagreements": 24,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.5581,
+        "precision": 0.6333,
+        "recall": 0.4419
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.75,
+        "falseDisagreementRate": 0.5581,
+        "precision": 0.3276,
+        "recall": 0.4419
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 18,
+        "falseAgreements": 11,
+        "falseDisagreements": 25,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.5814,
+        "precision": 0.6207,
+        "recall": 0.4186
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.8077,
+        "falseDisagreementRate": 0.5814,
+        "precision": 0.3,
+        "recall": 0.4186
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 625,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 11,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.6071,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.8077,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.2881,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 11,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.6071,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.7885,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.2931,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 200,
+      "levenshteinWeightMilli": 800,
+      "thresholdMilli": 675,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 17,
+        "falseAgreements": 11,
+        "falseDisagreements": 26,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.6071,
+        "recall": 0.3953
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.75,
+        "falseDisagreementRate": 0.6047,
+        "precision": 0.3036,
+        "recall": 0.3953
+      }
+    },
+    {
+      "jaccardWeightMilli": 0,
+      "levenshteinWeightMilli": 1000,
+      "thresholdMilli": 650,
+      "withRuleLayer": {
+        "pairs": 95,
+        "agreedCorrectly": 15,
+        "falseAgreements": 11,
+        "falseDisagreements": 28,
+        "disagreedCorrectly": 41,
+        "falseAgreementRate": 0.2115,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.5769,
+        "recall": 0.3488
+      },
+      "lexicalOnlyWithoutRuleLayer": {
+        "falseAgreementRate": 0.8077,
+        "falseDisagreementRate": 0.6512,
+        "precision": 0.2632,
+        "recall": 0.3488
+      }
+    }
+  ],
+  "scalingOnSyntheticText": [
+    {
+      "characters": 200,
+      "case": "near_identical_3pct_edits",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 0.3099,
+        "p95Ms": 0.3471,
+        "maxMs": 0.3471,
+        "meanMs": 0.3166
+      },
+      "cpuMsPerEvaluation": 0.3175,
+      "tracemallocPeakBytes": 19527
+    },
+    {
+      "characters": 200,
+      "case": "unrelated_text_worst_case",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 0.3235,
+        "p95Ms": 0.3461,
+        "maxMs": 0.3461,
+        "meanMs": 0.3225
+      },
+      "cpuMsPerEvaluation": 0.323,
+      "tracemallocPeakBytes": 19461
+    },
+    {
+      "characters": 1000,
+      "case": "near_identical_3pct_edits",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 1.5795,
+        "p95Ms": 1.5911,
+        "maxMs": 1.5911,
+        "meanMs": 1.5711
+      },
+      "cpuMsPerEvaluation": 1.5718,
+      "tracemallocPeakBytes": 53283
+    },
+    {
+      "characters": 1000,
+      "case": "unrelated_text_worst_case",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 1.5804,
+        "p95Ms": 1.5844,
+        "maxMs": 1.5844,
+        "meanMs": 1.5774
+      },
+      "cpuMsPerEvaluation": 1.5782,
+      "tracemallocPeakBytes": 53964
+    },
+    {
+      "characters": 2500,
+      "case": "near_identical_3pct_edits",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 4.8564,
+        "p95Ms": 4.871,
+        "maxMs": 4.871,
+        "meanMs": 4.837
+      },
+      "cpuMsPerEvaluation": 4.8366,
+      "tracemallocPeakBytes": 113400
+    },
+    {
+      "characters": 2500,
+      "case": "unrelated_text_worst_case",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 4.8546,
+        "p95Ms": 4.8676,
+        "maxMs": 4.8676,
+        "meanMs": 4.8516
+      },
+      "cpuMsPerEvaluation": 4.8526,
+      "tracemallocPeakBytes": 112443
+    },
+    {
+      "characters": 5000,
+      "case": "near_identical_3pct_edits",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 13.0714,
+        "p95Ms": 13.155,
+        "maxMs": 13.155,
+        "meanMs": 13.0716
+      },
+      "cpuMsPerEvaluation": 13.0728,
+      "tracemallocPeakBytes": 211343
+    },
+    {
+      "characters": 5000,
+      "case": "unrelated_text_worst_case",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 13.0929,
+        "p95Ms": 13.2305,
+        "maxMs": 13.2305,
+        "meanMs": 13.1296
+      },
+      "cpuMsPerEvaluation": 13.1305,
+      "tracemallocPeakBytes": 212014
+    },
+    {
+      "characters": 8000,
+      "case": "near_identical_3pct_edits",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 30.4113,
+        "p95Ms": 31.3549,
+        "maxMs": 31.3549,
+        "meanMs": 30.7
+      },
+      "cpuMsPerEvaluation": 30.7024,
+      "tracemallocPeakBytes": 339561
+    },
+    {
+      "characters": 8000,
+      "case": "unrelated_text_worst_case",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 31.5922,
+        "p95Ms": 31.7411,
+        "maxMs": 31.7411,
+        "meanMs": 31.5628
+      },
+      "cpuMsPerEvaluation": 31.5621,
+      "tracemallocPeakBytes": 336568
+    },
+    {
+      "characters": 10000,
+      "case": "near_identical_3pct_edits",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 42.1517,
+        "p95Ms": 42.4079,
+        "maxMs": 42.4079,
+        "meanMs": 42.0262
+      },
+      "cpuMsPerEvaluation": 42.0263,
+      "tracemallocPeakBytes": 421713
+    },
+    {
+      "characters": 10000,
+      "case": "unrelated_text_worst_case",
+      "outcome": "agree_or_disagree",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 42.9634,
+        "p95Ms": 43.2484,
+        "maxMs": 43.2484,
+        "meanMs": 42.8783
+      },
+      "cpuMsPerEvaluation": 42.8785,
+      "tracemallocPeakBytes": 420252
+    },
+    {
+      "characters": 10001,
+      "case": "near_identical_3pct_edits",
+      "outcome": "COMPARISON_INPUT_TOO_LONG",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 0.8485,
+        "p95Ms": 0.8727,
+        "maxMs": 0.8727,
+        "meanMs": 0.8522
+      },
+      "cpuMsPerEvaluation": 0.8531,
+      "tracemallocPeakBytes": 155325
+    },
+    {
+      "characters": 10001,
+      "case": "unrelated_text_worst_case",
+      "outcome": "COMPARISON_INPUT_TOO_LONG",
+      "latency": {
+        "samples": 5,
+        "p50Ms": 0.003,
+        "p95Ms": 0.0083,
+        "maxMs": 0.0083,
+        "meanMs": 0.0042
+      },
+      "cpuMsPerEvaluation": 0.0047,
+      "tracemallocPeakBytes": 3530
+    }
+  ],
+  "memory": {
+    "ruMaxrssMiBBefore": 22.3,
+    "ruMaxrssMiBAfter": 25.7,
+    "note": "ru_maxrss is the whole process high-water mark (interpreter and imports included)"
+  }
+}

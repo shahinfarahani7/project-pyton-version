@@ -1,0 +1,366 @@
+{
+  "$id": "https://schemas.edgemint.example/v1/consensuspolicy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "edgemint.io/v1"
+    },
+    "kind": {
+      "const": "ConsensusPolicy"
+    },
+    "metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        },
+        "owners": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "evaluation",
+            "active",
+            "deprecated",
+            "retired",
+            "blocked"
+          ],
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "status",
+        "owners"
+      ],
+      "type": "object"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "workerCount": {
+          "const": 3
+        },
+        "maximumWorkerCount": {
+          "const": 3
+        },
+        "minimumAgreementCount": {
+          "const": 2
+        },
+        "maximumRounds": {
+          "const": 1
+        },
+        "enableWorkerExpansion": {
+          "const": false
+        },
+        "enableWorkerReplacement": {
+          "const": false
+        },
+        "similarityThresholdMilli": {
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thresholdStatus": {
+          "enum": [
+            "experimental",
+            "calibrated"
+          ]
+        },
+        "taskCostTokens": {
+          "const": 40
+        },
+        "workerRewardTokens": {
+          "const": 10
+        },
+        "fullConsensusTreasuryRewardTokens": {
+          "const": 10
+        },
+        "majorityConsensusTreasuryRewardTokens": {
+          "const": 20
+        },
+        "requireIndependentOwners": {
+          "const": true
+        },
+        "enableReferenceTasks": {
+          "type": "boolean"
+        },
+        "enableReputationUpdates": {
+          "type": "boolean"
+        },
+        "enableRealTokenSettlement": {
+          "const": false
+        },
+        "deadlines": {
+          "additionalProperties": false,
+          "properties": {
+            "selectionSeconds": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "responseSeconds": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "sessionExpirationSeconds": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "evaluationLeaseSeconds": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "selectionSeconds",
+            "responseSeconds",
+            "sessionExpirationSeconds",
+            "evaluationLeaseSeconds"
+          ],
+          "type": "object"
+        },
+        "retries": {
+          "additionalProperties": false,
+          "properties": {
+            "maximumSettlementAttempts": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maximumComparisonAttempts": {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "maximumComparisonAttempts",
+            "maximumSettlementAttempts"
+          ],
+          "type": "object"
+        },
+        "eligibility": {
+          "additionalProperties": false,
+          "properties": {
+            "minimumTrustBps": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "heartbeatMaxAgeSeconds": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "minimumTrustBps",
+            "heartbeatMaxAgeSeconds"
+          ],
+          "type": "object"
+        },
+        "response": {
+          "additionalProperties": false,
+          "properties": {
+            "minimumChars": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maximumChars": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "minimumChars",
+            "maximumChars"
+          ],
+          "type": "object"
+        },
+        "taskTypeStrategies": {
+          "additionalProperties": {
+            "enum": [
+              "free_text",
+              "classification",
+              "structured_json"
+            ]
+          },
+          "minProperties": 1,
+          "type": "object"
+        },
+        "supportedLanguages": {
+          "items": {
+            "minLength": 2,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "majorityTieBreak": {
+          "enum": [
+            "lowest_slot",
+            "earliest_valid_receipt"
+          ]
+        },
+        "treasuryAccountId": {
+          "minLength": 1,
+          "pattern": "^treasury:[a-z0-9:_-]+$",
+          "type": "string"
+        },
+        "financialPolicies": {
+          "additionalProperties": false,
+          "properties": {
+            "settlement": {
+              "const": "intent_only"
+            },
+            "noConsensus": {
+              "enum": [
+                "hold_pending_approval",
+                "refund_customer"
+              ]
+            },
+            "executionFailure": {
+              "enum": [
+                "hold_pending_approval",
+                "refund_customer"
+              ]
+            },
+            "cancellation": {
+              "enum": [
+                "hold_pending_approval",
+                "refund_customer"
+              ]
+            },
+            "referenceTaskFunding": {
+              "const": "unapproved"
+            }
+          },
+          "required": [
+            "settlement",
+            "noConsensus",
+            "executionFailure",
+            "cancellation",
+            "referenceTaskFunding"
+          ],
+          "type": "object"
+        },
+        "comparison": {
+          "additionalProperties": false,
+          "properties": {
+            "algorithm": {
+              "const": "lexical-jaccard-levenshtein-v1"
+            },
+            "normalizationVersion": {
+              "const": "lexical-norm-1"
+            },
+            "jaccardWeightMilli": {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "levenshteinWeightMilli": {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maximumComparisonChars": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "comparisonTimeBudgetMs": {
+              "maximum": 60000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "algorithm",
+            "normalizationVersion",
+            "jaccardWeightMilli",
+            "levenshteinWeightMilli",
+            "maximumComparisonChars",
+            "comparisonTimeBudgetMs"
+          ],
+          "type": "object"
+        },
+        "taskRequiredFields": {
+          "additionalProperties": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "enabled",
+        "workerCount",
+        "maximumWorkerCount",
+        "minimumAgreementCount",
+        "maximumRounds",
+        "enableWorkerExpansion",
+        "enableWorkerReplacement",
+        "similarityThresholdMilli",
+        "thresholdStatus",
+        "comparison",
+        "taskCostTokens",
+        "workerRewardTokens",
+        "fullConsensusTreasuryRewardTokens",
+        "majorityConsensusTreasuryRewardTokens",
+        "requireIndependentOwners",
+        "enableReferenceTasks",
+        "enableReputationUpdates",
+        "enableRealTokenSettlement",
+        "deadlines",
+        "retries",
+        "eligibility",
+        "response",
+        "taskTypeStrategies",
+        "supportedLanguages",
+        "majorityTieBreak",
+        "treasuryAccountId",
+        "financialPolicies"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "type": "object"
+}
