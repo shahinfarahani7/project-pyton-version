@@ -5,7 +5,7 @@
   "allScenarios": 215,
   "openApiOperations": 145,
   "operationContracts": 145,
-  "sqlTables": 117,
+  "sqlTables": 133,
   "rows": [
     {
       "requirement": "req-bill-001",

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import httpx
 from fastapi import Body, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from edgemint.building_blocks.app import create_service_app
 from edgemint.building_blocks.database import transaction
@@ -40,6 +41,12 @@ from edgemint.workers.sessions import resolve_worker_session
 _log = logging.getLogger(__name__)
 
 
+def _rlog(level: str, code: str, message: str, **fields: object) -> None:
+    from edgemint.consensus.event_log import log_event
+
+    log_event(level, "registry", code, message, **fields)  # type: ignore[arg-type]
+
+
 def _execution_time_ms(diagnostics: dict | None) -> int | None:
     if not isinstance(diagnostics, dict):
         return None
@@ -60,20 +67,99 @@ async def _purge_worker_app_events() -> None:
         await purge_expired_worker_app_events(connection)
 
 
+async def _purge_consensus_events() -> None:
+    from edgemint.operations.consensus_logs import purge_expired_consensus_events
+
+    async with transaction(isolation="READ COMMITTED") as connection:
+        await purge_expired_consensus_events(connection)
+
+
 async def _expire_leases_forever() -> None:
     sweeps = 0
     while True:
         try:
             await expire_elapsed_assignment_leases()
-        except Exception:
+        except Exception as exc:
             _log.exception("assignment lease expiry sweep failed")
+            _rlog("error", "registry.lease_sweep_failed", "assignment lease expiry sweep failed", outcome="failure", exc=exc)
         if sweeps % _APP_EVENT_PURGE_EVERY_SWEEPS == 0:
             try:
                 await _purge_worker_app_events()
-            except Exception:
+            except Exception as exc:
                 _log.exception("worker app event retention purge failed")
+                _rlog("error", "registry.purge_failed", "worker app event purge failed", outcome="failure", exc=exc)
+            try:
+                await _purge_consensus_events()
+            except Exception:
+                _log.exception("consensus event retention purge failed")
+        try:
+            await _rebuild_dev_queue("startup" if sweeps == 0 else "sweep")
+        except Exception as exc:
+            _log.exception("dev queue rebuild failed")
+            _rlog("error", "registry.queue_rebuild_failed", "dev queue rebuild raised", outcome="failure", exc=exc)
+        try:
+            await _dispatch_waiting_consensus_sessions()
+        except Exception as exc:
+            _log.exception("consensus dispatch sweep failed")
+            _rlog("error", "registry.dispatch_sweep_failed", "consensus dispatch sweep failed", outcome="failure", exc=exc)
         sweeps += 1
         await asyncio.sleep(30)
+
+
+async def _rebuild_dev_queue(reason: str) -> None:
+    """The dev queue is in this process's memory. Ask api-gateway to put pending portal tasks back.
+
+    Runs once at start (a restart empties the queue) and on every sweep, so recovery does not wait for
+    a phone poll. Tasks already queued, claimed or delivered are not queued again.
+    """
+    if not _dev_worker_assignments_enabled():
+        return
+    from edgemint.dev import worker_assignments
+
+    if reason == "startup":
+        _rlog(
+            "info",
+            "registry.started",
+            "worker-registry started with an empty in-memory queue; rebuilding from portal tasks",
+            outcome="none",
+            bootId=worker_assignments.BOOT_ID,
+        )
+        restored = await run_in_threadpool(worker_assignments.restore_assignment_leases)
+        if restored.get("queued") or restored.get("owned"):
+            _rlog(
+                "warn",
+                "queue.leases_restored",
+                "durable assignment leases restored after registry start",
+                outcome="success",
+                queued=restored.get("queued", 0),
+                owned=restored.get("owned", 0),
+            )
+    counts = await _sync_portal_tasks_to_worker_queue()
+    if counts and (counts.get("requeued") or counts.get("inputLost")):
+        _rlog(
+            "warn" if counts.get("inputLost") else "info",
+            "queue.rebuilt",
+            "worker queue rebuilt from portal tasks",
+            outcome="success",
+            reason=reason,
+            bootId=worker_assignments.BOOT_ID,
+            requeued=counts.get("requeued", 0),
+            inputLost=counts.get("inputLost", 0),
+        )
+
+
+async def _dispatch_waiting_consensus_sessions() -> None:
+    if not _dev_worker_assignments_enabled():
+        return
+    from edgemint.consensus.config import current_config
+
+    if not current_config().enabled:
+        return
+    from edgemint.dev import consensus_bridge
+
+    await run_in_threadpool(consensus_bridge.dispatch_waiting_sessions)
+    # The queue is in memory: put back the slots of sessions that were mid-collection.
+    await run_in_threadpool(consensus_bridge.recover_pinned_assignments)
 
 
 app = create_service_app("worker-registry", background=_expire_leases_forever)
@@ -635,12 +721,35 @@ if _dev_worker_assignments_enabled():
 
     _API_GATEWAY = os.environ.get("EDGEMINT_API_GATEWAY_URL", "http://api-gateway:8080").rstrip("/")
 
-    async def _sync_portal_tasks_to_worker_queue() -> None:
+    async def _sync_portal_tasks_to_worker_queue() -> dict[str, int] | None:
         try:
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                await client.post(f"{_API_GATEWAY}/internal/dev/sync-worker-queue")
-        except httpx.HTTPError:
-            pass
+            async with httpx.AsyncClient(timeout=3.0, trust_env=False) as client:
+                response = await client.post(f"{_API_GATEWAY}/internal/dev/sync-worker-queue")
+            if response.status_code < 300:
+                try:
+                    body = response.json()
+                except ValueError:
+                    return None
+                return {k: int(v) for k, v in body.items() if isinstance(v, int) and not isinstance(v, bool)}
+            if response.status_code >= 300:
+                _rlog(
+                    "warn",
+                    "registry.sync_queue_rejected",
+                    "api-gateway refused the queue sync",
+                    outcome="failure",
+                    statusCode=response.status_code,
+                    throttle_seconds=60,
+                )
+        except httpx.HTTPError as exc:
+            _rlog(
+                "warn",
+                "registry.sync_queue_unreachable",
+                "api-gateway not reachable for the queue sync",
+                outcome="failure",
+                exc=exc,
+                throttle_seconds=60,
+            )
+        return None
 
     class DevEnqueueAssignmentRequest(BaseModel):
         taskId: str
@@ -655,6 +764,25 @@ if _dev_worker_assignments_enabled():
             task_type=payload.taskType,
         )
         return JSONResponse(assignment, status_code=201)
+
+    @app.post("/internal/dev/consensus/sessions/{session_id}/dispatch", tags=["dev-assignments"])
+    async def dev_dispatch_consensus_session(session_id: str) -> JSONResponse:
+        from edgemint.consensus.errors import ConsensusError
+        from edgemint.dev import consensus_bridge
+
+        try:
+            result = await run_in_threadpool(consensus_bridge.dispatch, session_id)
+        except ConsensusError as exc:
+            _rlog(
+                "warn",
+                "registry.dispatch_deferred",
+                "dispatch request deferred",
+                outcome="failure",
+                session_id=session_id,
+                error_code=exc.code,
+            )
+            return JSONResponse({"status": "dispatch_deferred", "code": exc.code}, status_code=409)
+        return JSONResponse(result, status_code=200)
 
     @app.get("/internal/dev/assignments", tags=["dev-assignments"])
     async def dev_list_assignments() -> JSONResponse:
@@ -705,12 +833,28 @@ if _dev_worker_assignments_enabled():
     async def _ensure_task_input(task_id: str, task_type: str) -> None:
         try:
             async with httpx.AsyncClient(timeout=3.0) as client:
-                await client.post(
+                response = await client.post(
                     f"{_API_GATEWAY}/internal/dev/tasks/{task_id}/ensure-input",
                     json={"taskType": task_type},
                 )
-        except httpx.HTTPError:
-            pass
+            if response.status_code >= 300:
+                _rlog(
+                    "warn",
+                    "registry.ensure_input_rejected",
+                    "api-gateway refused to register the task input",
+                    outcome="failure",
+                    task_id=task_id,
+                    statusCode=response.status_code,
+                )
+        except httpx.HTTPError as exc:
+            _rlog(
+                "warn",
+                "registry.ensure_input_unreachable",
+                "could not register the task input at api-gateway",
+                outcome="failure",
+                task_id=task_id,
+                exc=exc,
+            )
 
     @app.get("/assignments:inboxBootstrap", tags=["dev-assignments"])
     async def dev_assignment_inbox_bootstrap(token: WorkerBearerToken) -> JSONResponse:
@@ -743,8 +887,15 @@ if _dev_worker_assignments_enabled():
             async with transaction(isolation="READ COMMITTED") as connection:
                 session = await resolve_worker_session(connection, access_token=token)
             device_public_id = session.device_public_id
-        except Exception:
-            pass
+        except Exception as exc:
+            _rlog(
+                "warn",
+                "registry.poll_session_unresolved",
+                "assignment poll without a resolvable worker session; the device is treated as unknown",
+                outcome="failure",
+                exc=exc,
+                throttle_seconds=60,
+            )
 
         claim_exclusive = claim_assignments == "1"
         assignment = dev_worker_assignments.claim_next_assignment(
@@ -771,7 +922,8 @@ if _dev_worker_assignments_enabled():
         idempotency_key: str = Header(alias="Idempotency-Key"),
     ) -> JSONResponse:
         _ = (token, idempotency_key)
-        await _notify_portal_task_running(assignment_id)
+        await _notify_portal_task_running(dev_worker_assignments.task_id_for_assignment(assignment_id))
+        dev_worker_assignments.mark_started(assignment_id)
         return JSONResponse(
             dev_worker_assignments.command_receipt("devAssignmentStarted"),
             status_code=200,
@@ -809,6 +961,7 @@ if _dev_worker_assignments_enabled():
     ) -> JSONResponse:
         _ = (token, idempotency_key)
         dev_worker_assignments.mark_completed(assignment_id)
+        _rlog("info", "registry.assignment_complete", "phone reported the assignment complete", assignment_id=assignment_id)
         return JSONResponse(
             dev_worker_assignments.command_receipt("devAssignmentComplete"),
             status_code=200,
@@ -852,8 +1005,23 @@ if _dev_worker_assignments_enabled():
                 )
                 if response.status_code < 300:
                     return
-        except httpx.HTTPError:
-            pass
+                _rlog(
+                    "warn",
+                    "registry.running_notify_rejected",
+                    "api-gateway refused the running notification; marking locally",
+                    outcome="failure",
+                    task_id=task_id,
+                    statusCode=response.status_code,
+                )
+        except httpx.HTTPError as exc:
+            _rlog(
+                "warn",
+                "registry.running_notify_unreachable",
+                "api-gateway unreachable for the running notification; marking locally",
+                outcome="failure",
+                task_id=task_id,
+                exc=exc,
+            )
         from edgemint.dev import fixtures
 
         fixtures.mark_dev_task_running(task_id)
@@ -873,12 +1041,30 @@ if _dev_worker_assignments_enabled():
                     error_code,
                     response.status_code,
                 )
+                _rlog(
+                    "error",
+                    "registry.fail_notify_rejected",
+                    "api-gateway refused the task failure notification",
+                    outcome="failure",
+                    task_id=task_id,
+                    error_code=error_code,
+                    statusCode=response.status_code,
+                )
         except httpx.HTTPError as exc:
             _log.warning(
                 "portal task fail notify failed task_id=%s error_code=%s error=%s",
                 task_id,
                 error_code,
                 type(exc).__name__,
+            )
+            _rlog(
+                "error",
+                "registry.fail_notify_unreachable",
+                "api-gateway unreachable for the task failure notification",
+                outcome="failure",
+                task_id=task_id,
+                error_code=error_code,
+                exc=exc,
             )
         from edgemint.dev import fixtures
 
@@ -887,6 +1073,56 @@ if _dev_worker_assignments_enabled():
             reason_code=error_code,
             reason_detail=error_code,
         )
+
+    async def _forward_consensus_failure(
+        assignment_id: str, device_public_id: str | None, error_code: str
+    ) -> None:
+        """Record a slot failure. Only the pinned device may fail its own slot; no replacement is queued."""
+        from datetime import timedelta
+
+        from edgemint.security import assignment_capability
+
+        pinned = dev_worker_assignments.pinned_device_for(assignment_id)
+        dev_worker_assignments.mark_completed(assignment_id)
+        if not device_public_id or device_public_id != pinned:
+            _log.warning("consensus failure ignored assignment_id=%s reason=device_mismatch", assignment_id)
+            _rlog(
+                "warn",
+                "registry.consensus_failure_ignored",
+                "worker failure for a slot pinned to a different device was ignored",
+                outcome="failure",
+                assignment_id=assignment_id,
+                device_public_id=device_public_id,
+                error_code=error_code,
+                pinnedDevice=pinned,
+            )
+            return
+        token = assignment_capability.mint(
+            assignment_id=assignment_id,
+            task_id=dev_worker_assignments.task_id_for_assignment(assignment_id),
+            device_public_id=device_public_id,
+            ttl=timedelta(minutes=5),
+        )
+        try:
+            async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
+                await client.post(
+                    f"{_API_GATEWAY}/internal/dev/consensus/assignments/{assignment_id}/fail",
+                    json={"assignmentToken": token, "errorCode": error_code},
+                )
+        except httpx.HTTPError as exc:
+            _log.warning(
+                "consensus failure forward failed assignment_id=%s error=%s", assignment_id, type(exc).__name__
+            )
+            _rlog(
+                "error",
+                "registry.consensus_failure_forward_failed",
+                "could not forward a worker failure to api-gateway; the response deadline will time it out",
+                outcome="failure",
+                assignment_id=assignment_id,
+                device_public_id=device_public_id,
+                error_code=error_code,
+                exc=exc,
+            )
 
     @app.post("/assignments/{assignment_id}:fail", tags=["dev-assignments"])
     async def dev_assignment_fail(
@@ -906,6 +1142,12 @@ if _dev_worker_assignments_enabled():
         except Exception:
             device_public_id = None
 
+        if dev_worker_assignments.is_consensus_assignment(assignment_id):
+            await _forward_consensus_failure(assignment_id, device_public_id, payload.errorCode)
+            return JSONResponse(
+                dev_worker_assignments.command_receipt("devAssignmentFail"),
+                status_code=202,
+            )
         task_id = assignment_id
         terminal = dev_worker_assignments.record_worker_failure(
             task_id=task_id,

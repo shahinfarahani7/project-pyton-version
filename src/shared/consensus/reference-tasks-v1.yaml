@@ -1,0 +1,22 @@
+# Controlled reference tasks for consensus reputation evidence.
+# No `kind` key: this is a data file read by edgemint.consensus.reference_tasks, not a DSL policy.
+version: 1.0.0
+status: evaluation
+funding: unapproved
+tasks:
+- id: ref-qa-capital-france-en
+  taskType: text.direct
+  input: What is the capital city of France? Answer in one sentence.
+  acceptableAnswer: The capital of France is Paris.
+- id: ref-qa-boiling-point-en
+  taskType: text.direct
+  input: At sea level, at what temperature in degrees Celsius does pure water boil? Answer in one sentence.
+  acceptableAnswer: Pure water boils at 100 degrees Celsius at sea level.
+- id: ref-qa-capital-iran-fa
+  taskType: text.direct
+  input: پایتخت ایران کدام شهر است؟ در یک جمله پاسخ دهید.
+  acceptableAnswer: پایتخت ایران تهران است.
+- id: ref-classify-sentiment-en
+  taskType: text.classify
+  input: "Classify the sentiment as positive, negative or neutral: The delivery was fast and the product works perfectly."
+  acceptableAnswer: positive

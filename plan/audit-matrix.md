@@ -231,6 +231,31 @@ Acceptance registry: `plan/evidence/phase-08-p8-t03-acceptance-scenarios-registr
 
 ---
 
+## FibonAI three-worker consensus (Phase 10)
+
+Added 2026-12-19, revised the same day to a model-free comparison. Dev dispatch path only; all flags off. Report: `docs/consensus/FibonAI-MVP-Consensus-Implementation-Report.md`.
+
+| Feature | Status | Evidence | Gap |
+|---------|--------|----------|-----|
+| Assignment-scoped result upload capability | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/security/assignment_capability.py`, `src/backend/tests/consensus/test_assignment_capability.py` | Legacy route accepts uploads without a token unless `EDGEMINT_ASSIGNMENT_CAPABILITY_REQUIRED=true` (rewards are withheld) |
+| Consensus policy and invariants | **IMPLEMENTED_DEV_ONLY** | `dsl/policies/consensus/fibonai-mvp-consensus-v1.yaml`, `src/backend/tests/consensus/test_config.py` | Threshold and weights experimental |
+| Lexical comparison (Jaccard, Levenshtein) and deterministic task checks | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/consensus/similarity.py`, `deterministic_checks.py`, `src/backend/tests/consensus/test_similarity.py`, `test_deterministic_checks.py`, `test_agreement.py` | No ML model and none needed. Lexical agreement only: high false disagreement on paraphrase, role swaps and unlisted antonyms are not detected. Measured on 111 hand-labelled synthetic pairs, not semantic accuracy |
+| Decision table, validation, engine | **IMPLEMENTED_DEV_ONLY** | `src/backend/tests/consensus/test_engine.py` and siblings | Live phones NOT RUN |
+| Consensus persistence (migration 054) | **IMPLEMENTED_DEV_ONLY** | `database/sql/054_fibonai_consensus.sql`, `src/backend/edgemint/consensus/sql_repository.py`, `src/backend/tests/consensus/test_consensus_postgres.py` (6 passed, 0 skipped on scratch PostgreSQL 18.7) | Not applied to a real database; no RLS (same as other dev FIBON tables, C-08) |
+| Persistent assignment recovery | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/dev/consensus_bridge.py`, `src/backend/tests/consensus/test_dev_integration.py` | A phone still running a slot may be offered it again after a restart; the duplicate upload is ignored |
+| Calibration and benchmark of the deterministic comparison | **IMPLEMENTED_DEV_ONLY** | `tools/consensus_calibration.py`, `artifacts/consensus/calibration-deterministic-2026-12-19.json` | Small synthetic set; thresholds not approved on real data |
+| Consensus test logs (DB plus Python log) | **IMPLEMENTED_DEV_ONLY** | `database/sql/055_consensus_events.sql`, `src/backend/edgemint/consensus/event_log.py`, `src/backend/tests/consensus/test_event_log.py`, `test_event_log_postgres.py` | Not applied to a real database; no RLS; repeating conditions are throttled and the writer queue is bounded, so a full queue drops events (counted) |
+| 100-task ground-truth experiment (Start/Stop in the operations portal) | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/dev/consensus_experiment.py`, `src/apps/operations-portal/src/pages/ConsensusExperimentPage.vue`, `src/backend/tests/consensus/test_experiment_runner.py` | Real-phone run NOT RUN; lexical judging; dev stack only |
+| Restart-safe dev worker queue | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/dev/queue_recovery.py`, `src/backend/tests/consensus/test_queue_recovery.py` | If the durable input copy is missing or fails its hash check, the task fails with `INPUT_LOST_ON_RESTART` |
+| Durable assignment leases and uploaded inputs (migration 056) | **IMPLEMENTED_DEV_ONLY** | `database/sql/056_dev_restart_recovery.sql`, `src/backend/edgemint/dev/assignment_leases.py`, `durable_inputs.py`, `src/backend/tests/consensus/test_restart_lifecycle.py`, `test_restart_recovery_postgres.py` | Not applied to a real database; no RLS; a phone that still holds a slot may be offered the same assignment again after a registry restart |
+| Routing vector validation | **FAIL — CONFIRMED PRE-EXISTING** | Isolated `c1dd08e` and the current tree both report `tools/verify_vectors.py` 504 errors | Routing logic was not changed and the validator was not suppressed |
+| Experiment Start requires three eligible workers | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/dev/consensus_experiment.py`, `ConsensusExperimentPage.vue`, `test_experiment_runner.py` | Real-device run BLOCKED — no connected devices; lexical judging is not semantic accuracy |
+| Final software acceptance | **IMPLEMENTED_DEV_ONLY** | Report section 18; consensus Postgres suite 389 passed, 0 skipped; migration 056 idempotent | Real-device verification BLOCKED — no connected devices; production NOT APPROVED |
+| Settlement | **TEST_ONLY** | `src/backend/edgemint/consensus/settlement.py` | Intent-only at runtime; no treasury ledger; on-chain BLOCKED (C-24) |
+| Reputation and reference tasks | **IMPLEMENTED_DEV_ONLY** | `src/backend/edgemint/consensus/engine.py`, `src/shared/consensus/reference-tasks-v1.yaml` | Flags off; no automatic reference-task injection; `workers.trust_bps` not updated |
+
+---
+
 ## Phase 8 exit
 
 - **Date:** —  
