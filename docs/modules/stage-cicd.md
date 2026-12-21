@@ -87,4 +87,4 @@ The checkout only moves by `git merge --ff-only`; local edits in `/opt/edgemint`
 ## Rules
 
 - Publish APKs only through `stage`. A hand-built APK with a higher `versionCode` would stop CI builds from updating phones.
-- Database migrations are not applied by the agent; apply them before promoting a change that needs one.
+- The agent applies pending files in `database/sql` with `tools/run_postgresql_migrations.sh` after the checkout is at the release commit and before the new services start. After that it checks every SQL file is recorded in `schema_migrations`. A migration failure or a missing ledger row stops the deploy and does not record the commit as deployed. An already-deployed commit still applies any migration that is missing from `schema_migrations`. The installed copy is `/opt/edgemint-deploy/edgemint-stage-agent.sh`; a deploy of the app checkout does not replace that installed file by itself.

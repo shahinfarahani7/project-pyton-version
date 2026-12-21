@@ -1183,6 +1183,49 @@ compose() {
     "$@"
 }
 
+apply_pending_migrations() {
+  local runner="${CHECKOUT}/tools/run_postgresql_migrations.sh"
+  local sql_dir="${CHECKOUT}/database/sql"
+  local container="edgemint-postgresql-1"
+  if [[ ! -f "$runner" || ! -d "$sql_dir" ]]; then
+    die "migration runner or database/sql is missing from ${CHECKOUT}"
+  fi
+  if ! docker inspect "$container" >/dev/null 2>&1; then
+    die "${container} is not running; migrations were not applied"
+  fi
+  log "applying pending database migrations from ${sql_dir}"
+  docker exec "$container" rm -rf /migrations
+  docker exec "$container" mkdir -p /migrations
+  docker cp "${sql_dir}/." "${container}:/migrations/"
+  docker cp "$runner" "${container}:/tmp/run_postgresql_migrations.sh"
+  # The runner records each file in schema_migrations and exits non-zero on failure.
+  # A failed migration must stop the deploy before the new code is started.
+  if ! docker exec -e POSTGRES_HOST=127.0.0.1 "$container" bash /tmp/run_postgresql_migrations.sh; then
+    die "database migrations failed; deploy stopped"
+  fi
+  verify_migrations_recorded
+  log "database migrations are current"
+}
+
+verify_migrations_recorded() {
+  local container="edgemint-postgresql-1"
+  local sql missing=""
+  local versions user db
+  user=$(docker exec "$container" printenv POSTGRES_USER)
+  db=$(docker exec "$container" printenv POSTGRES_DB)
+  versions=$(docker exec "$container" psql -U "$user" -d "$db" -At -c "SELECT version FROM public.schema_migrations")
+  for sql in "${CHECKOUT}"/database/sql/*.sql; do
+    local version
+    version=$(basename "$sql")
+    if ! grep -qxF "$version" <<<"$versions"; then
+      missing="${missing} ${version}"
+    fi
+  done
+  if [[ -n "$missing" ]]; then
+    die "migrations missing from schema_migrations:${missing}"
+  fi
+}
+
 discover_app_services() {
   local raw svc
   app_services=()
@@ -1555,6 +1598,7 @@ print_plan() {
   log "dry-run: would run git -C ${CHECKOUT} fetch --quiet origin stage"
   log "dry-run: would run git -C ${CHECKOUT} merge --ff-only ${commit} unless HEAD is already that commit"
   log "dry-run: would record image ids in ${STATE_DIR}/previous-images-<UTC timestamp>.txt"
+  log "dry-run: would apply pending migrations from ${CHECKOUT}/database/sql and stop if a migration fails"
   log "dry-run: would compose build ${app_services[*]} and log to ${STATE_DIR}/build-${short}.log"
   log "dry-run: would compose up -d --no-build --no-deps ${app_services[*]}"
   log "dry-run: would leave untouched: ${protected_services[*]}"
@@ -1583,6 +1627,7 @@ print_plan() {
 deploy_release() {
   local stamp image_record build_log
   git_fast_forward
+  apply_pending_migrations
   stamp=$(date -u +'%Y%m%dT%H%M%SZ')
   image_record="${STATE_DIR}/previous-images-${stamp}.txt"
   record_previous_images "$image_record"
@@ -1704,10 +1749,12 @@ resolve_release() {
         exit 0
       fi
       if [[ "$current_sha" == "$json_sha" ]]; then
+        apply_pending_migrations
         log "up to date"
         exit 0
       fi
     else
+      apply_pending_migrations
       log "up to date"
       exit 0
     fi
@@ -1781,6 +1828,7 @@ resolve_release() {
   fi
 
   if [[ "$force" -eq 0 && "$deployed_commit" == "$commit" ]]; then
+    apply_pending_migrations
     log "up to date"
     exit 0
   fi
